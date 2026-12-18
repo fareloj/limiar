@@ -1,0 +1,345 @@
+.lab-actions {
+  gap: 7px;
+}
+
+.embedding-model {
+  white-space: nowrap;
+}
+
+.embeddings-workspace {
+  grid-template-columns: minmax(0, 0.87fr) minmax(0, 1.13fr);
+}
+
+.embedding-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.embedding-field > span,
+.embedding-actions label,
+.inspect-vector {
+  color: var(--secondary);
+  font-size: 0.88rem;
+  font-weight: 620;
+}
+
+.embedding-field textarea {
+  min-height: 64px;
+  font-size: 0.96rem;
+}
+
+.embedding-edit fieldset {
+  margin-top: 14px;
+}
+
+.corpus-heading {
+  margin: 15px 0 8px;
+}
+
+.corpus-heading h3,
+.fixture-results-title h3 {
+  font-size: 1.05rem;
+}
+
+.corpus-item {
+  position: relative;
+  margin-bottom: 8px;
+}
+
+.corpus-item > button {
+  position: absolute;
+  top: -6px;
+  right: 0;
+}
+
+.embedding-actions {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.embedding-metrics {
+  padding: 12px 0;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+  color: var(--secondary);
+  border-bottom: 1px solid var(--line);
+}
+
+.embedding-metrics .row {
+  gap: 4px;
+}
+
+.cosine-caption,
+.inspect-vector {
+  margin-top: 14px;
+}
+
+.embedding-rank {
+  list-style: none;
+  padding: 0;
+  margin: 3px 0 12px;
+}
+
+.embedding-rank li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.embedding-rank p {
+  margin: 4px 0 10px;
+  font-size: 0.96rem;
+  color: var(--secondary);
+}
+
+.cosine-value {
+  font-family: var(--mono);
+  color: var(--action);
+  text-align: right;
+  min-width: 63px;
+}
+
+.cosine-axis {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: #e8edf6;
+}
+
+.cosine-axis::after {
+  content: '';
+  position: absolute;
+  inset: -3px auto -3px 50%;
+  width: 1px;
+  background: #a0aec6;
+}
+
+.cosine-axis span {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--focus);
+}
+
+.embedding-endpoint {
+  display: block;
+  margin-top: 9px;
+  font-size: 0.73rem;
+}
+
+.media-workspace {
+  grid-template-columns: minmax(218px, 0.55fr) minmax(0, 1.45fr);
+}
+
+.media-cases {
+  display: grid;
+  margin: 12px 0 15px;
+  gap: 3px;
+}
+
+.media-case {
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  white-space: normal;
+}
+
+.media-case[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--action);
+}
+
+.media-case svg {
+  color: var(--action);
+}
+
+.case-name {
+  display: grid;
+  gap: 3px;
+}
+
+.case-name small,
+.case-status {
+  color: var(--secondary);
+  font-size: 0.78rem;
+  font-weight: 540;
+}
+
+.case-status {
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.suite-button {
+  margin-bottom: 6px;
+  width: 100%;
+}
+
+.suite-progress {
+  margin-top: 8px;
+  color: var(--action);
+}
+
+.media-title {
+  align-items: start;
+  flex-wrap: wrap;
+}
+
+.media-title .hint {
+  margin-top: 3px;
+}
+
+.media-examples {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.media-examples.multiple {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fixture {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--wash);
+}
+
+.fixture > :is(img, video, audio) {
+  width: 100%;
+  display: block;
+}
+
+.fixture :is(img, video) {
+  max-height: 215px;
+  object-fit: contain;
+}
+
+.fixture audio {
+  height: 46px;
+  margin-top: 9px;
+}
+
+.fixture-document {
+  min-height: 132px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  color: var(--action);
+  flex: 1;
+}
+
+.fixture-transcript {
+  font-size: 0.87rem;
+  padding: 7px 15px;
+}
+
+.fixture figcaption {
+  color: var(--secondary);
+  padding: 4px 12px;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  font-size: 0.86rem;
+}
+
+.fixture figcaption a {
+  font-size: 0.85rem;
+  font-weight: 610;
+  text-decoration: none;
+}
+
+.fixture figcaption a:hover {
+  text-decoration: underline;
+}
+
+.fixture-results-title {
+  margin: 14px 0 6px;
+}
+
+.fixture-check {
+  display: grid;
+  gap: 4px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+
+.fixture-verdict {
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--secondary);
+}
+
+.fixture-verdict .success,
+.fixture-verdict .danger {
+  margin-block: 0;
+  font-weight: 630;
+}
+
+.fixture-json {
+  margin-top: 7px;
+}
+
+@media (max-width: 1100px) {
+  .lab-actions {
+    gap: 5px;
+  }
+  .lab-actions .button {
+    padding-inline: 8px;
+  }
+  .lab-actions svg {
+    display: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .media-workspace,
+  .embeddings-workspace {
+    display: block;
+  }
+  .media-cases {
+    grid-template-columns: repeat(auto-fit, minmax(122px, 1fr));
+  }
+  .media-case {
+    padding-inline: 7px;
+    min-height: 50px;
+    gap: 5px;
+  }
+  .media-case svg {
+    width: 14px;
+  }
+}
+
+@media (max-width: 660px) {
+  .toolbar .lab-actions {
+    margin-left: 0;
+  }
+  .toolbar .embedding-model {
+    margin-left: 0;
+  }
+  .media-title .end {
+    margin-left: 0;
+  }
+  .media-examples.multiple {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .embedding-actions .primary {
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-header nav button svg {
+    display: none;
+  }
+}

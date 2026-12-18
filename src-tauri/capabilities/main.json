@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "A janela principal usa apenas os comandos locais de decisões do Limiar.",
+  "windows": [
+    "main"
+  ],
+  "permissions": []
+}

@@ -1,0 +1,132 @@
+import { expect, type Page } from '@playwright/test'
+import type { Payload } from '../src/lib/decision'
+import type { Message, TextModel } from '../src/lib/api'
+
+// Ponte de teste isolada. O bundle do app importa somente os comandos nativos.
+export async function openDesktop(
+  page: Page,
+  behavior: 'ok' | 'slow' | 'unauthorized' | 'no-key' | 'refusal' = 'ok',
+) {
+  await page.route('**/*', (route) =>
+    new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
+  )
+  await page.addInitScript((mode) => {
+    let source: string | null = mode === 'no-key' ? null : '.env'
+    let pending: ((err: string) => void) | null = null
+    let active = ''
+    let sequence = 0
+    const textSessions: string[] = []
+    Object.assign(window, {
+      isTauri: true,
+      testTextSessions: textSessions,
+      __TAURI_INTERNALS__: {
+        async invoke(
+          cmd: string,
+          args: {
+            payload: Payload
+            requestId: string
+            sessionId: string
+            key: string | null
+            messages: Message[]
+            model: TextModel
+            input: string[]
+            dimensions: number
+          },
+        ) {
+          if (cmd === 'credential_status') return source
+          if (cmd === 'set_key') {
+            source = args.key ? 'session' : null
+            return
+          }
+          if (cmd === 'reload_key') {
+            source = '.env'
+            return
+          }
+          if (cmd === 'check_key') return
+          if (cmd === 'cancel_decision') {
+            if (args.requestId === active && pending) pending('Execução interrompida.')
+            return
+          }
+          if (cmd === 'generate_text') {
+            textSessions.push(args.sessionId)
+            if (mode === 'unauthorized') throw Error('HTTP 401 · Chave inválida ou expirada.')
+            if (mode === 'slow') {
+              active = args.requestId
+              return new Promise((_resolve, reject) => (pending = reject))
+            }
+            return {
+              text:
+                args.model +
+                ' recebeu ' +
+                args.messages.length +
+                ' mensagens. ' +
+                args.messages.at(-1)?.content,
+              durationMs: 480,
+              usage: { completion_tokens: 12 },
+            }
+          }
+          if (cmd === 'generate_embeddings') {
+            return {
+              vectors: args.input.map((_, i) =>
+                Array.from({ length: args.dimensions }, (_, j) =>
+                  j === 0 ? (i === 2 ? 0 : 1) : j === 1 ? (i === 2 ? 1 : i === 3 ? 0.5 : 0) : 0,
+                ),
+              ),
+              usage: { prompt_tokens: 43 },
+              durationMs: 310,
+            }
+          }
+          const { model, input, questions } = args.payload
+          if (cmd === 'preview_go') return { model, state: input, questions }
+          if (cmd !== 'decide') throw Error('Comando inesperado')
+          if (mode === 'unauthorized') throw Error('HTTP 401 · Chave inválida ou expirada.')
+          if (mode === 'slow') {
+            active = args.requestId
+            return new Promise((_resolve, reject) => (pending = reject))
+          }
+          sequence++
+          const answers = Object.fromEntries(
+            Object.entries(questions).map(([id, q]) => {
+              if (mode === 'refusal') return [id, { type: 'refusal', message: 'Entrada sem decisão.' }]
+              if (q.type === 'noul') {
+                if (typeof input !== 'string') {
+                  return [id, { type: 'noul', noul: id === 'musica' || id === 'aprovado' ? 0.03 : 0.97 }]
+                }
+                return [id, { type: 'noul', noul: sequence % 2 ? 0.995 : 0.15 }]
+              }
+              if (q.type === 'score' && id === 'sinais')
+                return [id, { type: 'score', score: 1.95, probabilities: { 0: 0.01, 1: 0.03, 2: 0.96 } }]
+              if (q.type === 'score')
+                return [
+                  id,
+                  { type: 'score', score: 0.8, probabilities: { 0: 0.2, 1: 0.8 }, confidence: 0.95 },
+                ]
+              const labels = Object.keys(q.criteria)
+              if (id === 'codigo' && labels.includes('72')) {
+                labels.splice(labels.indexOf('72'), 1)
+                labels.unshift('72')
+              }
+              const probabilities = Object.fromEntries(
+                labels.map((k, i) => [k, i === 0 ? 0.975 : i === 1 ? 0.025 : 0]),
+              )
+              return [id, { type: 'choice', choice: labels[0], probabilities, confidence: 0.975 }]
+            }),
+          )
+          return {
+            response: {
+              model,
+              answers,
+              usage: { total_input_tokens: 193, opencode: { billing_source: 'go' } },
+            },
+            durationMs: 180 + sequence,
+          }
+        },
+      },
+    })
+  }, behavior)
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Executar', exact: true })).toBeEnabled()
+  await page.evaluate(() => document.fonts.ready.then(() => true))
+}
+export const button = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' })

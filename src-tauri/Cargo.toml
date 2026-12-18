@@ -1,0 +1,29 @@
+[package]
+name = "limiar"
+version = "0.1.0"
+description = "Laboratório local de modelos de decisão"
+edition = "2024"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["json", "native-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["sync", "macros", "rt"] }
+
+[dev-dependencies]
+base64 = "0.23"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+opt-level = "s"

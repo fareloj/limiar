@@ -1,0 +1,261 @@
+//! Fronteira entre a estrutura do Google e o transporte System One do Go.
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+
+pub const MODEL: &str = "gemini-decision-2";
+pub const GO_ENDPOINT: &str = "https://opencode.ai/inference/go/systemone/v1/systemone";
+pub const GO_USAGE: &str = "https://opencode.ai/inference/go/v1/usage";
+
+// Limite do aplicativo para o corpo serializado, incluindo a expansão de base64.
+pub const MAX_BYTES: usize = 16 * 1024 * 1024;
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Decision {
+    model: String,
+    input: Value,
+    questions: Map<String, Value>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct GoBody {
+    pub model: &'static str,
+    pub state: Value,
+    pub questions: Map<String, Value>,
+}
+
+impl Decision {
+    pub fn for_go(self) -> Result<GoBody, &'static str> {
+        if self.model != MODEL {
+            return Err("Este laboratório aceita apenas gemini-decision-2.");
+        }
+        if !(1..=1000).contains(&self.questions.len()) {
+            return Err("Envie de 1 a 1.000 perguntas.");
+        }
+        for (key, question) in &self.questions {
+            if !(1..=64).contains(&key.len())
+                || !key
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            {
+                return Err("Use até 64 letras sem acento, dígitos, hífen ou sublinhado por ID.");
+            }
+            validate_question(question)?;
+        }
+        let mut attachment_bytes = 0;
+        let state = match self.input {
+            Value::String(s) if !s.trim().is_empty() => Value::String(s),
+            Value::Array(parts) if !parts.is_empty() => {
+                let mut items = parts
+                    .into_iter()
+                    .map(|part| go_part(part, &mut attachment_bytes))
+                    .collect::<Result<Vec<_>, _>>()?;
+                if items.len() == 1 && items[0].is_string() {
+                    items.remove(0)
+                } else {
+                    Value::Array(items)
+                }
+            }
+            Value::Object(_) => {
+                let item = go_part(self.input, &mut attachment_bytes)?;
+                if item.is_string() {
+                    item
+                } else {
+                    Value::Array(vec![item])
+                }
+            }
+            _ => return Err("Informe o texto ou anexe um arquivo para avaliação."),
+        };
+        Ok(GoBody {
+            model: MODEL,
+            state,
+            questions: self.questions,
+        })
+    }
+}
+
+fn nonempty(value: &Value) -> bool {
+    value.as_str().is_some_and(|s| !s.trim().is_empty())
+}
+
+fn validate_question(q: &Value) -> Result<(), &'static str> {
+    if !nonempty(&q["instructions"]) {
+        return Err("Escreva a instrução de cada pergunta.");
+    }
+    if q.as_object().is_some_and(|obj| {
+        obj.keys()
+            .any(|k| !matches!(k.as_str(), "type" | "instructions" | "criteria"))
+    }) {
+        return Err("Há campos desconhecidos em uma pergunta.");
+    }
+    let criteria = &q["criteria"];
+    match q["type"].as_str() {
+        Some("noul") => {
+            if q.get("criteria").is_some()
+                && !criteria.as_object().is_some_and(|items| {
+                    items.iter().all(|(id, desc)| {
+                        matches!(id.as_str(), "true_description" | "false_description")
+                            && desc.is_string()
+                    })
+                })
+            {
+                return Err("Os critérios binários aceitam true_description e false_description.");
+            }
+        }
+        Some("choice") => {
+            let valid = criteria.as_object().is_some_and(|items| {
+                (2..=255).contains(&items.len())
+                    && items.iter().all(|(name, desc)| {
+                        desc.is_string()
+                            && (1..=128).contains(&name.chars().count())
+                            && name.trim() == name
+                            && !name
+                                .chars()
+                                .any(|ch| ch.is_control() || (ch.is_whitespace() && ch != ' '))
+                    })
+            });
+            if !valid {
+                return Err("Use de 2 a 255 alternativas com nomes válidos e descrições em texto.");
+            }
+        }
+        Some("score") => {
+            if !criteria
+                .as_array()
+                .is_some_and(|items| (2..=255).contains(&items.len()) && items.iter().all(nonempty))
+            {
+                return Err("Descreva de 2 a 255 níveis, do menor ao maior.");
+            }
+        }
+        _ => return Err("Use um dos tipos de pergunta do Gemini Decision 2."),
+    }
+    Ok(())
+}
+
+fn go_part(mut part: Value, bytes: &mut usize) -> Result<Value, &'static str> {
+    if part["type"] == "text" && nonempty(&part["text"]) {
+        return Ok(part["text"].take());
+    }
+    let mime = part["mime_type"].as_str().unwrap_or("");
+    let data = part["data"]
+        .as_str()
+        .ok_or("Use dados locais em base64 para os anexos.")?;
+    let raw = data.trim_end_matches('=');
+    let padding = data.len() - raw.len();
+    if raw.is_empty()
+        || !data.len().is_multiple_of(4)
+        || padding > 2
+        || !raw
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'+'))
+    {
+        return Err("O anexo não contém dados em base64 válidos.");
+    }
+    *bytes += data.len() / 4 * 3 - padding;
+    if *bytes > 8 * 1024 * 1024 {
+        return Err("Use no máximo 8 MiB de anexos por cenário.");
+    }
+    let allowed = match part["type"].as_str() {
+        Some("image") => matches!(
+            mime,
+            "image/png"
+                | "image/jpeg"
+                | "image/webp"
+                | "image/gif"
+                | "image/heic"
+                | "image/heif"
+                | "image/bmp"
+                | "image/tiff"
+        ),
+        Some("audio") => matches!(
+            mime,
+            "audio/wav"
+                | "audio/mp3"
+                | "audio/mpeg"
+                | "audio/aiff"
+                | "audio/aac"
+                | "audio/ogg"
+                | "audio/flac"
+                | "audio/m4a"
+                | "audio/opus"
+                | "audio/webm"
+                | "audio/l16"
+                | "audio/alaw"
+                | "audio/mulaw"
+        ),
+        Some("video") => matches!(
+            mime,
+            "video/mp4"
+                | "video/mpeg"
+                | "video/mov"
+                | "video/avi"
+                | "video/webm"
+                | "video/wmv"
+                | "video/x-flv"
+                | "video/3gpp"
+        ),
+        Some("document") => mime == "application/pdf",
+        _ => false,
+    };
+    if !allowed {
+        return Err("Confira o formato e o tipo de mídia do arquivo.");
+    }
+    let url = || format!("data:{mime};base64,{data}");
+    // As partes de mídia seguem a compatibilidade media_input=state do catálogo do Go.
+    Ok(match part["type"].as_str() {
+        Some("image") => json!({"type":"image_url","image_url":{"url":url()}}),
+        Some("video") => json!({"type":"video_url","video_url":{"url":url()}}),
+        Some("audio") => {
+            json!({"type":"input_audio","input_audio":{"data":data,"format":&mime[6..]}})
+        }
+        _ => json!({"type":"file","file":{"file_data":url()}}),
+    })
+}
+
+fn probability(v: &Value) -> bool {
+    v.as_f64().is_some_and(|p| (0.0..=1.0).contains(&p))
+}
+
+// Preserva a resposta original (inclusive campos adicionais de uso) para o inspetor.
+pub fn valid_response(body: &GoBody, response: &Value) -> bool {
+    let Some(answers) = response["answers"].as_object() else {
+        return false;
+    };
+    if answers.len() != body.questions.len() {
+        return false;
+    }
+    body.questions.iter().all(|(id, q)| {
+        let Some(a) = answers.get(id) else {
+            return false;
+        };
+        if a["type"] == "refusal" {
+            return true;
+        }
+        if a["type"] != q["type"] || a.get("confidence").is_some_and(|v| !probability(v)) {
+            return false;
+        }
+        if q["type"] == "noul" {
+            return probability(&a["noul"]);
+        }
+        let Some(probs) = a["probabilities"].as_object() else {
+            return false;
+        };
+        if !probs.values().all(probability) || probs.is_empty() {
+            return false;
+        }
+        if let Some(options) = q["criteria"].as_object() {
+            return a["choice"]
+                .as_str()
+                .is_some_and(|key| options.contains_key(key) && probs.contains_key(key))
+                && probs.keys().all(|key| options.contains_key(key));
+        }
+        let Some(levels) = q["criteria"].as_array() else {
+            return false;
+        };
+        a["score"]
+            .as_f64()
+            .is_some_and(|s| (0.0..=(levels.len() - 1) as f64).contains(&s))
+            && probs
+                .keys()
+                .all(|k| k.parse::<usize>().is_ok_and(|n| n < levels.len()))
+    })
+}

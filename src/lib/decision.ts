@@ -1,0 +1,373 @@
+export const MODEL = 'gemini-decision-2'
+export const ENDPOINT = 'https://opencode.ai/inference/go/systemone/v1/systemone'
+export const FILE_LIMIT = 8 * 1024 * 1024
+export const kinds = { choice: 'Escolha', noul: 'Sim ou não', score: 'Escala' } as const
+export type Kind = keyof typeof kinds
+export type Option = { label: string; description: string }
+
+// Rascunhos permitem IDs incompletos e a troca de tipo sem perder critérios já digitados.
+export type Prompt = {
+  id: string
+  type: Kind
+  instructions: string
+  options: Option[]
+  levels: string[]
+  yes: string
+  no: string
+}
+
+export type MediaType = 'image' | 'audio' | 'video' | 'document'
+export type Media = { type: MediaType; mime_type: string; data: string }
+export type Attachment = Media & { name: string }
+export type Part = Media | { type: 'text'; text: string }
+export type Scenario = {
+  name: string
+  text: string
+  files: Attachment[]
+  prompts: Prompt[]
+}
+export type Question =
+  | {
+      type: 'noul'
+      instructions: string
+      criteria?: { true_description?: string; false_description?: string }
+    }
+  | { type: 'choice'; instructions: string; criteria: Record<string, string> }
+  | { type: 'score'; instructions: string; criteria: string[] }
+export type Payload = {
+  model: typeof MODEL
+  input: string | Part[]
+  questions: Record<string, Question>
+}
+export type Answer =
+  | { type: 'noul'; noul: number; confidence?: number }
+  | { type: 'choice'; choice: string; probabilities: Record<string, number>; confidence?: number }
+  | {
+      type: 'score'
+      score: number
+      probabilities: Record<string, number>
+      confidence?: number
+      legend?: Record<string, string>
+    }
+  | { type: 'refusal'; message?: string }
+export type Reply = {
+  model?: string
+  answers: Record<string, Answer>
+  usage?: {
+    input_tokens?: number
+    total_input_tokens?: number
+    output_tokens?: number
+    cost?: number
+    opencode?: { billing_source?: string }
+  }
+}
+export type Execution = { response: Reply; durationMs: number }
+export type Run = Execution & {
+  seq: number
+  at: number
+  payload: Payload
+  sample?: boolean
+}
+
+export function newPrompt(type: Kind, id = 'pergunta'): Prompt {
+  return {
+    type,
+    id,
+    instructions: '',
+    options: [emptyOption(), emptyOption()],
+    levels: ['', '', ''],
+    yes: '',
+    no: '',
+  }
+}
+
+export function emptyOption(): Option {
+  return { label: '', description: '' }
+}
+
+export function nextId(prompts: Prompt[], base = 'pergunta'): string {
+  const ids = new Set(prompts.map((p) => p.id))
+  base = base.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 58) || 'pergunta'
+  let index = 1
+  while (ids.has(base + '_' + index)) index++
+  return base + '_' + index
+}
+
+export function emptyScenario(name = 'Novo cenário'): Scenario {
+  return { name, text: '', files: [], prompts: [newPrompt('noul', 'pergunta_1')] }
+}
+
+export function invalidPrompt(p: Prompt, ids?: Set<string>): string {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(p.id))
+    return 'O ID aceita de 1 a 64 letras sem acento, números, hífen ou sublinhado.'
+  if (ids?.has(p.id)) return 'Esse ID já existe. Escolha um ID diferente.'
+  if (!p.instructions.trim()) return 'Escreva a pergunta.'
+  if (p.type === 'choice') {
+    if (p.options.length < 2 || p.options.length > 255) return 'Inclua de 2 a 255 alternativas.'
+    const used = new Set<string>()
+    for (const { label } of p.options) {
+      if (!label.trim()) return 'Dê um nome a cada alternativa.'
+      if (label.trim() !== label || [...label].length > 128 || /[\p{Cc}]|[^\S ]/u.test(label))
+        return 'Use até 128 caracteres por alternativa, sem espaços nas pontas.'
+      if (used.has(label)) return 'Use nomes distintos para as alternativas.'
+      used.add(label)
+    }
+  }
+  if (
+    p.type === 'score' &&
+    (p.levels.length < 2 || p.levels.length > 255 || p.levels.some((l) => !l.trim()))
+  )
+    return 'Descreva todos os níveis da escala, do menor ao maior.'
+  return ''
+}
+
+export function questionOf(p: Prompt): Question {
+  const { type, instructions } = p
+  if (type === 'choice')
+    return {
+      type,
+      instructions,
+      criteria: Object.fromEntries(p.options.map((o) => [o.label, o.description])),
+    }
+  if (type === 'score') return { type, instructions, criteria: [...p.levels] }
+  const criteria = {
+    ...(p.yes.trim() && { true_description: p.yes }),
+    ...(p.no.trim() && { false_description: p.no }),
+  }
+  return { type, instructions, ...(Object.keys(criteria).length > 0 && { criteria }) }
+}
+
+export function inputOf(text: string, files: Attachment[]): Payload['input'] {
+  if (!files.length) return text
+  const parts: Part[] = text.trim() ? [{ type: 'text', text }] : []
+  for (const { type, mime_type, data } of files) parts.push({ type, mime_type, data })
+  return parts
+}
+
+export function sameInput(a: Payload['input'], b: Payload['input']): boolean {
+  if (a === b) return true
+  if (typeof a === 'string' || typeof b === 'string') return false
+  return (
+    a.length === b.length &&
+    a.every((part, i) => {
+      const other = b[i]
+      if (part.type === 'text') return other.type === 'text' && other.text === part.text
+      return other.type === part.type && other.data === part.data && other.mime_type === part.mime_type
+    })
+  )
+}
+
+// Permite começar pelo JSON mesmo se o formulário ainda não tiver conteúdo.
+// Um rascunho com IDs ou alternativas repetidos perderia dados ao virar objeto.
+export function editableBody(scenario: Scenario): Payload {
+  if (new Set(scenario.prompts.map((p) => p.id)).size !== scenario.prompts.length)
+    throw Error('Escolha IDs diferentes antes de abrir o JSON.')
+  for (const p of scenario.prompts) {
+    if (p.type === 'choice' && new Set(p.options.map((o) => o.label)).size !== p.options.length)
+      throw Error('Dê nomes distintos às alternativas antes de abrir o JSON.')
+  }
+  return {
+    model: MODEL,
+    input: inputOf(scenario.text, scenario.files),
+    questions: Object.fromEntries(scenario.prompts.map((p) => [p.id, questionOf(p)])),
+  }
+}
+
+export function payloadOf(scenario: Scenario): Payload {
+  const { text, files, prompts } = scenario
+  if (!text.trim() && !files.length) throw Error('Escreva uma entrada ou anexe um arquivo.')
+  if (prompts.length < 1 || prompts.length > 1000) throw Error('Inclua de 1 a 1.000 perguntas.')
+  const ids = new Set<string>()
+  const entries = prompts.map((p, i) => {
+    const invalid = invalidPrompt(p, ids)
+    if (invalid) throw Error('Pergunta ' + (i + 1) + ' · ' + invalid)
+    ids.add(p.id)
+    return [p.id, questionOf(p)]
+  })
+  return { model: MODEL, input: inputOf(text, files), questions: Object.fromEntries(entries) }
+}
+
+function object(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+function onlyKeys(obj: Record<string, unknown>, keys: string[]) {
+  const extra = Object.keys(obj).find((k) => !keys.includes(k))
+  if (extra !== undefined) throw Error('Campo não suportado neste editor: ' + extra.slice(0, 100))
+}
+
+export function draftOf(id: string, q: unknown): Prompt {
+  if (
+    !object(q) ||
+    !(q.type === 'noul' || q.type === 'score' || q.type === 'choice') ||
+    typeof q.instructions !== 'string'
+  )
+    throw Error('Cada pergunta precisa de type e instructions em texto.')
+  onlyKeys(q, ['type', 'instructions', 'criteria'])
+  const p = newPrompt(q.type, id)
+  p.instructions = q.instructions
+  const criteria = q.criteria
+  if (q.type === 'score') {
+    if (!Array.isArray(criteria) || !criteria.every((value) => typeof value === 'string'))
+      throw Error('Os níveis da escala precisam ser uma lista de textos.')
+    p.levels = [...criteria]
+  } else if (q.type === 'choice') {
+    if (!object(criteria)) throw Error('Forneça um mapa de alternativas em criteria.')
+    p.options = Object.entries(criteria).map(([label, description]) => {
+      if (typeof description !== 'string') throw Error('A descrição de cada alternativa deve ser texto.')
+      return { label, description }
+    })
+  } else if (criteria !== undefined) {
+    if (!object(criteria) || !Object.values(criteria).every((value) => typeof value === 'string'))
+      throw Error('Critérios binários inválidos.')
+    onlyKeys(criteria, ['true_description', 'false_description'])
+    p.yes = (criteria.true_description as string) ?? ''
+    p.no = (criteria.false_description as string) ?? ''
+  }
+  return p
+}
+
+const formats: Record<MediaType, string[]> = {
+  image: ['png', 'jpeg', 'webp', 'heic', 'heif', 'gif', 'bmp', 'tiff'],
+  audio: [
+    'wav',
+    'mp3',
+    'mpeg',
+    'aiff',
+    'aac',
+    'ogg',
+    'flac',
+    'm4a',
+    'opus',
+    'webm',
+    'l16',
+    'alaw',
+    'mulaw',
+  ],
+  video: ['mp4', 'mpeg', 'mov', 'avi', 'webm', 'wmv', 'x-flv', '3gpp'],
+  document: ['pdf'],
+}
+export const accepted = Object.entries(formats)
+  .flatMap(([kind, list]) => list.map((ext) => (kind === 'document' ? 'application' : kind) + '/' + ext))
+  .concat(['.mov', '.m4a', '.avi', '.wav', '.aac', '.flac', '.aiff', '.wmv', '.opus'])
+const aliases: Record<string, string> = {
+  'video/quicktime': 'video/mov',
+  'audio/x-wav': 'audio/wav',
+  'audio/x-m4a': 'audio/m4a',
+  'audio/mp4': 'audio/m4a',
+  'audio/x-aiff': 'audio/aiff',
+  'video/x-msvideo': 'video/avi',
+  'video/x-ms-wmv': 'video/wmv',
+  'audio/x-flac': 'audio/flac',
+}
+function mediaKind(mime: string): MediaType {
+  if (!accepted.includes(mime) || mime.startsWith('.'))
+    throw Error('Formato incompatível. Use imagem, áudio, vídeo ou PDF.')
+  return mime === 'application/pdf' ? 'document' : (mime.split('/')[0] as MediaType)
+}
+
+export function byteSize(data: string): number {
+  return Math.floor((data.length * 3) / 4) - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0)
+}
+
+export async function readFiles(chosen: File[], current: Attachment[]): Promise<Attachment[]> {
+  const bytes =
+    current.reduce((sum, f) => sum + byteSize(f.data), 0) + chosen.reduce((sum, f) => sum + f.size, 0)
+  if (bytes > FILE_LIMIT) throw Error('Use no máximo 8 MiB de anexos por cenário.')
+  const result: Attachment[] = []
+  for (const file of chosen) {
+    if (!file.size) throw Error('O arquivo está vazio.')
+    const extension = file.name.split('.').pop()?.toLowerCase()
+    const mime_type =
+      aliases[file.type] || file.type || accepted.find((value) => value.endsWith('/' + extension)) || ''
+    const type = mediaKind(mime_type)
+    const data = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve((reader.result as string).split(',')[1])
+      reader.onerror = () => reject(Error('Não foi possível ler o arquivo. Selecione-o novamente.'))
+      reader.readAsDataURL(file)
+    })
+    result.push({ name: file.name, type, mime_type, data })
+  }
+  return result
+}
+
+export function parsePayload(json: string, name: string): Scenario {
+  let src: unknown
+  try {
+    src = JSON.parse(json)
+  } catch {
+    throw Error('JSON inválido. Confira vírgulas, aspas e chaves.')
+  }
+  if (!object(src) || src.model !== MODEL || !object(src.questions))
+    throw Error('Informe model “gemini-decision-2”, input e o mapa questions.')
+  onlyKeys(src, ['model', 'input', 'questions'])
+  const scenario = emptyScenario(name)
+  scenario.prompts = Object.entries(src.questions).map(([id, q]) => draftOf(id, q))
+  if (typeof src.input === 'string') {
+    scenario.text = src.input
+  } else {
+    const parts = Array.isArray(src.input) ? src.input : [src.input]
+    for (const [index, part] of parts.entries()) {
+      if (!object(part)) throw Error('Use texto ou uma lista de blocos em input.')
+      if (part.type === 'text') {
+        onlyKeys(part, ['type', 'text'])
+        if (typeof part.text !== 'string' || index !== 0)
+          throw Error('Use um único bloco de texto no início da entrada.')
+        scenario.text = part.text
+        continue
+      }
+      onlyKeys(part, ['type', 'mime_type', 'data'])
+      if (
+        typeof part.mime_type !== 'string' ||
+        typeof part.data !== 'string' ||
+        !part.data ||
+        mediaKind(part.mime_type) !== part.type ||
+        part.data.length % 4 ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(part.data)
+      )
+        throw Error('Forneça um anexo com tipo, MIME e dados em base64.')
+      scenario.files.push({
+        name: 'Anexo ' + (index + 1) + '.' + part.mime_type.split('/')[1],
+        type: part.type as MediaType,
+        mime_type: part.mime_type,
+        data: part.data,
+      })
+    }
+    if (scenario.files.reduce((sum, f) => sum + byteSize(f.data), 0) > FILE_LIMIT)
+      throw Error('Use no máximo 8 MiB de anexos por cenário.')
+  }
+  payloadOf(scenario)
+  return scenario
+}
+
+export const percent = (value: number) =>
+  value.toLocaleString('pt-BR', { style: 'percent', maximumFractionDigits: 2 })
+export const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
+export const duration = (ms: number) => (ms < 1000 ? ms + ' ms' : decimal(ms / 1000) + ' s')
+export const tokens = (r: Run) => r.response.usage?.input_tokens ?? r.response.usage?.total_input_tokens
+export const time = (at: number) =>
+  new Date(at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+export const shortError = (e: unknown) => (e instanceof Error ? e.message : String(e))
+export const pretty = (v: unknown) => JSON.stringify(v, null, 2)
+export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))
+
+export function verdict(a: Answer): string {
+  if (a.type === 'refusal') return 'Sem decisão'
+  if (a.type === 'noul') return a.noul === 0.5 ? 'Empate' : a.noul > 0.5 ? 'Sim' : 'Não'
+  if (a.type === 'choice') return a.choice
+  return decimal(a.score)
+}
+
+export function chatPayload(s: Scenario, prompt: Prompt, previous: Run[]): Payload {
+  let text = s.text
+  if (previous.length) {
+    const history = previous.map((turn) => ({
+      questions: turn.payload.questions,
+      answers: turn.response.answers,
+    }))
+    text +=
+      '\n\nHistórico da conversa em JSON (perguntas e decisões anteriores):\n' + JSON.stringify(history)
+  }
+  return payloadOf({ ...s, text, prompts: [prompt] })
+}

@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test'
+import { button, openDesktop } from './desktop'
+
+test('menu alterna por clique e mantém a navegação por teclado', async ({ page }) => {
+  await openDesktop(page)
+  const trigger = button(page, 'Repetir e comparar')
+  const menu = page.getByRole('group', { name: 'Repetir e comparar' })
+  await trigger.click()
+  await expect(menu).toBeVisible()
+  await trigger.click()
+  await expect(menu).toBeHidden({ timeout: 1200 })
+  await trigger.press('Enter')
+  await expect(button(page, 'Executar 2 vezes e comparar')).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(button(page, 'Executar 3 vezes e comparar')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+test('a prévia web impede o envio de chaves e chamadas', async ({ page }) => {
+  await page.goto('/')
+  await button(page, 'Executar').click()
+  await expect(page.getByRole('dialog')).toContainText('prévia da interface')
+  await expect(page.locator('input[type=password]')).toHaveCount(0)
+})
+
+test('desconecta, recarrega e verifica o estado da chave sem revelar o valor', async ({ page }) => {
+  await openDesktop(page, 'no-key')
+  await button(page, 'Executar').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Adicione uma chave')
+  const field = page.locator('input[type=password]')
+  await field.fill('teste-local')
+  await button(page, 'Usar chave').click()
+  await expect(field).toHaveValue('')
+  await expect(dialog).toContainText('Somente nesta sessão')
+  await button(page, 'Verificar acesso').click()
+  await expect(dialog).toContainText('O Go confirmou')
+  await button(page, 'Desconectar').click()
+  await expect(dialog).toContainText('removida')
+  await button(page, 'Recarregar chave local').click()
+  await expect(dialog).toContainText('.env · OPENCODE_GO_KEY')
+  await button(page, 'Concluir').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('interrompe um lote durante a primeira chamada', async ({ page }) => {
+  await openDesktop(page, 'slow')
+  await button(page, 'Repetir e comparar').click()
+  await button(page, 'Executar 5 vezes e comparar').click()
+  await expect(button(page, 'Comparar')).toBeDisabled()
+  await expect(page.locator('.working')).toContainText('Executando 1 de 5')
+  await button(page, /^Parar/).click()
+  await expect(page.getByText(/Execução interrompida/)).toBeVisible()
+  await expect(button(page, 'Executar')).toBeEnabled()
+  await button(page, 'Comparar').click()
+  await expect(page.getByText('Teste o mesmo cenário duas vezes')).toBeVisible()
+})
+
+test('explica autorização recusada e permite trocar a chave', async ({ page }) => {
+  await openDesktop(page, 'unauthorized')
+  await button(page, 'Executar').click()
+  await expect(page.getByRole('alert')).toContainText('401')
+  await button(page, 'Configurar chave').click()
+  await expect(page.locator('input[type=password]')).toHaveValue('')
+  await page.keyboard.press('Escape')
+  await button(page, 'Dispensar erro').click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('recusas aparecem sem inventar probabilidades', async ({ page }) => {
+  await openDesktop(page, 'refusal')
+  await button(page, 'Executar').click()
+  await expect(page.getByText('Entrada sem decisão.')).toHaveCount(3)
+  await expect(page.locator('.dots,.bar-row,.levels')).toHaveCount(0)
+})

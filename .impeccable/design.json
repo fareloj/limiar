@@ -1,0 +1,748 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T07:35:39Z",
+  "title": "Design System: Limiar",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Papel",
+        "canonical": "#fff",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(49% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "wash": {
+        "role": "neutral",
+        "displayName": "Azul de fundo",
+        "canonical": "#f2f5fb",
+        "tonalRamp": [
+          "oklch(15% 0.0019 264.5)",
+          "oklch(26% 0.0041 264.5)",
+          "oklch(38% 0.0069 264.5)",
+          "oklch(49% 0.0086 264.5)",
+          "oklch(61% 0.0086 264.5)",
+          "oklch(72% 0.0071 264.5)",
+          "oklch(84% 0.0043 264.5)",
+          "oklch(95% 0.0018 264.5)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta marinho",
+        "canonical": "#1d2a43",
+        "tonalRamp": [
+          "oklch(15% 0.0109 262.7)",
+          "oklch(26% 0.0238 262.7)",
+          "oklch(38% 0.0396 262.7)",
+          "oklch(49% 0.0496 262.7)",
+          "oklch(61% 0.0496 262.7)",
+          "oklch(72% 0.0406 262.7)",
+          "oklch(84% 0.0248 262.7)",
+          "oklch(95% 0.0104 262.7)"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "Ardósia",
+        "canonical": "#53647e",
+        "tonalRamp": [
+          "oklch(15% 0.0103 258.8)",
+          "oklch(26% 0.0224 258.8)",
+          "oklch(38% 0.0373 258.8)",
+          "oklch(49% 0.0467 258.8)",
+          "oklch(61% 0.0467 258.8)",
+          "oklch(72% 0.0383 258.8)",
+          "oklch(84% 0.0233 258.8)",
+          "oklch(95% 0.0098 258.8)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Ardósia clara",
+        "canonical": "#5b6a82",
+        "tonalRamp": [
+          "oklch(15% 0.0093 259.7)",
+          "oklch(26% 0.0203 259.7)",
+          "oklch(38% 0.0338 259.7)",
+          "oklch(49% 0.0422 259.7)",
+          "oklch(61% 0.0422 259.7)",
+          "oklch(72% 0.0346 259.7)",
+          "oklch(84% 0.0211 259.7)",
+          "oklch(95% 0.0089 259.7)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Pauta",
+        "canonical": "#dbe2ee",
+        "tonalRamp": [
+          "oklch(15% 0.004 261.3)",
+          "oklch(26% 0.0086 261.3)",
+          "oklch(38% 0.0144 261.3)",
+          "oklch(49% 0.018 261.3)",
+          "oklch(61% 0.018 261.3)",
+          "oklch(72% 0.0148 261.3)",
+          "oklch(84% 0.009 261.3)",
+          "oklch(95% 0.0038 261.3)"
+        ]
+      },
+      "control": {
+        "role": "neutral",
+        "displayName": "Contorno",
+        "canonical": "#cbd5e5",
+        "tonalRamp": [
+          "oklch(15% 0.0054 259.8)",
+          "oklch(26% 0.0118 259.8)",
+          "oklch(38% 0.0197 259.8)",
+          "oklch(49% 0.0247 259.8)",
+          "oklch(61% 0.0247 259.8)",
+          "oklch(72% 0.0202 259.8)",
+          "oklch(84% 0.0123 259.8)",
+          "oklch(95% 0.0052 259.8)"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Índigo",
+        "canonical": "#514ad7",
+        "tonalRamp": [
+          "oklch(15% 0.0458 278.1)",
+          "oklch(26% 0.0999 278.1)",
+          "oklch(38% 0.1665 278.1)",
+          "oklch(49% 0.2081 278.1)",
+          "oklch(61% 0.2081 278.1)",
+          "oklch(72% 0.1465 278.1)",
+          "oklch(84% 0.0791 278.1)",
+          "oklch(95% 0.0238 278.1)"
+        ]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Índigo escuro",
+        "canonical": "#4941c3",
+        "tonalRamp": [
+          "oklch(15% 0.0429 278.5)",
+          "oklch(26% 0.0936 278.5)",
+          "oklch(38% 0.1559 278.5)",
+          "oklch(49% 0.1949 278.5)",
+          "oklch(61% 0.1949 278.5)",
+          "oklch(72% 0.1459 278.5)",
+          "oklch(84% 0.0787 278.5)",
+          "oklch(95% 0.0237 278.5)"
+        ]
+      },
+      "hover": {
+        "role": "primary",
+        "displayName": "Lavanda",
+        "canonical": "#eef0fe",
+        "tonalRamp": [
+          "oklch(15% 0.0041 279.5)",
+          "oklch(26% 0.0091 279.5)",
+          "oklch(38% 0.0151 279.5)",
+          "oklch(49% 0.0189 279.5)",
+          "oklch(61% 0.0189 279.5)",
+          "oklch(72% 0.0155 279.5)",
+          "oklch(84% 0.0094 279.5)",
+          "oklch(95% 0.004 279.5)"
+        ]
+      },
+      "green": {
+        "role": "secondary",
+        "displayName": "Verde profundo",
+        "canonical": "#116e5c",
+        "tonalRamp": [
+          "oklch(15% 0.0189 175.4)",
+          "oklch(26% 0.0413 175.4)",
+          "oklch(38% 0.0688 175.4)",
+          "oklch(49% 0.086 175.4)",
+          "oklch(61% 0.086 175.4)",
+          "oklch(72% 0.0705 175.4)",
+          "oklch(84% 0.043 175.4)",
+          "oklch(95% 0.0181 175.4)"
+        ]
+      },
+      "amber": {
+        "role": "tertiary",
+        "displayName": "Âmbar escuro",
+        "canonical": "#88400b",
+        "tonalRamp": [
+          "oklch(15% 0.0253 50)",
+          "oklch(26% 0.0551 50)",
+          "oklch(38% 0.0919 50)",
+          "oklch(49% 0.1148 50)",
+          "oklch(61% 0.1148 50)",
+          "oklch(72% 0.0942 50)",
+          "oklch(84% 0.0574 50)",
+          "oklch(95% 0.0241 50)"
+        ]
+      },
+      "danger": {
+        "role": "error",
+        "displayName": "Carmim",
+        "canonical": "#ae3444",
+        "tonalRamp": [
+          "oklch(15% 0.0346 17.4)",
+          "oklch(26% 0.0755 17.4)",
+          "oklch(38% 0.1259 17.4)",
+          "oklch(49% 0.1573 17.4)",
+          "oklch(61% 0.1573 17.4)",
+          "oklch(72% 0.129 17.4)",
+          "oklch(84% 0.0787 17.4)",
+          "oklch(95% 0.0244 17.4)"
+        ]
+      },
+      "choice-data": {
+        "role": "primary",
+        "displayName": "Violeta",
+        "canonical": "#554bd6",
+        "tonalRamp": [
+          "oklch(15% 0.0451 279.5)",
+          "oklch(26% 0.0984 279.5)",
+          "oklch(38% 0.1639 279.5)",
+          "oklch(49% 0.2049 279.5)",
+          "oklch(61% 0.2049 279.5)",
+          "oklch(72% 0.1443 279.5)",
+          "oklch(84% 0.0803 279.5)",
+          "oklch(95% 0.0234 279.5)"
+        ]
+      },
+      "choice-ink": {
+        "role": "primary",
+        "displayName": "Violeta escuro",
+        "canonical": "#483cbb",
+        "tonalRamp": [
+          "oklch(15% 0.042 279.8)",
+          "oklch(26% 0.0916 279.8)",
+          "oklch(38% 0.1526 279.8)",
+          "oklch(49% 0.1907 279.8)",
+          "oklch(61% 0.1907 279.8)",
+          "oklch(72% 0.1472 279.8)",
+          "oklch(84% 0.0794 279.8)",
+          "oklch(95% 0.0239 279.8)"
+        ]
+      },
+      "choice-bg": {
+        "role": "primary",
+        "displayName": "Lilás",
+        "canonical": "#eeedff",
+        "tonalRamp": [
+          "oklch(15% 0.0053 288.5)",
+          "oklch(26% 0.0116 288.5)",
+          "oklch(38% 0.0193 288.5)",
+          "oklch(49% 0.0241 288.5)",
+          "oklch(61% 0.0241 288.5)",
+          "oklch(72% 0.0198 288.5)",
+          "oklch(84% 0.012 288.5)",
+          "oklch(95% 0.0051 288.5)"
+        ]
+      },
+      "noul-data": {
+        "role": "secondary",
+        "displayName": "Verde",
+        "canonical": "#19947d",
+        "tonalRamp": [
+          "oklch(15% 0.0234 175.9)",
+          "oklch(26% 0.0481 175.9)",
+          "oklch(38% 0.071 175.9)",
+          "oklch(49% 0.0915 175.9)",
+          "oklch(61% 0.1066 175.9)",
+          "oklch(72% 0.0874 175.9)",
+          "oklch(84% 0.0533 175.9)",
+          "oklch(95% 0.0224 175.9)"
+        ]
+      },
+      "noul-ink": {
+        "role": "secondary",
+        "displayName": "Verde escuro",
+        "canonical": "#116958",
+        "tonalRamp": [
+          "oklch(15% 0.0182 175.6)",
+          "oklch(26% 0.0397 175.6)",
+          "oklch(38% 0.0661 175.6)",
+          "oklch(49% 0.0826 175.6)",
+          "oklch(61% 0.0826 175.6)",
+          "oklch(72% 0.0678 175.6)",
+          "oklch(84% 0.0413 175.6)",
+          "oklch(95% 0.0174 175.6)"
+        ]
+      },
+      "noul-bg": {
+        "role": "secondary",
+        "displayName": "Menta",
+        "canonical": "#dff6ef",
+        "tonalRamp": [
+          "oklch(15% 0.0057 175.6)",
+          "oklch(26% 0.0124 175.6)",
+          "oklch(38% 0.0207 175.6)",
+          "oklch(49% 0.0258 175.6)",
+          "oklch(61% 0.0258 175.6)",
+          "oklch(72% 0.0212 175.6)",
+          "oklch(84% 0.0129 175.6)",
+          "oklch(95% 0.0054 175.6)"
+        ]
+      },
+      "score-data": {
+        "role": "tertiary",
+        "displayName": "Âmbar",
+        "canonical": "#e9902e",
+        "tonalRamp": [
+          "oklch(15% 0.0331 63)",
+          "oklch(26% 0.0583 63)",
+          "oklch(38% 0.0861 63)",
+          "oklch(49% 0.1109 63)",
+          "oklch(61% 0.1373 63)",
+          "oklch(72% 0.1233 63)",
+          "oklch(84% 0.0752 63)",
+          "oklch(95% 0.0316 63)"
+        ]
+      },
+      "score-ink": {
+        "role": "tertiary",
+        "displayName": "Canela",
+        "canonical": "#8a440d",
+        "tonalRamp": [
+          "oklch(15% 0.025 51.9)",
+          "oklch(26% 0.0545 51.9)",
+          "oklch(38% 0.0908 51.9)",
+          "oklch(49% 0.1135 51.9)",
+          "oklch(61% 0.1135 51.9)",
+          "oklch(72% 0.0931 51.9)",
+          "oklch(84% 0.0568 51.9)",
+          "oklch(95% 0.0238 51.9)"
+        ]
+      },
+      "score-bg": {
+        "role": "tertiary",
+        "displayName": "Damasco",
+        "canonical": "#ffefd9",
+        "tonalRamp": [
+          "oklch(15% 0.0074 76)",
+          "oklch(26% 0.0162 76)",
+          "oklch(38% 0.027 76)",
+          "oklch(49% 0.0338 76)",
+          "oklch(61% 0.0338 76)",
+          "oklch(72% 0.0277 76)",
+          "oklch(84% 0.0169 76)",
+          "oklch(95% 0.0071 76)"
+        ]
+      },
+      "dot-off": {
+        "role": "neutral",
+        "displayName": "Ponto inativo",
+        "canonical": "#dee4ef",
+        "tonalRamp": [
+          "oklch(15% 0.0036 262.8)",
+          "oklch(26% 0.0078 262.8)",
+          "oklch(38% 0.013 262.8)",
+          "oklch(49% 0.0163 262.8)",
+          "oklch(61% 0.0163 262.8)",
+          "oklch(72% 0.0134 262.8)",
+          "oklch(84% 0.0081 262.8)",
+          "oklch(95% 0.0034 262.8)"
+        ]
+      },
+      "track": {
+        "role": "neutral",
+        "displayName": "Trilho",
+        "canonical": "#e9edf6",
+        "tonalRamp": [
+          "oklch(15% 0.0028 266.7)",
+          "oklch(26% 0.0062 266.7)",
+          "oklch(38% 0.0103 266.7)",
+          "oklch(49% 0.0128 266.7)",
+          "oklch(61% 0.0128 266.7)",
+          "oklch(72% 0.0105 266.7)",
+          "oklch(84% 0.0064 266.7)",
+          "oklch(95% 0.0027 266.7)"
+        ]
+      },
+      "bar-rest": {
+        "role": "neutral",
+        "displayName": "Barra secundária",
+        "canonical": "#abb8d0",
+        "tonalRamp": [
+          "oklch(15% 0.0082 262.8)",
+          "oklch(26% 0.0178 262.8)",
+          "oklch(38% 0.0297 262.8)",
+          "oklch(49% 0.0372 262.8)",
+          "oklch(61% 0.0372 262.8)",
+          "oklch(72% 0.0305 262.8)",
+          "oklch(84% 0.0186 262.8)",
+          "oklch(95% 0.0078 262.8)"
+        ]
+      },
+      "button-ink": {
+        "role": "neutral",
+        "displayName": "Tinta de botão",
+        "canonical": "#293b59",
+        "tonalRamp": [
+          "oklch(15% 0.0127 260.3)",
+          "oklch(26% 0.0277 260.3)",
+          "oklch(38% 0.0461 260.3)",
+          "oklch(49% 0.0577 260.3)",
+          "oklch(61% 0.0577 260.3)",
+          "oklch(72% 0.0473 260.3)",
+          "oklch(84% 0.0288 260.3)",
+          "oklch(95% 0.0121 260.3)"
+        ]
+      },
+      "primary-hover": {
+        "role": "primary",
+        "displayName": "Índigo sob o ponteiro",
+        "canonical": "#4038bd",
+        "tonalRamp": [
+          "oklch(15% 0.0439 277.1)",
+          "oklch(26% 0.0957 277.1)",
+          "oklch(38% 0.1595 277.1)",
+          "oklch(49% 0.1993 277.1)",
+          "oklch(61% 0.1993 277.1)",
+          "oklch(72% 0.1447 277.1)",
+          "oklch(84% 0.0781 277.1)",
+          "oklch(95% 0.0235 277.1)"
+        ]
+      },
+      "primary-active": {
+        "role": "primary",
+        "displayName": "Índigo pressionado",
+        "canonical": "#362fa9",
+        "tonalRamp": [
+          "oklch(15% 0.041 276.5)",
+          "oklch(26% 0.0894 276.5)",
+          "oklch(38% 0.149 276.5)",
+          "oklch(49% 0.1863 276.5)",
+          "oklch(61% 0.1863 276.5)",
+          "oklch(72% 0.1437 276.5)",
+          "oklch(84% 0.0776 276.5)",
+          "oklch(95% 0.0233 276.5)"
+        ]
+      },
+      "segment": {
+        "role": "neutral",
+        "displayName": "Trilho do seletor",
+        "canonical": "#edf1f8",
+        "tonalRamp": [
+          "oklch(15% 0.0023 261.8)",
+          "oklch(26% 0.005 261.8)",
+          "oklch(38% 0.0083 261.8)",
+          "oklch(49% 0.0103 261.8)",
+          "oklch(61% 0.0103 261.8)",
+          "oklch(72% 0.0085 261.8)",
+          "oklch(84% 0.0052 261.8)",
+          "oklch(95% 0.0022 261.8)"
+        ]
+      },
+      "selected-ink": {
+        "role": "neutral",
+        "displayName": "Tinta de seleção",
+        "canonical": "#223452",
+        "tonalRamp": [
+          "oklch(15% 0.0129 260.2)",
+          "oklch(26% 0.0282 260.2)",
+          "oklch(38% 0.047 260.2)",
+          "oklch(49% 0.0587 260.2)",
+          "oklch(61% 0.0587 260.2)",
+          "oklch(72% 0.0481 260.2)",
+          "oklch(84% 0.0293 260.2)",
+          "oklch(95% 0.0123 260.2)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "scenario": {
+        "displayName": "Cenário",
+        "purpose": "Título que abre a lista de cenários."
+      },
+      "section": {
+        "displayName": "Seção",
+        "purpose": "Entrada, Perguntas e Resultados."
+      },
+      "answer": {
+        "displayName": "Decisão",
+        "purpose": "Resposta ou nível mais provável."
+      },
+      "stat": {
+        "displayName": "Resultado numérico",
+        "purpose": "Probabilidade binária vencedora e média na escala."
+      },
+      "body": {
+        "displayName": "Corpo",
+        "purpose": "Leitura de texto e edição de campos."
+      },
+      "instruction": {
+        "displayName": "Pergunta",
+        "purpose": "Enunciado editável."
+      },
+      "button": {
+        "displayName": "Botão",
+        "purpose": "Ações com contorno, de texto e de ícone."
+      },
+      "primary": {
+        "displayName": "Ação principal",
+        "purpose": "Confirmações nos diálogos."
+      },
+      "kind": {
+        "displayName": "Tipo",
+        "purpose": "Identificação do tipo de pergunta."
+      },
+      "hint": {
+        "displayName": "Apoio",
+        "purpose": "Orientações e informações de contexto."
+      },
+      "mono": {
+        "displayName": "Código",
+        "purpose": "Identificadores e JSON."
+      }
+    },
+    "shadows": [
+      {
+        "name": "segment-active",
+        "value": "0 1px 4px #182e4d20",
+        "purpose": "Seleção de formato."
+      },
+      {
+        "name": "popup",
+        "value": "0 12px 36px #1b2e5324, 0 2px 8px #1b2e5312",
+        "purpose": "Menu de ações."
+      },
+      {
+        "name": "toast",
+        "value": "0 6px 24px #22345a20",
+        "purpose": "Aviso no rodapé."
+      },
+      {
+        "name": "dialog",
+        "value": "0 18px 72px #101e4133",
+        "purpose": "Diálogo modal."
+      },
+      {
+        "name": "field-focus",
+        "value": "0 0 0 3px #514ad71a",
+        "purpose": "Campo em foco."
+      },
+      {
+        "name": "criteria-focus",
+        "value": "0 0 0 3px #514ad715",
+        "purpose": "Linha de critérios em edição."
+      },
+      {
+        "name": "composer-focus",
+        "value": "0 0 0 3px #514ad710",
+        "purpose": "Área de envio de pergunta."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Entrada de menus, avisos, diálogos e distribuições."
+      },
+      {
+        "name": "control",
+        "value": "0.15s",
+        "purpose": "Cores, bordas e sombras dos controles."
+      },
+      {
+        "name": "menu",
+        "value": "0.15s",
+        "purpose": "Revelação do menu."
+      },
+      {
+        "name": "dialog",
+        "value": "0.18s",
+        "purpose": "Revelação do diálogo."
+      },
+      {
+        "name": "toast",
+        "value": "0.2s",
+        "purpose": "Revelação de um aviso."
+      },
+      {
+        "name": "probability",
+        "value": "0.25s",
+        "purpose": "Revelação das barras vencedoras e dos níveis."
+      },
+      {
+        "name": "loading",
+        "value": "1s ease-in-out infinite alternate",
+        "purpose": "Variação de opacidade enquanto o modelo responde."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "Desativa animações e transições com prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "expanded",
+        "value": "(min-height: 990px) and (min-width: 1200px)"
+      },
+      {
+        "name": "low",
+        "value": "(max-height: 850px)"
+      },
+      {
+        "name": "compact",
+        "value": "(max-height: 775px) and (min-width: 801px)"
+      },
+      {
+        "name": "short",
+        "value": "(max-height: 700px) and (min-width: 801px)"
+      },
+      {
+        "name": "narrow-editor",
+        "value": "(min-width: 801px) and (max-width: 960px)"
+      },
+      {
+        "name": "desktop",
+        "value": "(max-width: 1199px)"
+      },
+      {
+        "name": "compare",
+        "value": "(max-width: 1050px)"
+      },
+      {
+        "name": "equal-panes",
+        "value": "(max-width: 930px)"
+      },
+      {
+        "name": "stack",
+        "value": "(max-width: 800px)"
+      },
+      {
+        "name": "mobile",
+        "value": "(max-width: 660px)"
+      },
+      {
+        "name": "small",
+        "value": "(max-width: 390px)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Ação principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Confirma uma ação no diálogo.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-primary\">Concluir</button>",
+      "css": ".ds-btn{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;border:0;padding:0;background:transparent;color:var(--ink,#1d2a43);font-size:.9375rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}.ds-btn:hover:not(:disabled){color:var(--action,#4941c3)}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--focus,#514ad7);outline-offset:3px}.ds-btn:disabled{opacity:.53;cursor:default}.ds-btn svg{flex-shrink:0}.ds-primary{min-height:42px;padding:0 20px;border-radius:var(--radius,9px);background:var(--focus,#514ad7);color:#fff;font-weight:650}.ds-primary:not(:disabled):hover{color:#fff;background:#4038bd}.ds-primary:not(:disabled):active{background:#362fa9}@media(prefers-reduced-motion:reduce){.ds-btn,.ds-field,.ds-fill{transition:none;animation:none}}"
+    },
+    {
+      "name": "Ação secundária",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Volta ao estado anterior do diálogo.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-secondary\">Cancelar</button>",
+      "css": ".ds-btn{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;border:0;padding:0;background:transparent;color:var(--ink,#1d2a43);font-size:.9375rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}.ds-btn:hover:not(:disabled){color:var(--action,#4941c3)}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--focus,#514ad7);outline-offset:3px}.ds-btn:disabled{opacity:.53;cursor:default}.ds-btn svg{flex-shrink:0}.ds-secondary{min-height:42px;padding:0 15px;border-radius:var(--radius,9px);background:var(--paper,#fff);color:#293b59;border:1px solid var(--control,#cbd5e5)}.ds-secondary:not(:disabled):hover{background:#f9faff;border-color:#a9afdb}@media(prefers-reduced-motion:reduce){.ds-btn,.ds-field,.ds-fill{transition:none;animation:none}}"
+    },
+    {
+      "name": "Confirmação de exclusão",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Explicita qual conteúdo será removido.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-destructive\">Excluir cenário</button>",
+      "css": ".ds-btn{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;border:0;padding:0;background:transparent;color:var(--ink,#1d2a43);font-size:.9375rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}.ds-btn:hover:not(:disabled){color:var(--action,#4941c3)}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--focus,#514ad7);outline-offset:3px}.ds-btn:disabled{opacity:.53;cursor:default}.ds-btn svg{flex-shrink:0}.ds-destructive{min-height:42px;padding:0 20px;border-radius:var(--radius,9px);background:var(--focus,#514ad7);color:#fff;font-weight:650}.ds-destructive:not(:disabled):hover{color:#fff;background:#4038bd}.ds-destructive:not(:disabled):active{background:#362fa9}.ds-destructive,.ds-destructive:not(:disabled):hover{background:var(--danger,#ae3444)}@media(prefers-reduced-motion:reduce){.ds-btn,.ds-field,.ds-fill{transition:none;animation:none}}"
+    },
+    {
+      "name": "Ação de texto",
+      "kind": "button",
+      "refersTo": "button-plain",
+      "description": "Adiciona uma pergunta junto ao título da seção.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-plain\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14 M12 5v14\"/></svg>Adicionar pergunta</button>",
+      "css": ".ds-btn{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;border:0;padding:0;background:transparent;color:var(--ink,#1d2a43);font-size:.9375rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}.ds-btn:hover:not(:disabled){color:var(--action,#4941c3)}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--focus,#514ad7);outline-offset:3px}.ds-btn:disabled{opacity:.53;cursor:default}.ds-btn svg{flex-shrink:0}.ds-plain{color:var(--action,#4941c3);gap:6px;padding:5px 0;border-radius:4px}.ds-plain:hover:not(:disabled){color:#302b99;text-decoration:underline;text-underline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-btn,.ds-field,.ds-fill{transition:none;animation:none}}"
+    },
+    {
+      "name": "Ação de ícone",
+      "kind": "button",
+      "refersTo": "button-icon",
+      "description": "Anexa um arquivo à entrada compartilhada.",
+      "html": "<button type=\"button\" class=\"ds-btn ds-icon\" aria-label=\"Anexar arquivo\"><svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\"/></svg></button>",
+      "css": ".ds-btn{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;border:0;padding:0;background:transparent;color:var(--ink,#1d2a43);font-size:.9375rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}.ds-btn:hover:not(:disabled){color:var(--action,#4941c3)}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--focus,#514ad7);outline-offset:3px}.ds-btn:disabled{opacity:.53;cursor:default}.ds-btn svg{flex-shrink:0}.ds-icon{width:34px;height:34px;border-radius:7px;flex-shrink:0;color:var(--secondary,#53647e)}.ds-icon:hover:not(:disabled),.ds-icon[aria-expanded=\"true\"]{background:var(--hover,#eef0fe);color:var(--action,#4941c3)}@media(prefers-reduced-motion:reduce){.ds-btn,.ds-field,.ds-fill{transition:none;animation:none}}"
+    },
+    {
+      "name": "Nome do cenário",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de texto usado ao criar ou renomear um cenário.",
+      "html": "<label class=\"ds-label\">Nome do cenário<input class=\"ds-field\" value=\"Triagem de chamados\" maxlength=\"100\" required></label>",
+      "css": ".ds-label{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:block;color:var(--ink,#1d2a43);font-size:.91rem;font-weight:635;line-height:1.45}.ds-field{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:block;margin-top:6px;width:100%;min-width:0;background:var(--paper,#fff);color:var(--ink,#1d2a43);border:1px solid var(--control,#cbd5e5);border-radius:var(--radius,9px);padding:11px 13px;font-size:1rem;line-height:1.45;caret-color:var(--focus,#514ad7);transition:background .15s,border .15s,box-shadow .15s}.ds-field:hover{border-color:#a6b5d0}.ds-field:active,.ds-field:focus,.ds-field:focus-visible{outline:none;border-color:var(--focus,#514ad7);box-shadow:0 0 0 3px #514ad71a}.ds-field[aria-invalid=true]{border-color:var(--danger,#ae3444)}.ds-field:disabled{color:var(--secondary,#53647e)}@media(prefers-reduced-motion:reduce){.ds-btn,.ds-field,.ds-fill{transition:none;animation:none}}"
+    },
+    {
+      "name": "Modos de teste",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "O traço inferior identifica o modo atual.",
+      "html": "<div class=\"ds-header\"><nav class=\"ds-nav\" aria-label=\"Modos de teste\"><button type=\"button\" class=\"ds-btn ds-mode\" aria-current=\"page\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2 M6.453 15h11.094 M8.5 2h7\"/></svg>Laboratório</button><button type=\"button\" class=\"ds-btn ds-mode\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 3v16a2 2 0 0 0 2 2h16 M18 17V9 M13 17V5 M8 17v-3\"/></svg>Comparar</button><button type=\"button\" class=\"ds-btn ds-mode\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/></svg>Conversa</button></nav></div>",
+      "css": ".ds-btn{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;border:0;padding:0;background:transparent;color:var(--ink,#1d2a43);font-size:.9375rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}.ds-btn:hover:not(:disabled){color:var(--action,#4941c3)}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--focus,#514ad7);outline-offset:3px}.ds-btn:disabled{opacity:.53;cursor:default}.ds-btn svg{flex-shrink:0}.ds-header{container-type:inline-size;background:var(--paper,#fff);border-bottom:1px solid var(--line,#dbe2ee)}.ds-nav{display:flex;gap:30px;height:66px}.ds-mode{height:100%;gap:9px;position:relative;font-size:1rem;font-weight:565;color:var(--secondary,#53647e)}.ds-mode[aria-current=page]{color:var(--action,#4941c3);font-weight:650}.ds-mode[aria-current=page]::after{content:\"\";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--focus,#514ad7)}.ds-mode:focus-visible{outline-offset:-3px}.ds-mode:disabled{opacity:.8}@container(max-width:430px){.ds-nav{justify-content:space-between;gap:7px;height:47px}.ds-mode{font-size:.84rem;gap:6px}.ds-mode svg{width:16px}}@media(prefers-reduced-motion:reduce){.ds-btn,.ds-field,.ds-fill{transition:none;animation:none}}"
+    },
+    {
+      "name": "Seletor de formato",
+      "kind": "nav",
+      "refersTo": "segmented",
+      "description": "Alterna a apresentação de uma mesma entrada.",
+      "html": "<div class=\"ds-segmented\" role=\"group\" aria-label=\"Formato de entrada\"><button class=\"ds-btn ds-segment\" type=\"button\" aria-pressed=\"true\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 5H3 M15 12H3 M17 19H3\"/></svg>Texto</button><button class=\"ds-btn ds-segment\" type=\"button\" aria-pressed=\"false\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1 M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1\"/></svg>JSON</button></div>",
+      "css": ".ds-btn{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;border:0;padding:0;background:transparent;color:var(--ink,#1d2a43);font-size:.9375rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}.ds-btn:hover:not(:disabled){color:var(--action,#4941c3)}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--focus,#514ad7);outline-offset:3px}.ds-btn:disabled{opacity:.53;cursor:default}.ds-btn svg{flex-shrink:0}.ds-segmented{display:inline-flex;align-items:center;gap:2px;padding:4px;background:#edf1f8;border-radius:var(--radius,9px)}.ds-segment{gap:6px;color:var(--secondary,#53647e);height:28px;padding:0 13px;border-radius:6px;font-size:.875rem}.ds-segment[aria-pressed=true]{background:var(--paper,#fff);color:#223452;box-shadow:0 1px 4px #182e4d20}.ds-segment:focus-visible{outline-offset:0}@media(prefers-reduced-motion:reduce){.ds-btn,.ds-field,.ds-fill{transition:none;animation:none}}"
+    },
+    {
+      "name": "Tipo de pergunta",
+      "kind": "chip",
+      "refersTo": "kind-choice",
+      "description": "O tipo selecionado define a cor da etiqueta e a distribuição correspondente.",
+      "html": "<label class=\"ds-kind\"><span class=\"ds-kind-name\" aria-hidden=\"true\"></span><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m6 9 6 6 6-6\"/></svg><select class=\"ds-kind-select\" aria-label=\"Tipo de pergunta\"><option value=\"choice\">Escolha</option><option value=\"noul\">Sim ou não</option><option value=\"score\">Escala</option></select></label>",
+      "css": ".ds-kind{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;position:relative;overflow:hidden;align-items:center;gap:5px;font-size:.8125rem;font-weight:660;line-height:1.25;border-radius:6px;padding:5px 9px;white-space:nowrap;color:#483cbb;background:#eeedff;cursor:pointer}.ds-kind-name::before{content:\"Escolha\"}.ds-kind:has(option[value=noul]:checked){color:#116958;background:#dff6ef}.ds-kind:has(option[value=noul]:checked) .ds-kind-name::before{content:\"Sim ou não\"}.ds-kind:has(option[value=score]:checked){color:#8a440d;background:#ffefd9}.ds-kind:has(option[value=score]:checked) .ds-kind-name::before{content:\"Escala\"}.ds-kind:focus-within,.ds-kind:has(.ds-kind-select:focus-visible){outline:2px solid var(--focus,#514ad7);outline-offset:2px}.ds-kind:hover,.ds-kind:active{filter:saturate(1.2) brightness(.97)}.ds-kind-select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}"
+    },
+    {
+      "name": "Distribuição de Escolha",
+      "kind": "custom",
+      "refersTo": "distribution",
+      "description": "Aponte ou foque uma das três alternativas do exemplo para ver sua parcela na matriz de cem pontos.",
+      "html": "<div class=\"ds-result\"><div class=\"ds-detail\"><h3 class=\"ds-answer\">Financeiro</h3><div class=\"ds-bars\"><button type=\"button\" class=\"ds-btn ds-row ds-row-0\" aria-label=\"Financeiro · 94% · Ver em pontos\"><span class=\"ds-name\">Financeiro</span><span class=\"ds-track\"><span class=\"ds-fill\" style=\"width:94%\"></span></span><strong class=\"ds-percent\">94%</strong></button><button type=\"button\" class=\"ds-btn ds-row ds-row-1\" aria-label=\"Suporte · 4% · Ver em pontos\"><span class=\"ds-name\">Suporte</span><span class=\"ds-track\"><span class=\"ds-fill\" style=\"width:4%\"></span></span><strong class=\"ds-percent\">4%</strong></button><button type=\"button\" class=\"ds-btn ds-row ds-row-2\" aria-label=\"Outros · 2% · Ver em pontos\"><span class=\"ds-name\">Outros</span><span class=\"ds-track\"><span class=\"ds-fill\" style=\"width:2%\"></span></span><strong class=\"ds-percent\">2%</strong></button></div></div><svg class=\"ds-matrix\" viewBox=\"0 0 100 100\" aria-hidden=\"true\"><defs><pattern id=\"ds-on\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\"><circle cx=\"5\" cy=\"5\" r=\"3.65\" fill=\"currentColor\"/></pattern><pattern id=\"ds-off\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\"><circle cx=\"5\" cy=\"5\" r=\"3.65\" fill=\"#dee4ef\"/></pattern></defs><rect width=\"100\" height=\"100\" fill=\"url(#ds-off)\"/><g class=\"ds-dots ds-dots-0\" fill=\"url(#ds-on)\"><rect width=\"100\" height=\"90\"/><rect y=\"90\" width=\"40\" height=\"10\"/></g><g class=\"ds-dots ds-dots-1\" fill=\"url(#ds-on)\"><rect width=\"100\" height=\"0\"/><rect y=\"0\" width=\"40\" height=\"10\"/></g><g class=\"ds-dots ds-dots-2\" fill=\"url(#ds-on)\"><rect width=\"100\" height=\"0\"/><rect y=\"0\" width=\"20\" height=\"10\"/></g></svg></div>",
+      "css": ".ds-btn{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;border:0;padding:0;background:transparent;color:var(--ink,#1d2a43);font-size:.9375rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}.ds-btn:hover:not(:disabled){color:var(--action,#4941c3)}.ds-btn:active:not(:disabled){transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--focus,#514ad7);outline-offset:3px}.ds-btn:disabled{opacity:.53;cursor:default}.ds-btn svg{flex-shrink:0}.ds-result{font-family:\"Figtree Variable\",\"Segoe UI\",sans-serif;font-variant-numeric:tabular-nums;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) min(22%,110px);align-items:center;gap:6%;color:var(--ink,#1d2a43)}.ds-answer{margin:0;font-size:1.5rem;line-height:1.23;font-weight:675;letter-spacing:-.025em}.ds-bars{display:grid;gap:5px;margin-top:12px}.ds-row{display:grid;grid-template-columns:minmax(0,30%) minmax(30px,1fr) 3.25rem;width:100%;gap:10px;padding:1px 0;border-radius:4px;text-align:left;font-size:.9rem;font-weight:475;line-height:1.5}.ds-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.ds-percent{justify-self:end;font-weight:640;font-size:.875rem}.ds-track{display:block;width:100%;height:9px;overflow:hidden;border-radius:3px;background:#e9edf6}.ds-fill{display:block;height:100%;border-radius:3px;background:#abb8d0;transition:background .18s}.ds-row-0 .ds-fill,.ds-row:is(:hover,:focus,:active) .ds-fill{background:#554bd6}.ds-matrix{width:100%;display:block;color:#554bd6}.ds-dots{display:none}.ds-dots-0{display:block}.ds-result:has(.ds-row:is(:hover,:focus,:active)) .ds-dots-0{display:none}.ds-result:has(.ds-row-0:focus):not(:has(.ds-row:hover)) .ds-dots-0,.ds-result:has(.ds-row-0:is(:hover,:active)) .ds-dots-0{display:block}.ds-result:has(.ds-row-1:focus):not(:has(.ds-row:hover)) .ds-dots-1,.ds-result:has(.ds-row-1:is(:hover,:active)) .ds-dots-1{display:block}.ds-result:has(.ds-row-2:focus):not(:has(.ds-row:hover)) .ds-dots-2,.ds-result:has(.ds-row-2:is(:hover,:active)) .ds-dots-2{display:block}@media(prefers-reduced-motion:reduce){.ds-btn,.ds-field,.ds-fill{transition:none;animation:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Caderno de dados",
+    "overview": "O Limiar reúne a entrada e o resultado na mesma folha branca. A margem azul-clara delimita a área de trabalho. Linhas finas separam perguntas e respostas, e a repetição do tipo e do identificador ajuda a localizar o mesmo item dos dois lados.\n\nA decisão aparece em tinta marinho. Logo ao lado, os pontos mostram a proporção e os números registram o valor. A mesma leitura acompanha cada execução em Comparar e cada resposta em Conversa.",
+    "keyCharacteristics": [
+      "Uma folha contínua, com divisórias de 1px.",
+      "Uma cor e um nome para cada tipo de pergunta.",
+      "Cem pontos para ler a distribuição, com percentuais escritos ao lado."
+    ],
+    "rules": [
+      {
+        "name": "The “Mesma pergunta, mesma cor” Rule",
+        "body": "A cor acompanha o tipo desde o seletor até o gráfico, inclusive ao comparar execuções ou consultar a conversa.",
+        "section": "colors"
+      },
+      {
+        "name": "The “Percentual por escrito” Rule",
+        "body": "A matriz arredonda a quantidade de pontos. Mantenha o percentual ao lado da alternativa, com até duas casas decimais em português do Brasil.",
+        "section": "typography"
+      },
+      {
+        "name": "The “Uma folha” Rule",
+        "body": "Separe cada pergunta da próxima com uma linha. Reserve as sombras para indicar seleção, foco ou uma camada sobre o trabalho.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do Mantenha o tipo e o identificador juntos no editor e em Resultados.",
+      "Do Reproduza a inspeção das barras também pelo foco do teclado.",
+      "Do Identifique dados de exemplo com “Demo · dados simulados” e mantenha o aviso quando a entrada mudar após a execução."
+    ],
+    "donts": [
+      "Don't Não use o tom claro de uma barra ou de um ponto como cor do texto da categoria.",
+      "Don't Não confunda a confiança declarada pelo modelo com a probabilidade de uma alternativa.",
+      "Don't Não aplique uma sombra a cada resposta nem separe os níveis de uma escala em cartões."
+    ]
+  }
+}

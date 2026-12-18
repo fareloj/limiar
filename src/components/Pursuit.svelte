@@ -1,0 +1,285 @@
+<script lang="ts">
+  import {
+    ArrowDown,
+    ArrowLeft,
+    ArrowRight,
+    ArrowUp,
+    Crosshair,
+    DoorOpen,
+    Pause,
+    Play,
+    RotateCcw,
+  } from '@lucide/svelte'
+  import { onMount, tick } from 'svelte'
+  import type { Studio } from '../lib/studio.svelte'
+  import {
+    arena,
+    beacons,
+    cells,
+    columns,
+    coordinates,
+    exit,
+    gameRequest,
+    geminiStart,
+    playerStart,
+    pursuitRoutes,
+    readMove,
+    step,
+    type Direction,
+    type GameMove,
+  } from '../lib/games'
+  import MoveReport from './MoveReport.svelte'
+
+  let { studio }: { studio: Studio } = $props()
+  const limit = 12
+  const keys: Record<string, Direction> = {
+    w: 'up',
+    a: 'left',
+    s: 'down',
+    d: 'right',
+    arrowup: 'up',
+    arrowleft: 'left',
+    arrowdown: 'down',
+    arrowright: 'right',
+  }
+  const controls = [
+    { id: 'up', letter: 'W', title: 'Cima', icon: ArrowUp },
+    { id: 'left', letter: 'A', title: 'Esquerda', icon: ArrowLeft },
+    { id: 'down', letter: 'S', title: 'Baixo', icon: ArrowDown },
+    { id: 'right', letter: 'D', title: 'Direita', icon: ArrowRight },
+  ] as const
+  let player = $state(playerStart)
+  let enemy = $state(geminiStart)
+  let heading: Direction | undefined
+  let route = $state.raw<number[]>([])
+  let beaconsLeft = $state.raw([...beacons])
+  let phase = $state<'ready' | 'playing' | 'paused' | 'escaped' | 'caught' | 'ended' | 'error'>('ready')
+  let latest = $state.raw<GameMove | undefined>()
+  let total = $state(0)
+  let board: HTMLButtonElement
+  let held: string | undefined
+  let nextWalk = 0
+  let nextEnemy = 0
+  let nextRequest = 0
+  const captions = {
+    ready: 'Pronto para a fuga',
+    playing: 'Em jogo',
+    paused: 'Fuga pausada',
+    escaped: 'Você escapou!',
+    caught: 'O Gemini alcançou você.',
+    ended: 'O limite de decisões foi atingido.',
+    error: 'Aguardando nova tentativa',
+  }
+
+  function start() {
+    if (studio.busy || studio.checking) return
+    if (!studio.origin) {
+      studio.modal = 'key'
+      return
+    }
+    player = playerStart
+    enemy = geminiStart
+    beaconsLeft = [...beacons]
+    total = 0
+    latest = undefined
+    heading = undefined
+    route = []
+    resume()
+  }
+
+  function resume() {
+    const now = performance.now()
+    nextRequest = now
+    nextWalk = now
+    nextEnemy = now + 240
+    phase = 'playing'
+    void tick().then(() => board.focus({ preventScroll: true }))
+  }
+
+  function finish(next: 'paused' | 'escaped' | 'caught' | 'ended') {
+    phase = next
+    held = undefined
+    if (studio.waiting) void studio.stop()
+  }
+
+  function move(direction: Direction) {
+    if (phase !== 'playing') return
+    const next = step(player, direction)
+    if (next === player) return
+    player = next
+    heading = direction
+    beaconsLeft = beaconsLeft.filter((cell) => cell !== next)
+    if (player === enemy) finish('caught')
+    else if (player === exit && !beaconsLeft.length) finish('escaped')
+  }
+
+  async function ask() {
+    const options = pursuitRoutes(enemy, player, heading, beaconsLeft)
+    const payload = gameRequest(
+      {
+        mapa: arena,
+        coordenadas: '[x,y], origem no canto superior esquerdo',
+        gemini: coordinates(enemy),
+        jogador: coordinates(player),
+        ultima_direcao_do_jogador: heading ?? 'parado',
+        saida: coordinates(exit),
+        sinais_restantes: beaconsLeft.map(coordinates),
+        turno: total + 1,
+      },
+      'Você controla o perseguidor. Escolha o caminho legal com maior chance de alcançar o jogador ou bloquear sua futura rota até os sinais e a saída. P e G no mapa marcam apenas as posições iniciais.',
+      options,
+    )
+    const output = await studio.playDecision(payload)
+    if (phase !== 'playing') return
+    if (!output) {
+      phase = 'error'
+      held = undefined
+      return
+    }
+    try {
+      const decision = readMove(payload, output, options)
+      latest = decision
+      route = options.find((option) => option.id === decision.choice.id)!.path
+      total++
+      nextEnemy = performance.now() + 160
+      nextRequest = performance.now() + 1600
+    } catch (error) {
+      phase = 'error'
+      held = undefined
+      studio.book.error = (error as Error).message
+    }
+  }
+
+  onMount(() => {
+    const timer = setInterval(() => {
+      if (phase !== 'playing') return
+      const now = performance.now()
+      if (held && now >= nextWalk) {
+        move(keys[held])
+        nextWalk = now + 140
+      }
+      if (phase !== 'playing') return
+      if (route.length && now >= nextEnemy) {
+        enemy = route[0]
+        route = route.slice(1)
+        nextEnemy = now + 210
+        if (enemy === player) finish('caught')
+      }
+      if (phase === 'playing' && !route.length && !studio.busy && now >= nextRequest) {
+        if (total >= limit) finish('ended')
+        else void ask()
+      }
+    }, 35)
+    return () => clearInterval(timer)
+  })
+
+  function press(event: KeyboardEvent) {
+    const key = event.key.toLowerCase()
+    if (
+      !Object.hasOwn(keys, key) ||
+      document.activeElement !== board ||
+      studio.modal ||
+      phase !== 'playing'
+    )
+      return
+    if (event.altKey || event.metaKey || event.ctrlKey) return
+    event.preventDefault()
+    if (event.repeat) return
+    held = key
+    move(keys[key])
+    nextWalk = performance.now() + 175
+  }
+</script>
+
+<svelte:window
+  onblur={() => {
+    if (phase === 'playing') finish('paused')
+  }}
+/>
+
+<div class="game-layout">
+  <div class="game-main">
+    <div class="game-score row">
+      <span class="row">
+        <Crosshair size={17} />Sinais
+        <strong>{beacons.length - beaconsLeft.length}/{beacons.length}</strong>
+      </span>
+      <span class="row end">
+        <DoorOpen size={17} />{beaconsLeft.length ? 'Saída trancada' : 'Saída aberta'}
+      </span>
+    </div>
+    <div class="arena" style:--columns={columns}>
+      <button
+        class="arena-controls"
+        aria-label="Controles do mapa"
+        aria-describedby="pursuit-help"
+        disabled={phase !== 'playing'}
+        bind:this={board}
+        onblur={() => (held = undefined)}
+        onkeydown={press}
+        onkeyup={(event) => {
+          if (held === event.key.toLowerCase()) held = undefined
+        }}
+      ></button>
+      {#each cells as tile, index}
+        <div
+          class="arena-cell"
+          class:wall={tile === '#'}
+          class:goal={index === exit}
+          class:unlocked={index === exit && !beaconsLeft.length}
+          aria-hidden="true"
+        >
+          {#if index === player}<span class="player-piece"></span>
+          {:else if index === enemy}<span class="enemy-piece"></span>
+          {:else if beaconsLeft.includes(index)}<span class="beacon"></span>
+          {:else if index === exit}<DoorOpen size={21} />
+          {/if}
+        </div>
+      {/each}
+    </div>
+    <div class="game-actions row">
+      {#if phase === 'playing'}
+        <button class="button" onclick={() => finish('paused')}><Pause size={16} />Pausar</button>
+      {:else if phase === 'paused' || phase === 'error'}
+        <button class="primary" disabled={studio.busy} onclick={resume}>
+          <Play size={16} />{phase === 'error' ? 'Tentar novamente' : 'Continuar fuga'}
+        </button>
+        <button class="button" disabled={studio.busy} onclick={start}>
+          <RotateCcw size={16} />Reiniciar
+        </button>
+      {:else}
+        <button class="primary" disabled={studio.busy || studio.checking} onclick={start}>
+          <Play size={16} />{phase === 'ready' ? 'Iniciar fuga' : 'Jogar novamente'}
+        </button>
+      {/if}
+      <div class="row end game-keys" role="group" aria-label="Movimentar jogador">
+        {#each controls as key}
+          <button
+            class="button"
+            aria-label={key.title + ' (' + key.letter + ')'}
+            disabled={phase !== 'playing'}
+            onclick={() => {
+              move(key.id)
+              board.focus({ preventScroll: true })
+            }}
+          >
+            <key.icon size={16} />{key.letter}
+          </button>
+        {/each}
+      </div>
+    </div>
+    <p id="pursuit-help" class="hint">Use WASD ou as setas. Pegue os três sinais e alcance a saída.</p>
+  </div>
+  <aside class="game-aside">
+    <div class="game-status" role="status">
+      <strong>{phase === 'playing' && studio.waiting ? studio.progress : captions[phase]}</strong>
+      <span>{total}/{limit} decisões</span>
+    </div>
+    <div class="game-legend" aria-label="Legenda">
+      <span><i class="player-piece"></i>Você</span>
+      <span><i class="enemy-piece"></i>Gemini</span>
+      <span><i class="beacon"></i>Sinal</span>
+    </div>
+    <MoveReport move={latest} />
+  </aside>
+</div>

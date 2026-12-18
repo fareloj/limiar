@@ -1,0 +1,17 @@
+/.local/
+/limiar.local.json
+/Limiar.exe
+/Limiar-*.exe
+/node_modules/
+/dist/
+/target/
+/src-tauri/target/
+/src-tauri/gen/
+/test-results/
+/playwright-report/
+/.impeccable/config.local.json
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo

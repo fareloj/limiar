@@ -1,0 +1,97 @@
+[
+  {
+    "id": "imagem",
+    "title": "Forma e cor",
+    "note": "Identificar uma figura em uma imagem sintética.",
+    "text": "Observe a figura central do PNG.",
+    "files": ["triangulo.png"],
+    "questions": {
+      "forma": {
+        "type": "choice",
+        "instructions": "Qual é a forma geométrica da figura central?",
+        "criteria": {
+          "Triângulo": "Três lados",
+          "Quadrado": "Quatro lados iguais",
+          "Círculo": "Contorno arredondado"
+        }
+      },
+      "laranja": { "type": "noul", "instructions": "A figura central é laranja?" }
+    },
+    "expected": { "forma": "Triângulo", "laranja": true }
+  },
+  {
+    "id": "audio",
+    "title": "Código no áudio",
+    "note": "Reconhecer um código numérico em voz sintetizada.",
+    "text": "Escute a gravação em inglês e identifique o código falado.",
+    "files": ["codigo.wav"],
+    "questions": {
+      "codigo": {
+        "type": "choice",
+        "instructions": "Quais são os dois dígitos falados como código, na ordem em que aparecem?",
+        "criteria": { "72": "seven two", "27": "two seven", "75": "seven five" }
+      },
+      "musica": { "type": "noul", "instructions": "Há música audível por trás da voz?" }
+    },
+    "expected": { "codigo": "72", "musica": false }
+  },
+  {
+    "id": "video",
+    "title": "Direção no vídeo",
+    "note": "Comparar a posição de um objeto ao longo do clipe.",
+    "text": "Compare onde o quadrado está no começo e no fim do vídeo.",
+    "files": ["quadrado.mp4"],
+    "questions": {
+      "direcao": {
+        "type": "choice",
+        "instructions": "Em que direção o quadrado se desloca na tela entre o início e o fim do vídeo?",
+        "criteria": {
+          "Para a direita": "Da esquerda em direção à direita",
+          "Para a esquerda": "Da direita em direção à esquerda",
+          "Parado": "Não há deslocamento"
+        }
+      },
+      "azul": { "type": "noul", "instructions": "O quadrado em movimento é azul?" }
+    },
+    "expected": { "direcao": "Para a direita", "azul": true }
+  },
+  {
+    "id": "pdf",
+    "title": "Laudo em PDF",
+    "note": "Ler o lote e o resultado de uma inspeção fictícia.",
+    "text": "Use somente o laudo de inspeção no documento.",
+    "files": ["inspecao.pdf"],
+    "questions": {
+      "lote": {
+        "type": "choice",
+        "instructions": "Qual é o identificador de lote informado no laudo?",
+        "criteria": { "T19": "", "T91": "", "F19": "" }
+      },
+      "aprovado": { "type": "noul", "instructions": "O documento indica aprovação no campo STATUS?" }
+    },
+    "expected": { "lote": "T19", "aprovado": false }
+  },
+  {
+    "id": "cruzado",
+    "title": "Imagem e laudo",
+    "note": "Tomar uma decisão combinando dois anexos.",
+    "text": "Uma placa triangular junto a um laudo com STATUS: FAILED significa que o lote deve ficar bloqueado. Demais combinações liberam o lote. Use os dois anexos.",
+    "files": ["triangulo.png", "inspecao.pdf"],
+    "questions": {
+      "bloquear": {
+        "type": "noul",
+        "instructions": "Os dois anexos, juntos, preenchem a condição para bloquear o lote?"
+      },
+      "sinais": {
+        "type": "score",
+        "instructions": "Conte quantas condições foram satisfeitas: placa triangular e laudo reprovado. Use o nível que corresponde à contagem.",
+        "criteria": [
+          "Nenhuma condição satisfeita",
+          "Só uma condição satisfeita",
+          "As duas condições satisfeitas"
+        ]
+      }
+    },
+    "expected": { "bloquear": true, "sinais": 2 }
+  }
+]

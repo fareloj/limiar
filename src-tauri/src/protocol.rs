@@ -2,6 +2,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+#[cfg(test)]
 pub const MODEL: &str = "gemini-decision-2";
 pub const GO_ENDPOINT: &str = "https://opencode.ai/inference/go/systemone/v1/systemone";
 pub const GO_USAGE: &str = "https://opencode.ai/inference/go/v1/usage";
@@ -26,9 +27,12 @@ pub struct GoBody {
 
 impl Decision {
     pub fn for_go(self) -> Result<GoBody, &'static str> {
-        if self.model != MODEL {
-            return Err("Este laboratório aceita apenas gemini-decision-2.");
-        }
+        let model = match self.model.as_str() {
+            "gemini-decision-2" => "gemini-decision-2",
+            "jev-1.16" => "jev-1.16",
+            "gpt-6-luna-decision" => "gpt-6-luna-decision",
+            _ => return Err("Modelo de decisão não disponível no Limiar."),
+        };
         if !(1..=1000).contains(&self.questions.len()) {
             return Err("Envie de 1 a 1.000 perguntas.");
         }
@@ -66,8 +70,20 @@ impl Decision {
             }
             _ => return Err("Informe o texto ou anexe um arquivo para avaliação."),
         };
+        if let Some(parts) = state.as_array() {
+            if model == "jev-1.16" && parts.iter().any(Value::is_object) {
+                return Err("Jev 1.16 aceita apenas texto.");
+            }
+            if model == "gpt-6-luna-decision"
+                && parts
+                    .iter()
+                    .any(|part| part.is_object() && part["type"] != "image_url")
+            {
+                return Err("GPT 6 Luna Decision aceita texto e imagens.");
+            }
+        }
         Ok(GoBody {
-            model: MODEL,
+            model,
             state,
             questions: self.questions,
         })

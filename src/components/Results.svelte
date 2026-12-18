@@ -2,6 +2,7 @@
   import { Braces, ChartNoAxesColumn, ChevronDown, Clock3, History, ScanText } from '@lucide/svelte'
   import { duration, kinds, time, tokens } from '../lib/decision'
   import type { Studio } from '../lib/studio.svelte'
+  import { decisionModels } from '../lib/models'
   import AnswerGraphic from './AnswerGraphic.svelte'
   import Inspector from './Inspector.svelte'
   import Menu from './Menu.svelte'
@@ -79,6 +80,9 @@
           </Menu>
         {/if}
         <div class="end row metrics">
+          {#if !run.sample}<span>{decisionModels[run.payload.model].name}</span><span class="separator">
+              ·
+            </span>{/if}
           <Clock3 size={15} />{duration(run.durationMs)}
           {#if tokens(run) !== undefined}<span class="separator">·</span><span title="Tokens de entrada">
               {tokens(run)?.toLocaleString('pt-BR')} tokens
@@ -86,7 +90,7 @@
         </div>
       </div>
       {#if book.changed}
-        <p class="stale">A entrada ou as perguntas mudaram. Estes resultados são da execução {run.seq}.</p>
+        <p class="stale">O cenário ou o modelo mudou. Estes resultados são da execução {run.seq}.</p>
       {/if}
     {/if}
     {#if mode === 'json'}

@@ -4,7 +4,7 @@ Laboratório desktop em português para testar **Gemini Decision 2**, **Gemini E
 
 ## Primeiro teste
 
-1. Abra `Limiar-modelos.exe` na raiz do projeto. Mantenha `limiar.local.json` ao lado do executável para carregar a chave local.
+1. Abra `Limiar-assistente.exe` na raiz do projeto. Mantenha `limiar.local.json` ao lado do executável para carregar a chave local.
 2. O ponto verde em **Chave da API** informa que a chave foi carregada. Para confirmar o acesso sem avaliar o cenário, use **Verificar acesso**.
 3. Abra **Triagem de chamados**. O selo **Demo · dados simulados** identifica um exemplo estático, inclusive o tempo e os tokens. Abrir o app não consome a cota do Go.
 4. Clique em **Executar** ou pressione **Ctrl+Enter**. A execução substitui a demonstração pelas respostas, probabilidades, tempo de rede e tokens informados pelo provedor. Cada execução envia a entrada, os anexos e todas as perguntas do cenário em uma chamada.
@@ -16,8 +16,44 @@ Laboratório desktop em português para testar **Gemini Decision 2**, **Gemini E
 | --- | --- |
 | Laboratório | Edite o texto, os IDs, as instruções e os critérios. Clique no nome do cenário para criar, renomear, duplicar, excluir ou abrir outro cenário. No menu de cada pergunta, mude sua posição, duplique-a ou remova-a. Em **Jogos**, enfrente o Gemini Decision 2. |
 | Comparar | Na seta ao lado de **Executar**, escolha 2, 3 ou 5 chamadas sequenciais. Também é possível selecionar duas execuções anteriores do mesmo cenário. O comparador indica mudanças de entrada, pergunta ou critérios. Cada chamada conta separadamente no Go. |
-| Conversa | Em **Decisões**, reutilize uma pergunta do cenário ou escreva outra. Em **LLM**, escreva em texto livre e selecione GLM 5.3 Flash, MiMo V2.6 Flash ou Kimi K3. **Enter** envia e **Shift+Enter** quebra a linha. |
+| Conversa | Em **Decisões**, reutilize uma pergunta do cenário ou escreva outra. Em **LLM**, abra **Modelos de conversa** para ver os cards. O Go atende GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash e Qwen 3.8 Flash. **Enter** envia e **Shift+Enter** quebra a linha. |
 | Embeddings | Compare uma consulta com até oito textos usando Gemini Embedding 2. Selecione as dimensões, ordene pelo cosseno e inspecione o vetor completo de qualquer entrada. |
+| Bancada | Monte uma suíte de texto, defina o gabarito e compare a execução com um baseline do mesmo conjunto. |
+
+O botão com o modelo de decisão no Laboratório abre os cards de **Gemini Decision 2**, **Jev 1.16** e **GPT 6 Luna Decision**. O modelo selecionado vai no JSON e acompanha o histórico. Os jogos e os casos multimodais usam Gemini Decision 2. [Catálogo do OpenCode Go](https://opencode.ai/inference/go/v1/models).
+
+### Ajuda com IA
+
+Abra **Ajuda com IA**, ao lado de **Arquivo**. O GLM 5.3 Flash orienta sobre o Limiar e propõe cenários de texto, suítes da Bancada com gabarito e comparações por embeddings. Cada mensagem enviada ao assistente usa uma chamada do OpenCode Go.
+
+Em uma proposta, abra **Prévia dos dados** para conferir o conteúdo. O cartão mostra o modelo e a quantidade de chamadas. **Só aplicar** altera o rascunho local. **Aplicar e executar** ou **Executar teste** confirma as chamadas do teste. **Parar** interrompe a espera e preserva os casos da Bancada já registrados. **Abrir resultado** leva à tela com os detalhes da execução.
+
+Em **Dados enviados à ajuda**, você pode incluir o texto e as perguntas do cenário, o resumo do resultado ou até três interações recentes do popup. As opções vêm desmarcadas e exibem uma prévia antes de enviar. A conversa da ajuda fica na sessão atual.
+
+### Workspace local
+
+Em **Arquivo → Salvar workspace**, escolha onde guardar o JSON versionado. O arquivo contém os cenários, anexos, rascunhos, históricos de decisões e conversas, a suíte e o baseline da Bancada. **Arquivo → Abrir workspace** carrega uma cópia e pede confirmação antes de substituir a sessão atual. O limite por arquivo é 64 MiB. A configuração da API e a credencial ficam fora do workspace.
+
+**Ativar autosave** guarda uma cópia da sessão no diretório de dados do aplicativo no Windows e a restaura ao abrir o Limiar. O arquivo de autosave é JSON em disco. A opção **Desativar autosave** remove essa cópia automática. Arquivos salvos manualmente podem ser reabertos pelo menu Arquivo.
+
+### Bancada
+
+Altere a suíte de exemplo, adicione casos ou importe um JSON com `format: "limiar.bench/1"`, `name`, `questions` no formato de decisão e `cases`. Cada caso tem `id`, `input` de texto e `expected` com as respostas esperadas por ID da pergunta. **Usar perguntas do cenário** copia as perguntas do cenário atual. Gabaritos compatíveis são preservados.
+
+```json
+{
+  "format": "limiar.bench/1",
+  "name": "Triagem",
+  "questions": {
+    "urgente": { "type": "noul", "instructions": "O pedido exige atendimento hoje?" }
+  },
+  "cases": [
+    { "id": "pedido-hoje", "input": "Preciso do estorno hoje.", "expected": { "urgente": true } }
+  ]
+}
+```
+
+Antes de rodar, o Limiar informa o modelo e a quantidade de chamadas. **Parar Bancada** preserva os resultados já concluídos. **Salvar como baseline** registra a execução completa. Para medir outro modelo, troque o seletor e rode a mesma suíte. O comparador exige casos, perguntas e gabaritos idênticos. Os indicadores mostram acertos, recusas de perguntas com gabarito, casos com erro e percentil 50 da latência das respostas recebidas.
 
 **Parar** cancela a espera e interrompe as próximas chamadas do lote. Uma requisição já recebida pelo Go pode ser contabilizada.
 
@@ -64,7 +100,7 @@ Cada ponto representa aproximadamente um ponto percentual. O painel arredonda pe
 
 ## Reutilizar um cenário
 
-O aplicativo mantém os cenários, as últimas 30 execuções por cenário e as últimas 30 interações por conversa na memória da sessão. **Antes de fechar**, copie o conteúdo de **Entrada → JSON** para guardar o cenário. Ao voltar, crie um cenário, cole o conteúdo na mesma aba e clique em **Aplicar no editor**. Anexos integram o JSON em base64. Guarde essas cópias com o mesmo cuidado que os arquivos originais.
+O aplicativo mantém as últimas 30 execuções por cenário e as últimas 30 interações por conversa. Salve o workspace ou ative o autosave para recuperá-las. Para compartilhar um cenário isolado, copie **Entrada → JSON**. No outro workspace, crie um cenário, cole o JSON e clique em **Aplicar no editor**. Anexos integram o JSON em base64.
 
 O editor segue a [API de decisões do Google](https://aistudio.google.com/docs/decisions-api). Este exemplo reúne as três perguntas em uma entrada.
 
@@ -100,7 +136,7 @@ O adaptador em `src-tauri/src/protocol.rs` converte `input` para `state` e as pa
 POST https://opencode.ai/inference/go/systemone/v1/systemone
 ```
 
-**Verificar acesso** consulta `GET https://opencode.ai/inference/go/v1/usage`. O aplicativo usa o identificador `gemini-decision-2` do [catálogo Go](https://opencode.ai/inference/go/v1/models). Não há redirecionamento para outro provedor.
+**Verificar acesso** consulta `GET https://opencode.ai/inference/go/v1/usage`. Gemini Decision 2 é o modelo inicial. O Limiar envia o ID escolhido no card do cenário ou no seletor da Bancada. [Catálogo do Go](https://opencode.ai/inference/go/v1/models).
 
 ## Chave e dados locais
 
@@ -178,4 +214,8 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked live_multimodal_cases -
 | `src-tauri/src/embeddings.rs` | Geração e validação de vetores no endpoint de embeddings |
 | `src/lib/games.ts` | Regras dos tabuleiros e contratos para as jogadas do Gemini |
 
-Para preservar o contexto visual do Impeccable, mantenha `PRODUCT.md`, `DESIGN.md`, `.impeccable/surfaces/` e `.impeccable/design.json` junto com o código e os arquivos de lock. As licenças das fontes e bibliotecas da interface estão em `public/licenses/`. O ícone parte de `app-icon.svg` e foi convertido com o Tauri CLI.
+Para preservar o contexto visual do Impeccable, mantenha `PRODUCT.md`, `DESIGN.md`, `.impeccable/surfaces/` e `.impeccable/design.json` junto com o código e os arquivos de lock. O ícone parte de `app-icon.svg` e foi convertido com o Tauri CLI.
+
+## Licença
+
+O Limiar é distribuído sob a [licença MIT](LICENSE). As licenças das fontes e bibliotecas distribuídas com a interface estão em [public/licenses/](public/licenses/).

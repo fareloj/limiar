@@ -2,6 +2,7 @@
 name = "limiar"
 version = "0.1.0"
 description = "Laboratório local de modelos de decisão"
+license = "MIT"
 edition = "2024"
 publish = false
 
@@ -13,6 +14,8 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "nat
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 tauri = { version = "2", features = [] }
+tauri-plugin-dialog = { version = "2", default-features = false }
+tempfile = "3"
 tokio = { version = "1", features = ["sync", "macros", "rt"] }
 
 [dev-dependencies]

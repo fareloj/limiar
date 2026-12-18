@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { getCurrentWindow } from '@tauri-apps/api/window'
   import { CircleAlert, X } from '@lucide/svelte'
+  import { desktop } from './lib/api'
   import { Studio } from './lib/studio.svelte'
   import Toolbar from './components/Toolbar.svelte'
   import Editor from './components/Editor.svelte'
@@ -12,6 +14,9 @@
   import Games from './components/Games.svelte'
   import Embeddings from './components/Embeddings.svelte'
   import Multimodal from './components/Multimodal.svelte'
+  import Bench from './components/Bench.svelte'
+  import AssistantPopup from './components/AssistantPopup.svelte'
+  import Dialog from './components/Dialog.svelte'
 
   const studio = new Studio()
 
@@ -23,16 +28,50 @@
     }
   })
 
+  $effect(() => {
+    if (studio.workspace.autosave) studio.workspace.schedule(studio.captureWorkspace())
+  })
+
   onMount(() => {
     studio.refreshKey()
-    return () => clearTimeout(studio.noticeTimer)
+    void studio.workspace.load()
+    let unlisten: (() => void) | undefined
+    let disposed = false
+    if (
+      desktop &&
+      '__TAURI_INTERNALS__' in window &&
+      (window.__TAURI_INTERNALS__ as { metadata?: unknown }).metadata
+    ) {
+      const window = getCurrentWindow()
+      void window
+        .onCloseRequested(async (event) => {
+          if (!studio.workspace.autosave) return
+          event.preventDefault()
+          if (await studio.workspace.flush()) await window.destroy()
+        })
+        .then((stop) => {
+          if (disposed) stop()
+          else unlisten = stop
+        })
+        .catch(() => {
+          studio.workspace.error =
+            'O autosave periódico está disponível. O Tauri não autorizou a gravação ao fechar.'
+        })
+    }
+    return () => {
+      disposed = true
+      unlisten?.()
+      clearTimeout(studio.noticeTimer)
+    }
   })
   function key(e: KeyboardEvent) {
     if (
       e.isComposing ||
       e.repeat ||
+      (e.target instanceof Element && e.target.closest('[data-assistant]')) ||
       studio.modal ||
       document.querySelector('dialog:modal') ||
+      studio.view === 'bench' ||
       (studio.view === 'lab' && studio.labMode !== 'editor')
     )
       return
@@ -46,6 +85,18 @@
 <svelte:window onkeydown={key} />
 <Toolbar {studio} />
 <main class="shell">
+  {#if studio.workspace.error}
+    <div class="error-banner row" role="alert">
+      <CircleAlert size={18} /><span>{studio.workspace.error}</span>
+      <button
+        class="icon mini end"
+        aria-label="Dispensar aviso do workspace"
+        onclick={() => (studio.workspace.error = '')}
+      >
+        <X size={17} />
+      </button>
+    </div>
+  {/if}
   {#if studio.book.error}
     <div class="error-banner row" role="alert">
       <CircleAlert size={18} /><span>{studio.book.error}</span>
@@ -71,6 +122,8 @@
       <Compare {studio} />
     {:else if studio.view === 'embeddings'}
       <Embeddings {studio} />
+    {:else if studio.view === 'bench'}
+      <Bench {studio} />
     {:else if studio.chatMode === 'decisions'}
       <Conversation {studio} />
     {:else}
@@ -79,7 +132,22 @@
   {/key}
 </main>
 
+<AssistantPopup {studio} />
 {#if studio.modal}<Settings {studio} />{/if}
+{#if studio.workspace.pending}
+  <Dialog title="Abrir workspace?" close={() => (studio.workspace.pending = undefined)}>
+    <p>
+      Abrir <strong>{studio.workspace.pending.name}</strong> substitui os dados da sessão atual pelos dados do
+      arquivo.
+    </p>
+    <div class="dialog-actions">
+      <button class="button" data-initial onclick={() => (studio.workspace.pending = undefined)}>
+        Cancelar
+      </button>
+      <button class="primary" onclick={() => studio.workspace.confirmOpen()}>Abrir workspace</button>
+    </div>
+  </Dialog>
+{/if}
 {#if studio.notice}<div class="toast" role="status">{studio.notice}</div>{/if}
 <div class="sr" aria-live="polite">
   {#if studio.waiting}{studio.progress}

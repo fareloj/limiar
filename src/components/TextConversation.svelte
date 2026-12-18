@@ -39,7 +39,12 @@
 
 <section class="workspace chat" aria-label="Conversa com LLM">
   <div class="pane context">
-    <div class="row pane-head"><h2>Contexto</h2></div>
+    <div class="row pane-head">
+      <h2>Contexto</h2>
+      <button class="plain end" disabled={studio.busy} onclick={() => (studio.modal = 'text-models')}>
+        Modelos de conversa
+      </button>
+    </div>
     <label class="check-row">
       <input
         type="checkbox"
@@ -135,7 +140,7 @@
       <button
         class="primary destructive"
         onclick={() => {
-        book.clearTextChat()
+          book.clearTextChat()
           confirming = false
         }}
       >

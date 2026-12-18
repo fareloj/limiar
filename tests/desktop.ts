@@ -2,6 +2,14 @@ import { expect, type Page } from '@playwright/test'
 import type { Payload } from '../src/lib/decision'
 import type { Message, TextModel } from '../src/lib/api'
 
+export type AssistantBridge = {
+  reply: string
+  prompts: Message[][]
+  decisions: Payload[]
+  embeddings: string[][]
+  pauseAfter: number | null
+}
+
 // Ponte de teste isolada. O bundle do app importa somente os comandos nativos.
 export async function openDesktop(
   page: Page,
@@ -16,9 +24,17 @@ export async function openDesktop(
     let active = ''
     let sequence = 0
     const textSessions: string[] = []
+    const assistant: AssistantBridge = {
+      reply: '',
+      prompts: [],
+      decisions: [],
+      embeddings: [],
+      pauseAfter: null,
+    }
     Object.assign(window, {
       isTauri: true,
       testTextSessions: textSessions,
+      testAssistant: assistant,
       __TAURI_INTERNALS__: {
         async invoke(
           cmd: string,
@@ -31,6 +47,7 @@ export async function openDesktop(
             model: TextModel
             input: string[]
             dimensions: number
+            document: string
           },
         ) {
           if (cmd === 'credential_status') return source
@@ -43,6 +60,23 @@ export async function openDesktop(
             return
           }
           if (cmd === 'check_key') return
+          if (cmd === 'load_autosave') return localStorage.getItem('test-autosave')
+          if (cmd === 'write_autosave') {
+            localStorage.setItem('test-autosave', args.document)
+            return
+          }
+          if (cmd === 'disable_autosave') {
+            localStorage.removeItem('test-autosave')
+            return
+          }
+          if (cmd === 'save_workspace') {
+            localStorage.setItem('test-workspace', args.document)
+            return 'teste.limiar.json'
+          }
+          if (cmd === 'open_workspace') {
+            const document = localStorage.getItem('test-workspace')
+            return document ? { name: 'teste.limiar.json', document } : null
+          }
           if (cmd === 'cancel_decision') {
             if (args.requestId === active && pending) pending('Execução interrompida.')
             return
@@ -53,6 +87,10 @@ export async function openDesktop(
             if (mode === 'slow') {
               active = args.requestId
               return new Promise((_resolve, reject) => (pending = reject))
+            }
+            if (args.messages[0]?.content.startsWith('LIMIAR_ASSISTANT_V1\n')) {
+              assistant.prompts.push(args.messages)
+              return { text: assistant.reply, durationMs: 480, finishReason: 'stop' }
             }
             return {
               text:
@@ -66,6 +104,7 @@ export async function openDesktop(
             }
           }
           if (cmd === 'generate_embeddings') {
+            assistant.embeddings.push(args.input)
             return {
               vectors: args.input.map((_, i) =>
                 Array.from({ length: args.dimensions }, (_, j) =>
@@ -79,8 +118,9 @@ export async function openDesktop(
           const { model, input, questions } = args.payload
           if (cmd === 'preview_go') return { model, state: input, questions }
           if (cmd !== 'decide') throw Error('Comando inesperado')
+          assistant.decisions.push(args.payload)
           if (mode === 'unauthorized') throw Error('HTTP 401 · Chave inválida ou expirada.')
-          if (mode === 'slow') {
+          if (mode === 'slow' || sequence === assistant.pauseAfter) {
             active = args.requestId
             return new Promise((_resolve, reject) => (pending = reject))
           }

@@ -1,0 +1,111 @@
+import { expect, test } from '@playwright/test'
+import { button, openDesktop } from './desktop'
+
+test('a Bancada mantém gabarito para os mesmos IDs aceitos pelo editor', async ({ page }) => {
+  await openDesktop(page)
+  await button(page, 'Bancada').click()
+  const suite = {
+    format: 'limiar.bench/1',
+    name: 'IDs',
+    questions: { ['__proto__']: { type: 'noul', instructions: 'O pedido é urgente?' } },
+    cases: [{ id: 'teste', input: 'Preciso de ajuda agora', expected: {} }],
+  }
+  await page.locator('.bench-cases input[type="file"]').setInputFiles({
+    name: 'suite.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(suite)),
+  })
+  const answer = page.getByRole('combobox', { name: 'Resposta esperada · __proto__' })
+  await answer.selectOption('true')
+  await expect(answer).toHaveValue('true')
+  await button(page, 'Executar Bancada').click()
+  await expect(page.getByRole('dialog')).toContainText('OpenCode Go')
+  await button(page, 'Confirmar execução').click()
+  await expect(button(page, 'Salvar como baseline')).toBeEnabled()
+  await button(page, 'Salvar como baseline').click()
+  await button(page, 'Arquivo').click()
+  await button(page, 'Ativar autosave').click()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('test-autosave'))).toContain('"__proto__":true')
+})
+
+test('os cards selecionam modelos de texto e de decisão', async ({ page }) => {
+  await openDesktop(page)
+  await button(page, /Gemini Decision 2 via OpenCode Go · Modelos de decisão/).click()
+  await expect(page.getByRole('dialog').locator('.model-card')).toHaveCount(3)
+  await button(page, /Jev 1.16/).click()
+  await button(page, 'Executar').click()
+  await expect(page.getByText(/Execução 1 concluída/)).toBeAttached()
+  await button(page, /Jev 1.16 via OpenCode Go · Modelos de decisão/).click()
+  await button(page, /GPT 6 Luna Decision/).click()
+  await expect(button(page, /GPT 6 Luna Decision via OpenCode Go/)).toBeVisible()
+  await button(page, 'Conversa').click()
+  await button(page, 'LLM').click()
+  await button(page, 'Modelos de conversa').click()
+  for (const name of ['Kimi K3.1 Pro', 'DeepSeek V4.1 Flash', 'Qwen 3.8 Flash'])
+    await expect(page.getByRole('dialog').getByRole('button', { name: new RegExp(name) })).toBeVisible()
+  if (process.env.LIMIAR_REVIEW === '1') {
+    await page.screenshot({ path: '.impeccable/review/model-cards-test.png' })
+  }
+  await button(page, /Qwen 3.8 Flash/).click()
+  await expect(page.getByLabel('Modelo da conversa')).toHaveValue('qwen3.8-flash')
+})
+
+test('salva, abre e recupera um workspace com o autosave opcional', async ({ page }) => {
+  await openDesktop(page)
+  const input = page.getByLabel('Entrada compartilhada')
+  await input.fill('Cenário salvo manualmente')
+  await button(page, 'Arquivo').click()
+  await button(page, 'Salvar workspace').click()
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('test-workspace')))
+    .toContain('Cenário salvo manualmente')
+  await input.fill('Alteração fora do arquivo')
+  await button(page, 'Arquivo').click()
+  await button(page, 'Abrir workspace').click()
+  await button(page, 'Cancelar').click()
+  await expect(input).toHaveValue('Alteração fora do arquivo')
+  await button(page, 'Arquivo').click()
+  await button(page, 'Abrir workspace').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Abrir workspace' }).click()
+  await expect(input).toHaveValue('Cenário salvo manualmente')
+  await button(page, 'Arquivo').click()
+  await button(page, 'Ativar autosave').click()
+  await input.fill('Sessão vai voltar')
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('test-autosave')))
+    .toContain('Sessão vai voltar')
+  await page.reload()
+  await expect(input).toHaveValue('Sessão vai voltar')
+  await button(page, 'Arquivo').click()
+  await button(page, 'Desativar autosave').click()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('test-autosave'))).toBeNull()
+})
+
+test('compara dois modelos na Bancada e restaura o baseline do workspace', async ({ page }) => {
+  await openDesktop(page)
+  await button(page, 'Bancada').click()
+  await expect(page.getByLabel('Resposta esperada · equipe')).toHaveValue('"Financeiro"')
+  await button(page, 'Executar Bancada').click()
+  await expect(page.getByRole('dialog')).toContainText('3 chamadas')
+  await button(page, 'Confirmar execução').click()
+  await expect(button(page, 'Salvar como baseline')).toBeEnabled()
+  await button(page, 'Salvar como baseline').click()
+  await page.getByRole('combobox', { name: 'Modelo da Bancada' }).selectOption('jev-1.16')
+  await button(page, 'Executar Bancada').click()
+  await button(page, 'Confirmar execução').click()
+  await expect(page.locator('.bench-totals.paired')).toContainText('Jev 1.16')
+  await expect(page.locator('.bench-totals.paired')).toContainText('Gemini Decision 2')
+  if (process.env.LIMIAR_REVIEW === '1') {
+    await page.screenshot({ path: '.impeccable/review/bench-test.png' })
+    await page.setViewportSize({ width: 720, height: 540 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(720)
+  }
+  await button(page, 'Arquivo').click()
+  await button(page, 'Ativar autosave').click()
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('test-autosave')))
+    .toContain('"baseline"')
+  await page.reload()
+  await button(page, 'Bancada').click()
+  await expect(page.locator('.bench-totals.paired')).toContainText('Gemini Decision 2')
+})

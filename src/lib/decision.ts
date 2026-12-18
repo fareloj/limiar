@@ -1,4 +1,6 @@
-export const MODEL = 'gemini-decision-2'
+import { DEFAULT_DECISION, isDecisionModel, type DecisionModel } from './models'
+
+export const MODEL = DEFAULT_DECISION
 export const ENDPOINT = 'https://opencode.ai/inference/go/systemone/v1/systemone'
 export const FILE_LIMIT = 8 * 1024 * 1024
 export const kinds = { choice: 'Escolha', noul: 'Sim ou não', score: 'Escala' } as const
@@ -35,7 +37,7 @@ export type Question =
   | { type: 'choice'; instructions: string; criteria: Record<string, string> }
   | { type: 'score'; instructions: string; criteria: string[] }
 export type Payload = {
-  model: typeof MODEL
+  model: DecisionModel
   input: string | Part[]
   questions: Record<string, Question>
 }
@@ -67,6 +69,22 @@ export type Run = Execution & {
   at: number
   payload: Payload
   sample?: boolean
+}
+export type Expected = string | boolean | number
+
+export function matchesExpected(answer: Answer | undefined, expected: Expected): boolean {
+  if (!answer || answer.type === 'refusal') return false
+  if (answer.type === 'choice') return answer.choice === expected
+  if (answer.type === 'noul')
+    return typeof expected === 'boolean' && (expected ? answer.noul > 0.5 : answer.noul < 0.5)
+  if (typeof expected !== 'number') return false
+  const target = answer.probabilities[String(expected)]
+  return (
+    target > 0 &&
+    Object.entries(answer.probabilities).every(
+      ([level, probability]) => level === String(expected) || probability < target,
+    )
+  )
 }
 
 export function newPrompt(type: Kind, id = 'pergunta'): Prompt {
@@ -159,7 +177,7 @@ export function sameInput(a: Payload['input'], b: Payload['input']): boolean {
 
 // Permite começar pelo JSON mesmo se o formulário ainda não tiver conteúdo.
 // Um rascunho com IDs ou alternativas repetidos perderia dados ao virar objeto.
-export function editableBody(scenario: Scenario): Payload {
+export function editableBody(scenario: Scenario, model: DecisionModel = MODEL): Payload {
   if (new Set(scenario.prompts.map((p) => p.id)).size !== scenario.prompts.length)
     throw Error('Escolha IDs diferentes antes de abrir o JSON.')
   for (const p of scenario.prompts) {
@@ -167,13 +185,13 @@ export function editableBody(scenario: Scenario): Payload {
       throw Error('Dê nomes distintos às alternativas antes de abrir o JSON.')
   }
   return {
-    model: MODEL,
+    model,
     input: inputOf(scenario.text, scenario.files),
     questions: Object.fromEntries(scenario.prompts.map((p) => [p.id, questionOf(p)])),
   }
 }
 
-export function payloadOf(scenario: Scenario): Payload {
+export function payloadOf(scenario: Scenario, model: DecisionModel = MODEL): Payload {
   const { text, files, prompts } = scenario
   if (!text.trim() && !files.length) throw Error('Escreva uma entrada ou anexe um arquivo.')
   if (prompts.length < 1 || prompts.length > 1000) throw Error('Inclua de 1 a 1.000 perguntas.')
@@ -184,7 +202,13 @@ export function payloadOf(scenario: Scenario): Payload {
     ids.add(p.id)
     return [p.id, questionOf(p)]
   })
-  return { model: MODEL, input: inputOf(text, files), questions: Object.fromEntries(entries) }
+  if (files.length && model === 'jev-1.16')
+    throw Error('Jev 1.16 aceita apenas texto. Remova os anexos ou troque de modelo.')
+  if (model === 'gpt-6-luna-decision' && files.some((file) => file.type !== 'image'))
+    throw Error(
+      'GPT 6 Luna Decision aceita texto e imagens. Para áudio, vídeo e PDF, selecione Gemini Decision 2.',
+    )
+  return { model, input: inputOf(text, files), questions: Object.fromEntries(entries) }
 }
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -293,14 +317,21 @@ export async function readFiles(chosen: File[], current: Attachment[]): Promise<
 }
 
 export function parsePayload(json: string, name: string): Scenario {
+  return readDecisionPayload(json, name).scenario
+}
+
+export function readDecisionPayload(
+  json: string,
+  name: string,
+): { scenario: Scenario; model: DecisionModel } {
   let src: unknown
   try {
     src = JSON.parse(json)
   } catch {
     throw Error('JSON inválido. Confira vírgulas, aspas e chaves.')
   }
-  if (!object(src) || src.model !== MODEL || !object(src.questions))
-    throw Error('Informe model “gemini-decision-2”, input e o mapa questions.')
+  if (!object(src) || !isDecisionModel(src.model) || !object(src.questions))
+    throw Error('Informe um modelo de decisão do Limiar, input e o mapa questions.')
   onlyKeys(src, ['model', 'input', 'questions'])
   const scenario = emptyScenario(name)
   scenario.prompts = Object.entries(src.questions).map(([id, q]) => draftOf(id, q))
@@ -337,8 +368,8 @@ export function parsePayload(json: string, name: string): Scenario {
     if (scenario.files.reduce((sum, f) => sum + byteSize(f.data), 0) > FILE_LIMIT)
       throw Error('Use no máximo 8 MiB de anexos por cenário.')
   }
-  payloadOf(scenario)
-  return scenario
+  payloadOf(scenario, src.model)
+  return { scenario, model: src.model }
 }
 
 export const percent = (value: number) =>
@@ -359,7 +390,12 @@ export function verdict(a: Answer): string {
   return decimal(a.score)
 }
 
-export function chatPayload(s: Scenario, prompt: Prompt, previous: Run[]): Payload {
+export function chatPayload(
+  s: Scenario,
+  prompt: Prompt,
+  previous: Run[],
+  model: DecisionModel = MODEL,
+): Payload {
   let text = s.text
   if (previous.length) {
     const history = previous.map((turn) => ({
@@ -369,5 +405,5 @@ export function chatPayload(s: Scenario, prompt: Prompt, previous: Run[]): Paylo
     text +=
       '\n\nHistórico da conversa em JSON (perguntas e decisões anteriores):\n' + JSON.stringify(history)
   }
-  return payloadOf({ ...s, text, prompts: [prompt] })
+  return payloadOf({ ...s, text, prompts: [prompt] }, model)
 }

@@ -3,6 +3,7 @@
     ChartColumn,
     Check,
     ChevronDown,
+    CircleHelp,
     Copy,
     FilePlus2,
     FlaskConical,
@@ -16,16 +17,22 @@
     TextCursorInput,
     Trash2,
     ScanLine,
+    ListChecks,
   } from '@lucide/svelte'
   import type { Studio, View } from '../lib/studio.svelte'
   import Menu from './Menu.svelte'
+  import WorkspaceMenu from './WorkspaceMenu.svelte'
   import { textModels } from '../lib/api'
+  import { DEFAULT_DECISION, decisionModels } from '../lib/models'
   let { studio }: { studio: Studio } = $props()
+  const fixedGemini = $derived(studio.view === 'lab' && studio.labMode !== 'editor')
+  const model = $derived(decisionModels[fixedGemini ? DEFAULT_DECISION : studio.book.decisionModel])
   const links = [
     { id: 'lab', name: 'Laboratório', icon: FlaskConical },
     { id: 'compare', name: 'Comparar', icon: ChartColumn },
     { id: 'chat', name: 'Conversa', icon: MessageSquare },
     { id: 'embeddings', name: 'Embeddings', icon: Layers3 },
+    { id: 'bench', name: 'Bancada', icon: ListChecks },
   ] as const
   function go(view: View) {
     studio.navigate(view)
@@ -59,15 +66,29 @@
         </button>
       {/each}
     </nav>
-    <button
-      class="button key end"
-      disabled={studio.busy || studio.checking}
-      title={studio.origin ? 'Chave carregada · Configurar API' : 'Configurar chave do OpenCode Go'}
-      onclick={() => (studio.modal = 'key')}
-    >
-      <KeyRound size={17} /><span>Chave da API</span>
-      {#if studio.origin}<span class="dot" aria-label="Chave carregada"></span>{/if}
-    </button>
+    <div class="row end header-actions">
+      <WorkspaceMenu {studio} />
+      <button
+        id="assistant-trigger"
+        class="button assistant-trigger"
+        aria-label="Ajuda com IA"
+        aria-expanded={studio.assistantOpen}
+        aria-controls={studio.assistantOpen ? 'assistant-panel' : undefined}
+        title="Ajuda com IA"
+        onclick={() => (studio.assistantOpen = !studio.assistantOpen)}
+      >
+        <CircleHelp size={17} /><span>Ajuda com IA</span>
+      </button>
+      <button
+        class="button key"
+        disabled={studio.busy || studio.checking}
+        title={studio.origin ? 'Chave carregada · Configurar API' : 'Configurar chave do OpenCode Go'}
+        onclick={() => (studio.modal = 'key')}
+      >
+        <KeyRound size={17} /><span>Chave da API</span>
+        {#if studio.origin}<span class="dot" aria-label="Chave carregada"></span>{/if}
+      </button>
+    </div>
   </div>
 </header>
 <div class="toolbar row shell">
@@ -77,6 +98,8 @@
     <h1>Testes multimodais</h1>
   {:else if studio.view === 'embeddings'}
     <h1>Embeddings</h1>
+  {:else if studio.view === 'bench'}
+    <h1>Bancada</h1>
   {:else}
     <h1>
       <Menu
@@ -177,6 +200,10 @@
     <span class="button model end embedding-model">
       <Layers3 size={17} />Gemini Embedding 2 <span class="provider">via OpenCode Go</span>
     </span>
+  {:else if studio.view === 'bench'}
+    <span class="button model end embedding-model">
+      {decisionModels[studio.bench.model].name} <span class="provider">via OpenCode Go</span>
+    </span>
   {:else if studio.view === 'chat' && studio.chatMode === 'text'}
     <label class="button model text-model">
       <span class="sr">Modelo da conversa</span>
@@ -189,16 +216,16 @@
     <button
       class="button model"
       class:end={studio.view === 'compare'}
-      disabled={studio.busy}
+      disabled={studio.busy || fixedGemini}
       onclick={() => (studio.modal = 'model')}
-      aria-label="Gemini Decision 2 via OpenCode Go · Detalhes"
+      aria-label={model.name + ' via OpenCode Go · Modelos de decisão'}
     >
       <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
         <path
           d="M11.2 1a.82.82 0 0 1 1.6 0c.98 6.8 3.42 9.24 10.2 10.2a.82.82 0 0 1 0 1.6c-6.78.97-9.22 3.41-10.2 10.2a.82.82 0 0 1-1.6 0C10.21 16.21 7.77 13.77 1 12.8a.82.82 0 0 1 0-1.6C7.77 10.24 10.21 7.8 11.2 1"
         />
       </svg>
-      Gemini Decision 2 <span class="provider">via OpenCode Go</span>
+      {model.name} <span class="provider">via OpenCode Go</span>
     </button>
   {/if}
   {#if studio.view === 'compare' || (studio.view === 'lab' && studio.labMode === 'editor')}

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Check, CircleCheck, KeyRound, RefreshCw, ShieldCheck, Trash2 } from '@lucide/svelte'
   import { checkKey, desktop, reloadKey, setKey } from '../lib/api'
-  import { ENDPOINT, MODEL, shortError } from '../lib/decision'
+  import { shortError } from '../lib/decision'
+  import ModelCards from './ModelCards.svelte'
   import type { Studio } from '../lib/studio.svelte'
   import Dialog from './Dialog.svelte'
 
@@ -122,24 +123,9 @@
     {/if}
     <div class="dialog-actions"><button class="primary" onclick={close}>Concluir</button></div>
   </Dialog>
-{:else if studio.modal === 'model'}
-  <Dialog title="Gemini Decision 2" {close}>
-    <p>
-      O modelo avalia todas as perguntas sobre a mesma entrada. Cada resposta traz uma probabilidade, uma
-      alternativa ou uma nota na escala definida.
-    </p>
-    <dl class="model-details">
-      <dt>Provedor</dt>
-      <dd>OpenCode Go</dd>
-      <dt>Modelo</dt>
-      <dd><code>{MODEL}</code></dd>
-      <dt>Endpoint</dt>
-      <dd><code>{ENDPOINT}</code></dd>
-    </dl>
-    <p class="hint">
-      No editor, use o campo <code>input</code> do Google. No envio, o app converte a entrada para
-      <code>state</code> do Go. Confira os dois formatos na aba JSON.
-    </p>
+{:else if studio.modal === 'model' || studio.modal === 'text-models'}
+  <Dialog title={studio.modal === 'model' ? 'Modelos de decisão' : 'Modelos de conversa'} {close} wide>
+    <ModelCards {studio} {close} mode={studio.modal === 'model' ? 'decision' : 'text'} />
     <div class="dialog-actions">
       <button class="button" onclick={() => (studio.modal = 'key')}>
         <KeyRound size={16} />Chave da API
@@ -158,7 +144,7 @@
         bind:value={name}
         onfocus={(e) => e.currentTarget.select()}
       />
-      <p class="hint">Os cenários ficam nesta sessão. Copie o JSON da entrada para reutilizá-los depois.</p>
+      <p class="hint">Salve o workspace pelo menu Arquivo para reabrir este cenário depois.</p>
       <div class="dialog-actions">
         <button type="button" class="button" onclick={close}>Cancelar</button>
         <button type="submit" disabled={!name.trim()} class="primary">

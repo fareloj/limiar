@@ -19,6 +19,9 @@ export const textModels = {
   'glm-5.3-flash': 'GLM 5.3 Flash',
   'mimo-v2.6-flash': 'MiMo V2.6 Flash',
   'kimi-k3': 'Kimi K3',
+  'kimi-k3.1-pro': 'Kimi K3.1 Pro',
+  'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',
+  'qwen3.8-flash': 'Qwen 3.8 Flash',
 } as const
 
 export type TextModel = keyof typeof textModels

@@ -1,5 +1,6 @@
 import fixtures from '../../fixtures/decisions.json'
-import { draftOf, payloadOf, readFiles, type Answer, type Scenario } from './decision'
+import { draftOf, payloadOf, readFiles, type Expected, type Scenario } from './decision'
+export { matchesExpected, type Expected } from './decision'
 
 const assets = import.meta.glob<string>('../../fixtures/media/*', {
   eager: true,
@@ -14,7 +15,6 @@ const types: Record<string, { mime: string; label: string }> = {
   pdf: { mime: 'application/pdf', label: 'PDF' },
 }
 
-export type Expected = string | boolean | number
 export type MediaCase = {
   id: string
   title: string
@@ -54,14 +54,4 @@ export async function caseScenario(item: MediaCase): Promise<Scenario> {
 
 export async function casePayload(item: MediaCase) {
   return payloadOf(await caseScenario(item))
-}
-
-export function matchesExpected(answer: Answer | undefined, expected: Expected): boolean {
-  if (!answer || answer.type === 'refusal') return false
-  if (answer.type === 'choice') return answer.choice === expected
-  if (answer.type === 'noul')
-    return typeof expected === 'boolean' && (expected ? answer.noul > 0.5 : answer.noul < 0.5)
-  if (typeof expected !== 'number') return false
-  const top = Object.entries(answer.probabilities).sort((a, b) => b[1] - a[1])
-  return top.length > 0 && Number(top[0][0]) === expected && top[0][1] > (top[1]?.[1] ?? 0)
 }

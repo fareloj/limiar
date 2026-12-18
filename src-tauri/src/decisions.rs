@@ -153,6 +153,9 @@ impl Service {
     ) -> ApiResult<Execution> {
         let header = self.header().await?;
         let mut request = self.http.post(url).header(AUTHORIZATION, header);
+        if url == crate::chat::MESSAGES_ENDPOINT {
+            request = request.header("anthropic-version", "2023-06-01");
+        }
         if let Some(session) = session {
             request = request.header("x-opencode-session", session);
         }
@@ -310,6 +313,7 @@ pub(crate) fn go_client() -> Client {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(Service::new(go_client(), Credential::local()))
         .invoke_handler(tauri::generate_handler![
             credential_status,
@@ -320,7 +324,12 @@ pub fn run() {
             decide,
             cancel_decision,
             crate::chat::generate_text,
-            crate::embeddings::generate_embeddings
+            crate::embeddings::generate_embeddings,
+            crate::workspace::open_workspace,
+            crate::workspace::save_workspace,
+            crate::workspace::load_autosave,
+            crate::workspace::write_autosave,
+            crate::workspace::disable_autosave
         ])
         .setup(|app| {
             if let Some(win) = app.get_webview_window("main") {

@@ -5,6 +5,7 @@ use tauri::State;
 
 pub(crate) const CHAT_ENDPOINT: &str =
     "https://opencode.ai/inference/go/openai/v1/chat/completions";
+pub(crate) const MESSAGES_ENDPOINT: &str = "https://opencode.ai/inference/go/anthropic/v1/messages";
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 pub(crate) enum ChatModel {
@@ -14,6 +15,12 @@ pub(crate) enum ChatModel {
     Mimo,
     #[serde(rename = "kimi-k3")]
     Kimi,
+    #[serde(rename = "kimi-k3.1-pro")]
+    KimiPro,
+    #[serde(rename = "deepseek-v4.1-flash")]
+    DeepSeek,
+    #[serde(rename = "qwen3.8-flash")]
+    Qwen,
 }
 
 #[derive(Clone, Copy, PartialEq, Deserialize, Serialize)]
@@ -67,27 +74,66 @@ pub(crate) async fn generate(
         "stream":false,
         "max_tokens":4096
     });
+    let endpoint = if matches!(model, ChatModel::Qwen) {
+        MESSAGES_ENDPOINT
+    } else {
+        CHAT_ENDPOINT
+    };
     let output = service
         .with_slot(
             request_id,
-            service.post_json(CHAT_ENDPOINT, &body, Some(&session_id)),
+            service.post_json(endpoint, &body, Some(&session_id)),
         )
         .await?;
     let mut response = output.response;
-    let text = response
-        .pointer("/choices/0/message/content")
-        .and_then(Value::as_str)
-        .filter(|text| !text.trim().is_empty())
-        .ok_or("O modelo não devolveu texto. Tente uma pergunta mais curta ou outro modelo.")?
-        .to_owned();
+    let (text, usage, finish_reason) = if matches!(model, ChatModel::Qwen) {
+        let text = response["content"]
+            .as_array()
+            .map(|blocks| {
+                blocks
+                    .iter()
+                    .filter(|block| block["type"] == "text")
+                    .filter_map(|block| block["text"].as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .unwrap_or_default();
+        let usage = serde_json::json!({
+            "prompt_tokens": response["usage"]["input_tokens"],
+            "completion_tokens": response["usage"]["output_tokens"],
+        });
+        let stop = response["stop_reason"].as_str().map(|reason| {
+            if reason == "max_tokens" {
+                "length"
+            } else {
+                reason
+            }
+        });
+        (text, Some(usage), stop.map(str::to_owned))
+    } else {
+        (
+            response
+                .pointer("/choices/0/message/content")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned(),
+            response.get_mut("usage").map(Value::take),
+            response
+                .pointer("/choices/0/finish_reason")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        )
+    };
+    if text.trim().is_empty() {
+        return Err(
+            "O modelo não devolveu texto. Tente uma pergunta mais curta ou outro modelo.".into(),
+        );
+    }
     Ok(TextReply {
         text,
         duration_ms: output.duration_ms,
-        usage: response.get_mut("usage").map(Value::take),
-        finish_reason: response
-            .pointer("/choices/0/finish_reason")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
+        usage,
+        finish_reason,
     })
 }
 

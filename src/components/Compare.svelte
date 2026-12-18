@@ -13,6 +13,7 @@
     type Answer,
   } from '../lib/decision'
   import type { Studio } from '../lib/studio.svelte'
+  import { decisionModels } from '../lib/models'
   import AnswerGraphic from './AnswerGraphic.svelte'
 
   let { studio }: { studio: Studio } = $props()
@@ -76,6 +77,7 @@
       <ChevronDown size={16} />
     </label>
     <div class="row compare-meta">
+      <strong>{decisionModels[r.payload.model].name}</strong><span>·</span>
       <span>{duration(r.durationMs)}</span>
       {#if tokens(r) !== undefined}<span>·</span><span>
           {tokens(r)?.toLocaleString('pt-BR')} tokens

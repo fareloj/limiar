@@ -211,6 +211,31 @@ async fn live_text_chat() {
 }
 
 #[tokio::test]
+#[ignore = "Usa a cota do Go com uma pergunta sintética"]
+async fn live_qwen_messages() {
+    use crate::chat::{ChatModel, Message, Role, generate};
+    let service = Service::new(go_client(), Credential::local());
+    let reply = generate(
+        &service,
+        "qwen".into(),
+        "2bde3a05-194b-43aa-94c2-ac513e1a344a".into(),
+        ChatModel::Qwen,
+        vec![Message {
+            role: Role::User,
+            content: "What does Vec::len() return in Rust? One sentence.".into(),
+        }],
+    )
+    .await
+    .unwrap();
+    assert!(!reply.text.is_empty());
+    println!(
+        "Qwen 3.8 Flash · {} ms · {} caracteres",
+        reply.duration_ms,
+        reply.text.chars().count()
+    );
+}
+
+#[tokio::test]
 #[ignore = "Envia uma requisição real e usa a cota do Go"]
 async fn live_go() {
     let key = Credential::local().expect("Configure OPENCODE_GO_KEY para este teste.");

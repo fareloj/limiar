@@ -7,11 +7,22 @@ import {
   generateText,
   type Message,
   type TextModel,
-  type TextReply,
 } from './api'
 import { examples, exampleRun } from './examples'
 import { exampleEmbedding, type EmbeddingRun } from './embedding'
 import { casePayload, caseScenario, type MediaCase } from './multimodal'
+import { DEFAULT_DECISION, type DecisionModel } from './models'
+import { ASSISTANT_MODEL, type EmbeddingDraft } from './assistant'
+import { WorkspaceStore } from './workspace.svelte'
+import type { TextTurn, Workspace } from './workspace'
+import {
+  defaultBench,
+  expectedValid,
+  readSuite,
+  type BenchResult,
+  type BenchRun,
+  type BenchState,
+} from './bench'
 import {
   chatPayload,
   clone,
@@ -20,7 +31,7 @@ import {
   inputOf,
   invalidPrompt,
   newPrompt,
-  parsePayload,
+  readDecisionPayload,
   payloadOf,
   pretty,
   sameInput,
@@ -31,15 +42,18 @@ import {
   type Scenario,
 } from './decision'
 
-export type View = 'lab' | 'compare' | 'chat' | 'embeddings'
+export type View = 'lab' | 'compare' | 'chat' | 'embeddings' | 'bench'
 export type Dialog =
-  'key' | 'model' | 'create' | 'rename' | 'remove' | 'clear-chat' | 'clear-history' | null
+  'key' | 'model' | 'text-models' | 'create' | 'rename' | 'remove' | 'clear-chat' | 'clear-history' | null
 
-export type TextTurn = TextReply & { question: string; model: TextModel }
 export type MediaReport = { payload: Payload; output: Execution } | { error: string }
 
 function equalRequest(a: Payload, b: Payload): boolean {
-  return sameInput(a.input, b.input) && JSON.stringify(a.questions) === JSON.stringify(b.questions)
+  return (
+    a.model === b.model &&
+    sameInput(a.input, b.input) &&
+    JSON.stringify(a.questions) === JSON.stringify(b.questions)
+  )
 }
 
 export class Notebook {
@@ -49,6 +63,7 @@ export class Notebook {
   textTurns = $state.raw<TextTurn[]>([])
   textDraft = $state('')
   textModel = $state<TextModel>('glm-5.3-flash')
+  decisionModel = $state<DecisionModel>(DEFAULT_DECISION)
   textSession = crypto.randomUUID()
   includeScenario = $state(false)
   sample = $state.raw<Run | undefined>()
@@ -71,7 +86,9 @@ export class Notebook {
 
   request = $derived.by(() => {
     try {
-      return payloadOf(this.jsonEdited ? parsePayload(this.json, this.draft.name) : this.draft)
+      if (!this.jsonEdited) return payloadOf(this.draft, this.decisionModel)
+      const { scenario, model } = readDecisionPayload(this.json, this.draft.name)
+      return payloadOf(scenario, model)
     } catch {
       return null
     }
@@ -91,7 +108,7 @@ export class Notebook {
 
   openJson() {
     try {
-      this.json = this.originalJson = pretty(editableBody(this.draft))
+      this.json = this.originalJson = pretty(editableBody(this.draft, this.decisionModel))
       this.inputMode = 'json'
       this.error = ''
     } catch (e) {
@@ -103,8 +120,10 @@ export class Notebook {
   applyJson(close = true): boolean {
     try {
       if (this.jsonEdited) {
-        this.draft = parsePayload(this.json, this.draft.name)
-        this.json = this.originalJson = pretty(payloadOf(this.draft))
+        const { scenario, model } = readDecisionPayload(this.json, this.draft.name)
+        this.draft = scenario
+        this.decisionModel = model
+        this.json = this.originalJson = pretty(payloadOf(this.draft, model))
       }
       this.error = ''
       this.invalid = false
@@ -118,6 +137,13 @@ export class Notebook {
       this.error = shortError(e)
       return false
     }
+  }
+
+  selectDecision(model: DecisionModel) {
+    if (!this.applyJson(false)) return false
+    this.decisionModel = model
+    if (this.inputMode === 'json') this.json = this.originalJson = pretty(editableBody(this.draft, model))
+    return true
   }
 
   saveRun(run: Run, chat: boolean) {
@@ -167,17 +193,67 @@ export class Studio {
   embeddingRun = $state.raw<EmbeddingRun | undefined>()
   mediaReports = $state.raw<Record<string, MediaReport>>({})
   mediaActive = $state('')
+  bench = $state<BenchState>(defaultBench())
+  benchActive = $state('')
+  assistantOpen = $state(false)
+  workspace = new WorkspaceStore(
+    () => this.captureWorkspace(),
+    (state) => this.restoreWorkspace(state),
+  )
   modal = $state<Dialog>(null)
   origin = $state<string | null>(null)
   checking = $state(true)
   waiting = $state(false)
   loadingFile = $state(false)
-  busy = $derived(this.waiting || this.loadingFile)
+  busy = $derived(this.waiting || this.loadingFile || this.workspace.working || !!this.workspace.pending)
   progress = $state('')
   notice = $state('')
   noticeTimer: ReturnType<typeof setTimeout> | undefined
   private currentId = ''
   private stopped = false
+
+  captureWorkspace(): Workspace {
+    return {
+      active: this.active,
+      bench: clone(this.bench),
+      books: this.books.map((book) => ({
+        draft: $state.snapshot(book.draft),
+        decisionModel: book.decisionModel,
+        history: book.history,
+        count: book.count,
+        conversations: book.conversations,
+        textTurns: book.textTurns,
+        textDraft: book.textDraft,
+        textModel: book.textModel,
+        includeScenario: book.includeScenario,
+        chatQuestion: $state.snapshot(book.chatQuestion),
+        useHistory: book.useHistory,
+        chatContext: book.chatContext,
+        ...(book.inputMode === 'json' && { json: { value: book.json, original: book.originalJson } }),
+      })),
+    }
+  }
+
+  restoreWorkspace(state: Workspace) {
+    this.books = state.books.map((saved) => {
+      const notebook = new Notebook(saved.draft)
+      const { draft, json, ...properties } = saved
+      Object.assign(notebook, properties)
+      if (json) {
+        notebook.inputMode = 'json'
+        notebook.json = json.value
+        notebook.originalJson = json.original
+      }
+      return notebook
+    })
+    this.active = state.active
+    this.view = 'lab'
+    this.labMode = 'editor'
+    this.mediaReports = {}
+    this.embedding = exampleEmbedding()
+    this.embeddingRun = undefined
+    this.bench = state.bench ?? defaultBench()
+  }
 
   async refreshKey() {
     try {
@@ -218,10 +294,12 @@ export class Studio {
     this.book.error = ''
   }
 
-  create(name: string, source?: Scenario) {
+  create(name: string, source?: Scenario, model: DecisionModel = DEFAULT_DECISION) {
     const draft = source ? clone(source) : emptyScenario()
     draft.name = name.trim()
-    this.books.push(new Notebook(draft))
+    const notebook = new Notebook(draft)
+    notebook.decisionModel = model
+    this.books.push(notebook)
     this.choose(this.books.length - 1)
     this.view = 'lab'
     this.labMode = 'editor'
@@ -229,7 +307,7 @@ export class Studio {
 
   duplicate() {
     if (!this.book.applyJson()) return
-    this.create(this.book.draft.name + ' (cópia)', this.book.draft)
+    this.create(this.book.draft.name + ' (cópia)', this.book.draft, this.book.decisionModel)
   }
 
   remove() {
@@ -252,6 +330,7 @@ export class Studio {
 
   async run(times = 1) {
     if (this.busy || this.checking || this.modal) return
+    if (this.view === 'bench') return
     if (this.view === 'lab' && this.labMode !== 'editor') return
     if (this.view === 'embeddings') {
       await this.runEmbeddings()
@@ -272,10 +351,15 @@ export class Studio {
         if (issue) throw Error(issue)
         if (book.hasDifferentContext())
           throw Error('A entrada mudou. Inicie uma nova conversa para usar a entrada atual.')
-        payload = chatPayload(book.draft, book.chatQuestion, book.useHistory ? book.conversations : [])
+        payload = chatPayload(
+          book.draft,
+          book.chatQuestion,
+          book.useHistory ? book.conversations : [],
+          book.decisionModel,
+        )
         times = 1
       } else {
-        payload = payloadOf(book.draft)
+        payload = payloadOf(book.draft, book.decisionModel)
       }
       book.invalid = false
     } catch (e) {
@@ -314,7 +398,11 @@ export class Studio {
     }
   }
 
-  private async request<T>(label: string, send: (id: string) => Promise<T>): Promise<T | undefined> {
+  private async request<T>(
+    label: string,
+    send: (id: string) => Promise<T>,
+    onError?: (message: string) => void,
+  ): Promise<T | undefined> {
     if (this.busy || this.checking || this.modal) return
     if (!desktop || !this.origin) {
       this.modal = 'key'
@@ -330,7 +418,11 @@ export class Studio {
       const output = await send(this.currentId)
       if (!this.stopped) return output
     } catch (error) {
-      if (!this.stopped) book.error = shortError(error)
+      if (!this.stopped) {
+        const message = shortError(error)
+        if (onError) onError(message)
+        else book.error = message
+      }
     } finally {
       this.waiting = false
       this.progress = ''
@@ -338,19 +430,140 @@ export class Studio {
     }
   }
 
+  askAssistant(session: string, prompt: string, onError: (message: string) => void) {
+    return this.request(
+      'Consultando a ajuda com IA…',
+      (id) => generateText(id, session, ASSISTANT_MODEL, [{ role: 'user', content: prompt }]),
+      onError,
+    )
+  }
+
+  async runAssistantScenario(book: Notebook, payload: Payload, onError: (message: string) => void) {
+    if (!this.books.includes(book)) return
+    const output = await this.request('Executando cenário aprovado…', (id) => decide(id, payload), onError)
+    if (!output) return
+    const run = { ...output, payload, seq: ++book.count, at: Date.now() }
+    book.saveRun(run, false)
+    return run
+  }
+
+  showAssistantResult(view: 'lab' | 'bench' | 'embeddings', book?: Notebook, seq?: number): boolean {
+    if (this.busy) return false
+    if (view === 'lab' && book) {
+      const index = this.books.indexOf(book)
+      if (index < 0 || (seq !== undefined && !book.history.some((run) => run.seq === seq))) return false
+      this.active = index
+      book.inspected = seq ?? null
+    }
+    // A ajuda navega sem aplicar ou descartar o JSON que estava aberto no editor.
+    this.view = view
+    if (view === 'lab') this.labMode = 'editor'
+    this.assistantOpen = false
+    return true
+  }
+
   playDecision(payload: Payload) {
     return this.request('Gemini está escolhendo…', (id) => decide(id, payload))
   }
 
+  useBenchQuestions() {
+    if (this.busy) return
+    try {
+      const { questions } = payloadOf({ ...this.book.draft, text: 'Validação das perguntas', files: [] })
+      const cases = this.bench.suite.cases.map((item) => ({
+        ...item,
+        expected: Object.fromEntries(
+          Object.entries(item.expected).filter(
+            ([id, value]) => Object.hasOwn(questions, id) && expectedValid(questions[id], value),
+          ),
+        ),
+      }))
+      this.bench.suite = { ...this.bench.suite, questions, cases }
+      this.toast('Perguntas do cenário copiadas para a Bancada.')
+    } catch (error) {
+      this.book.error = shortError(error)
+    }
+  }
+
+  async runBench() {
+    return this.runBenchSnapshot(this.bench.suite, this.bench.model)
+  }
+
+  async runBenchSnapshot(
+    source: BenchState['suite'],
+    model: DecisionModel,
+    onError?: (message: string) => void,
+  ) {
+    if (this.busy || this.modal) return
+    let suite
+    try {
+      suite = readSuite(clone(source))
+    } catch (error) {
+      if (onError) onError(shortError(error))
+      else this.book.error = shortError(error)
+      return
+    }
+    let report: BenchRun | undefined
+    try {
+      await this.request(
+        'Preparando a Bancada…',
+        async (id) => {
+          const startedAt = Date.now()
+          const results: BenchResult[] = []
+          const publish = (status: BenchRun['status']) => {
+            report = { suite, model, startedAt, results: [...results], status }
+            this.bench.run = report
+          }
+          publish('partial')
+          for (const [index, item] of suite.cases.entries()) {
+            if (this.stopped) break
+            this.benchActive = item.id
+            this.progress = 'Executando ' + (index + 1) + ' de ' + suite.cases.length + ' · ' + item.id
+            try {
+              const output = await decide(id, { model, input: item.input, questions: suite.questions })
+              if (this.stopped) break
+              results.push({ id: item.id, output })
+            } catch (err) {
+              if (this.stopped) break
+              const error = shortError(err)
+              results.push({ id: item.id, error })
+              if (/^HTTP (401|402|403|429)\b/.test(error)) {
+                publish('partial')
+                throw Error(error)
+              }
+            }
+            publish('partial')
+          }
+          if (!this.stopped && results.length === suite.cases.length) publish('complete')
+        },
+        onError,
+      )
+    } finally {
+      this.benchActive = ''
+    }
+    return report
+  }
+
   async runEmbeddings() {
-    const { query, items, dimensions } = this.embedding
+    return this.runEmbeddingSnapshot(this.embedding)
+  }
+
+  async runEmbeddingSnapshot(draft: EmbeddingDraft, onError?: (message: string) => void) {
+    const { query, items, dimensions } = draft
     const input = [query, ...items].map((value) => value.trim())
     if (input.some((value) => !value)) {
       this.book.error = 'Preencha a consulta e todos os textos de comparação.'
       return
     }
-    const result = await this.request('Gerando vetores…', (id) => generateEmbeddings(id, input, dimensions))
-    if (result) this.embeddingRun = { ...result, input, dimensions }
+    const result = await this.request(
+      'Gerando vetores…',
+      (id) => generateEmbeddings(id, input, dimensions),
+      onError,
+    )
+    if (!result) return
+    const run = { ...result, input, dimensions }
+    this.embeddingRun = run
+    return run
   }
 
   async runMedia(cases: MediaCase[]) {

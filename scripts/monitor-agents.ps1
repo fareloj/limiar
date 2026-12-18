@@ -20,6 +20,9 @@ param(
     [ValidateRange(1, 3600)]
     [int]$IntervalSeconds = 1,
 
+    [ValidateRange(1, 3600)]
+    [int]$HeartbeatPolls = 300,
+
     [string]$Root = '',
 
     [switch]$Init,
@@ -262,20 +265,48 @@ if ($Once) {
     exit $code
 }
 
+if (Test-Path -LiteralPath $PidPath) {
+    $oldPidText = (Get-Content -LiteralPath $PidPath -Raw -ErrorAction SilentlyContinue).Trim()
+    $oldPid = 0
+    if ([int]::TryParse($oldPidText, [ref]$oldPid)) {
+        $oldProcess = Get-Process -Id $oldPid -ErrorAction SilentlyContinue
+        if ($oldProcess -and @('powershell', 'pwsh') -contains $oldProcess.ProcessName) {
+            throw "Ja existe um monitor ativo (PID $oldPid)."
+        }
+    }
+    Remove-Item -LiteralPath $PidPath -Force -ErrorAction SilentlyContinue
+}
+
 $exitCode = 0
 if (Test-Path -LiteralPath $ViolationPath) { Remove-Item -LiteralPath $ViolationPath -Force }
 Set-Content -LiteralPath $PidPath -Value $PID -Encoding ASCII
 try {
     $fileCount = (Read-Baseline).Count
-    Write-Log ('Monitor iniciado em {0}. Intervalo: {1}s. Baseline: {2} arquivos.' -f $Root, $IntervalSeconds, $fileCount)
+    Write-Log ('Monitor iniciado em {0}. PID {1}. Intervalo: {2}s. Baseline: {3} arquivos.' -f $Root, $PID, $IntervalSeconds, $fileCount)
+    $polls = 0
     while ($true) {
-        $exitCode = Invoke-MonitorCheck
+        try {
+            $exitCode = Invoke-MonitorCheck
+        }
+        catch {
+            # Erros transitorios (arquivo removido durante a leitura, lock etc.) nao encerram o monitor.
+            Write-Log ('Falha transitoria ignorada: ' + $_.Exception.Message)
+            $exitCode = 0
+        }
         if ($exitCode -ne 0) { break }
+        $polls++
+        if (($polls % $HeartbeatPolls) -eq 0) {
+            Write-Log ('Heartbeat: monitor ativo. Baseline: {0} arquivos.' -f (Read-Baseline).Count)
+        }
         Start-Sleep -Seconds $IntervalSeconds
     }
 }
 finally {
+    $recordedPid = ''
     if (Test-Path -LiteralPath $PidPath) {
+        $recordedPid = (Get-Content -LiteralPath $PidPath -Raw -ErrorAction SilentlyContinue).Trim()
+    }
+    if ($recordedPid -eq [string]$PID) {
         Remove-Item -LiteralPath $PidPath -Force -ErrorAction SilentlyContinue
     }
 }

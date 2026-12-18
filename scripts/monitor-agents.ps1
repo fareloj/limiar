@@ -20,7 +20,7 @@ param(
     [ValidateRange(1, 3600)]
     [int]$IntervalSeconds = 1,
 
-    [string]$Root = (Split-Path -Parent $PSScriptRoot),
+    [string]$Root = '',
 
     [switch]$Init,
 
@@ -28,6 +28,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if (!$Root) { $Root = Split-Path -Parent $PSScriptRoot }
 $Root = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
 $GitDir = Join-Path $Root '.git'
 $StateDir = Join-Path $GitDir 'limiar-agent-monitor'

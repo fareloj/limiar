@@ -25,6 +25,13 @@ _As capturas mostram a interface em inglês; o menu de idioma no cabeçalho alte
 | **Embeddings** | **Docs** |
 | ![Comparação de embeddings](docs/screenshots/embeddings.png) | ![Docs e rankings dos modelos](docs/screenshots/docs.png) |
 
+## Novidades da 0.3.0
+
+- **Medidores de uso e cobrança do OpenCode Go** — acompanhe os limites de 5 horas, semanal e mensal com horário de reinício em **Chave da API**, além de franquia Go, preço de tabela e custo direto informados pelo provedor no Laboratório, Comparar, Conversa, Embeddings e Bancada.
+- **Catálogo dinâmico de LLMs** — carrega todos os modelos `type: "chat"` do OpenCode Go (30 no snapshot offline embutido) cobrindo Chat Completions, Messages, Responses e Generate Content (`gemini-4-argon` roteado para `generate-content`, validado ao vivo). Inclui busca, ordenação (**Padrões**, **Inteligência (AA v5.1)**, **Velocidade (tok/s)** e **Preço (saída)**), 4 padrões em destaque e limite de 5 resultados ao filtrar.
+- **Comparar A vs B (Decisões e LLMs)** — execute dois modelos de decisão diferentes (validando mídia de ambos antes da chamada) ou dois LLMs (inclusive de protocolos distintos) sequencialmente, preservando **A** se **B** falhar ou for interrompido.
+- **Roteamento reforçado e confiabilidade** — validação estrita de URL/ID de modelo, TTL no cache do catálogo, cancelamento dentro do slot único, proteção contra chaves de protótipo e correções de validação em billing/workspace.
+
 ## Modelos
 
 | Família | Modelos |

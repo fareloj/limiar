@@ -25,6 +25,13 @@ _Screenshots show the English interface; the language menu switches the UI to Po
 | **Embeddings** | **Docs** |
 | ![Embedding comparison](docs/screenshots/embeddings.png) | ![Model docs and rankings](docs/screenshots/docs.png) |
 
+## What's new in 0.3.0
+
+- **OpenCode Go usage meters & billing** — view your 5-hour, weekly, and monthly limits with reset times inside **API key**, plus provider-reported Go allowance, list cost, and direct balance/BYOK cost across Lab, Compare, Chat, Embeddings, and Bench.
+- **Dynamic LLM chat catalog** — loads all OpenCode Go `type: "chat"` models (30 in the embedded offline snapshot) across Chat Completions, Messages, Responses, and Generate Content (`gemini-4-argon` routes to `generate-content`, verified live). Includes search, sorting (**Defaults**, **Intelligence (AA v5.1)**, **Speed (tok/s)**, **Price (output)**), 4 featured defaults, and a 5-result cap when filtering.
+- **Compare A vs B (Decisions & LLMs)** — run two different decision models (validating media compatibility upfront) or two different LLMs (including mixed protocols) sequentially, preserving **A** if **B** fails or is stopped.
+- **Hardened routing & reliability** — strict Go URL/model validation, catalog cache TTL, cancellation inside the single active slot, prototype-safe lookups, and billing/workspace validation fixes.
+
 ## Models
 
 | Family | Models |

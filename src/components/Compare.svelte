@@ -91,11 +91,11 @@
       {#if tokens(r) !== undefined}<span>·</span><span>
           {formatNumber(tokens(r)!)} tokens
         </span>{/if}
-      {#if billing}<span>·</span><span class="billing">{billing}</span>{/if}
       <button class="plain end" disabled={studio.busy} onclick={() => inspect(r.seq)}>
         {t('compare.inspect')}<ArrowUpRight size={15} />
       </button>
     </div>
+    {#if billing}<p class="hint billing compare-billing">{billing}</p>{/if}
   </div>
 {/snippet}
 
@@ -164,19 +164,21 @@
       {@const q1 = Object.hasOwn(a.payload.questions, id) ? a.payload.questions[id] : undefined}
       {@const q2 = Object.hasOwn(b.payload.questions, id) ? b.payload.questions[id] : undefined}
       {@const same = q1 && q2 && JSON.stringify(q1) === JSON.stringify(q2)}
+      {@const a1 = Object.hasOwn(a.response.answers, id) ? a.response.answers[id] : undefined}
+      {@const a2 = Object.hasOwn(b.response.answers, id) ? b.response.answers[id] : undefined}
       <div class="compare-grid compare-row">
         <div class="compare-label">
           <code>{id}</code>
           <p>{q1?.instructions ?? q2?.instructions}</p>
           {#if q1 && q2}
-            {#if same}
-              <span class="comparison-info">{delta(a.response.answers[id], b.response.answers[id])}</span>
-            {:else}<span class="comparison-info changed">{t('compare.questionChanged')}</span>{/if}
+            {#if same && a1 && a2}
+              <span class="comparison-info">{delta(a1, a2)}</span>
+            {:else if !same}<span class="comparison-info changed">{t('compare.questionChanged')}</span>{/if}
           {/if}
         </div>
-        {#each [a, b] as r, i}
+        {#each [a, b] as _, i}
           {@const q = i === 0 ? q1 : q2}
-          {@const answer = r.response.answers[id]}
+          {@const answer = i === 0 ? a1 : a2}
           <div
             class={'compare-answer ' + q?.type}
             data-run={i === 0 ? t('compare.runA') : t('compare.runB')}

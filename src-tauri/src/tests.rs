@@ -916,7 +916,7 @@ fn chat_fallback_catalog_has_all_protocols_and_valid_urls() {
     assert!(
         models
             .iter()
-            .any(|m| m.protocol == chat::ChatProtocol::Interactions)
+            .any(|m| m.protocol == chat::ChatProtocol::GenerateContent)
     );
 }
 
@@ -953,6 +953,18 @@ async fn chat_catalog_fetch_sends_no_auth_filters_chat_and_rejects_foreign_urls(
                     "api": { "chat-completions": { "base_url": "https://evil.example/v1" } }
                 },
                 {
+                    "id": "traversal-chat",
+                    "type": "chat",
+                    "recommended_api": "chat-completions",
+                    "api": { "chat-completions": { "base_url": "https://opencode.ai/inference/go/../admin/v1" } }
+                },
+                {
+                    "id": "query-chat",
+                    "type": "chat",
+                    "recommended_api": "chat-completions",
+                    "api": { "chat-completions": { "base_url": "https://opencode.ai/inference/go/openai/v1?x=1" } }
+                },
+                {
                     "id": "demo-chat",
                     "name": "Demo Chat",
                     "family": "demo",
@@ -960,6 +972,13 @@ async fn chat_catalog_fetch_sends_no_auth_filters_chat_and_rejects_foreign_urls(
                     "recommended_api": "responses",
                     "cost": { "text": { "input": { "price": 0.1 }, "output": { "price": 0.5 } }, "multipliers": [{ "factor": 2 }] },
                     "limit": { "context": 128000, "output": 32000 },
+                    "api": { "responses": { "base_url": "https://opencode.ai/inference/go/openai/v1" } }
+                },
+                {
+                    "id": "demo-chat",
+                    "name": "Duplicate Demo Chat",
+                    "type": "chat",
+                    "recommended_api": "responses",
                     "api": { "responses": { "base_url": "https://opencode.ai/inference/go/openai/v1" } }
                 },
                 {
@@ -994,13 +1013,52 @@ async fn chat_catalog_fetch_sends_no_auth_filters_chat_and_rejects_foreign_urls(
     assert!(models[0].has_peak_multiplier);
     assert_eq!(models[0].peak_factor, Some(2.0));
     assert_eq!(models[1].id, "demo-gemini");
-    assert_eq!(models[1].protocol, chat::ChatProtocol::Interactions);
+    assert_eq!(models[1].protocol, chat::ChatProtocol::GenerateContent);
     assert_eq!(
         models[1].endpoint,
-        "https://opencode.ai/inference/go/google/v1beta/interactions"
+        "https://opencode.ai/inference/go/google/v1beta/models/demo-gemini:generateContent"
     );
     assert!(!chat::valid_model_id("../bad"));
     assert!(!chat::valid_model_id("bad?x=1"));
+}
+
+#[test]
+fn redteam_decoder_edge_cases() {
+    // interactions ignores thought: true text blocks
+    let (text, _, _) = chat::decode_interactions_reply(json!({
+        "status": "completed",
+        "steps": [{
+            "step_type": "model_output",
+            "content": [
+                { "type": "text", "thought": true, "text": "secret reasoning" },
+                { "type": "text", "text": "public answer" }
+            ]
+        }]
+    }));
+    assert_eq!(text, "public answer");
+
+    // chat-completions accepts array of text parts
+    let (text, _, _) = chat::decode_chat_reply(
+        chat::ChatProtocol::ChatCompletions,
+        json!({
+            "choices": [{
+                "message": { "content": [{ "type": "text", "text": "Part 1" }, { "type": "text", "text": "Part 2" }] },
+                "finish_reason": "stop"
+            }]
+        }),
+    );
+    assert_eq!(text, "Part 1\nPart 2");
+
+    // explicit null completion_tokens gets replaced by output_tokens
+    let normalized = chat::normalize_messages_usage(Some(json!({
+        "input_tokens": 11,
+        "output_tokens": 22,
+        "prompt_tokens": null,
+        "completion_tokens": null
+    })))
+    .unwrap();
+    assert_eq!(normalized["prompt_tokens"], 11);
+    assert_eq!(normalized["completion_tokens"], 22);
 }
 
 #[tokio::test]
@@ -1238,6 +1296,121 @@ async fn chat_protocols_extract_text_finish_reason_usage_and_redact_errors() {
     let _ = srv.join().unwrap();
     assert!(err.contains("403"));
     assert!(!err.contains("local-test-only"));
+}
+
+#[tokio::test]
+#[ignore = "Smoke test live de todos os novos endpoints, /usage, catálogo e 5 modelos de decisão (consome cota do Go)"]
+async fn live_all_new_endpoints_and_decisions() {
+    use crate::chat::{Message, Role, generate};
+    let key = Credential::local().expect("Configure OPENCODE_GO_KEY para este teste.");
+    let service = Service::new(go_client(), Some(key));
+
+    // 1. Live /usage
+    let usage = service
+        .fetch_usage(GO_USAGE)
+        .await
+        .expect("GET /usage falhou");
+    println!(
+        "USAGE rolling={}({}%) weekly={}({}%) monthly={}({}%)",
+        usage.rolling.status,
+        usage.rolling.percent,
+        usage.weekly.status,
+        usage.weekly.percent,
+        usage.monthly.status,
+        usage.monthly.percent
+    );
+
+    // 2. Live /v1/models (sem auth)
+    let live_catalog = service
+        .fetch_chat_catalog(chat::MODELS_ENDPOINT)
+        .await
+        .expect("GET /v1/models falhou");
+    println!("CATALOG live chat models={}", live_catalog.len());
+    assert!(live_catalog.len() >= 20);
+
+    // 3. Todos os protocolos LLM ativos (1 chamada curta cada; gemini-4-argon usa generate-content)
+    let session = "2bde3a05-194b-43aa-94c2-ac513e1a344a";
+    let prompt = || {
+        vec![Message {
+            role: Role::User,
+            content: "Reply with exactly one word: ok".into(),
+        }]
+    };
+    let mut llm_failures = Vec::new();
+    for model in [
+        "glm-5.4",
+        "claude-haiku-5-5",
+        "gpt-6-luna",
+        "grok-4.7",
+        "gemini-4-argon",
+    ] {
+        match generate(
+            &service,
+            format!("live-{model}"),
+            session.into(),
+            model.into(),
+            prompt(),
+        )
+        .await
+        {
+            Ok(reply) => {
+                println!(
+                    "LLM OK model={model} ms={} finish={:?} text={:?} usage={}",
+                    reply.duration_ms,
+                    reply.finish_reason,
+                    reply.text.chars().take(60).collect::<String>(),
+                    reply
+                        .usage
+                        .as_ref()
+                        .map(|u| u.to_string())
+                        .unwrap_or_else(|| "none".into())
+                );
+            }
+            Err(err) => {
+                println!("LLM FAIL model={model} err={err}");
+                llm_failures.push(format!("{model}: {err}"));
+            }
+        }
+    }
+
+    // 4. Todos os 5 modelos de decisão
+    let mut decision_failures = Vec::new();
+    for model in [
+        "gemini-decision-2",
+        "gemini-decision-1",
+        "gpt-6-luna-decision",
+        "jev-1.16",
+        "jev-1.14",
+    ] {
+        let mut s = sample();
+        s["model"] = json!(model);
+        let parsed = serde_json::from_value::<Decision>(s)
+            .unwrap()
+            .for_go()
+            .unwrap();
+        match service
+            .execute(format!("dec-{model}"), parsed, GO_ENDPOINT)
+            .await
+        {
+            Ok(out) => println!(
+                "DECISION OK model={model} ms={} usage={}",
+                out.duration_ms,
+                out.response
+                    .get("usage")
+                    .map(|u| u.to_string())
+                    .unwrap_or_else(|| "none".into())
+            ),
+            Err(err) => {
+                println!("DECISION FAIL model={model} err={err}");
+                decision_failures.push(format!("{model}: {err}"));
+            }
+        }
+    }
+
+    assert!(
+        llm_failures.is_empty() && decision_failures.is_empty(),
+        "Live failures:\nLLM: {llm_failures:?}\nDecisions: {decision_failures:?}"
+    );
 }
 
 #[tokio::test]

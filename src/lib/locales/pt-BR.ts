@@ -565,6 +565,7 @@ export const ptBR = {
   'modelCards.speedLabel': 'tok/s',
   'modelCards.freePrice': '$0 (grátis)',
   'modelCards.peakBadge': '×{factor} pico',
+  'modelCards.peakBadgeGeneric': 'Preço de pico',
   'modelCards.noMatches': 'Nenhum modelo de conversa corresponde à busca.',
   'modelCards.clearFilter': 'Limpar filtro',
   'compareModels.menuAction': 'Comparar A vs B',

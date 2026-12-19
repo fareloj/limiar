@@ -70,13 +70,15 @@
       if (usage || usageError || usageLoading || loadedOrigin) clearUsage()
       return
     }
-    if (loadedOrigin !== studio.origin && !usageLoading && !usageError) {
+    if (!busy && loadedOrigin !== studio.origin && !usageLoading && !usageError) {
       void loadUsage()
     }
   })
 
   function close() {
     secret = ''
+    error = ''
+    success = ''
     clearUsage()
     studio.modelTarget = 'current'
     studio.modal = null
@@ -94,13 +96,13 @@
         usageError = ''
         try {
           const next = await checkKey()
-          if (seq === usageSeq) {
+          if (seq === usageSeq && studio.modal === 'key' && studio.origin === origin) {
             usage = next
             loadedOrigin = origin
+            success = t('settings.successTest')
           }
-          success = t('settings.successTest')
         } catch (e) {
-          if (seq === usageSeq) {
+          if (seq === usageSeq && studio.modal === 'key' && studio.origin === origin) {
             usageError = shortError(e)
             loadedOrigin = origin
           }
@@ -114,15 +116,16 @@
         await studio.refreshKey()
         secret = ''
         studio.book.error = ''
-        if (action === 'remove') success = t('settings.successRemoved')
-        else {
-          success =
-            action === 'save' ? t('settings.successUsed') : t('settings.successReloaded')
-          void loadUsage()
+        if (studio.modal === 'key') {
+          if (action === 'remove') success = t('settings.successRemoved')
+          else {
+            success =
+              action === 'save' ? t('settings.successUsed') : t('settings.successReloaded')
+          }
         }
       }
     } catch (e) {
-      error = shortError(e)
+      if (studio.modal === 'key') error = shortError(e)
     } finally {
       busy = false
     }
@@ -198,11 +201,7 @@
                       {formatNumber(entry.meter.percent / 100, {
                         style: 'percent',
                         maximumFractionDigits: 1,
-                      })}{#if limited}
-                        · {t('settings.usageStatusLimited')}
-                      {:else}
-                        · {t('settings.usageStatusOk')}
-                      {/if}
+                      })}{' '}· {limited ? t('settings.usageStatusLimited') : t('settings.usageStatusOk')}
                     </span>
                   </div>
                   <div

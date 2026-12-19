@@ -199,6 +199,11 @@ function readBook(value: unknown): WorkspaceBook {
       (value.chatContext === undefined || validInput(value.chatContext)),
   )
   const textTurns = value.textTurns
+  const validTurnUsage = (usage: unknown) =>
+    usage == null ||
+    (isRecord(usage) &&
+      (usage.completion_tokens == null || (number(usage.completion_tokens) && usage.completion_tokens >= 0)) &&
+      (usage.prompt_tokens == null || (number(usage.prompt_tokens) && usage.prompt_tokens >= 0)))
   assert(
     Array.isArray(textTurns) &&
       textTurns.length <= 30 &&
@@ -208,7 +213,8 @@ function readBook(value: unknown): WorkspaceBook {
           string(turn.question) &&
           string(turn.text) &&
           textModel(turn.model) &&
-          integer(turn.durationMs),
+          integer(turn.durationMs) &&
+          validTurnUsage(turn.usage),
       ),
   )
   const json = value.json

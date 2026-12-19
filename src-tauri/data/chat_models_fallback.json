@@ -255,8 +255,8 @@
   {
     "id": "gemini-4-argon",
     "name": "Gemini 4 Argon",
-    "protocol": "interactions",
-    "endpoint": "https://opencode.ai/inference/go/google/v1beta/interactions",
+    "protocol": "generate-content",
+    "endpoint": "https://opencode.ai/inference/go/google/v1beta/models/gemini-4-argon:generateContent",
     "hasPeakMultiplier": false,
     "featured": false,
     "family": "gemini",

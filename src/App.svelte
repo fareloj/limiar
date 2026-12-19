@@ -88,7 +88,12 @@
       return
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
       e.preventDefault()
-      if (!studio.busy) studio.run()
+      if (studio.busy) return
+      if (studio.view === 'chat' && studio.chatMode === 'text' && studio.textChatView === 'compare') {
+        studio.requestTextCompare()
+      } else {
+        void studio.run()
+      }
     }
   }
 </script>

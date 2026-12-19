@@ -23,7 +23,26 @@ describe('dynamic chat model catalog', () => {
     expect(protocols.has('chat-completions')).toBe(true)
     expect(protocols.has('messages')).toBe(true)
     expect(protocols.has('responses')).toBe(true)
-    expect(protocols.has('interactions')).toBe(true)
+    expect(protocols.has('generate-content')).toBe(true)
+  })
+
+  it('guards against prototype keys and duplicate catalog entries', () => {
+    const deduped = filterAndSortChatModels([
+      ...fallbackChatModels.slice(0, 2),
+      fallbackChatModels[0],
+      {
+        id: 'constructor',
+        name: 'Constructor Test',
+        protocol: 'chat-completions',
+        endpoint: 'https://opencode.ai/inference/go/openai/v1/chat/completions',
+        hasPeakMultiplier: false,
+        featured: false,
+      },
+    ], { sort: 'intelligence' })
+    expect(deduped.matched).toBe(3)
+    const ctor = deduped.items.find((item) => item.id === 'constructor')
+    expect(ctor?.aaIndex).toBeNull()
+    expect(ctor?.outputSpeed).toBeNull()
   })
 
   it('shows the 4 featured defaults and keeps a non-featured active model visible', () => {
@@ -141,5 +160,12 @@ describe('dynamic chat model catalog', () => {
     const decoded = decodeWorkspace(encoded)
     expect(decoded.books[0].textModel).toBe('gemini-4-argon')
     expect(decoded.books[0].textTurns[0].model).toBe('claude-haiku-5-5')
+
+    // Regression: legacy/IPC text turns may serialize usage as null
+    const withNullUsage = encoded.replace(
+      '"durationMs":120}',
+      '"durationMs":120,"usage":null}',
+    )
+    expect(decodeWorkspace(withNullUsage).books[0].textTurns[0].usage).toBeNull()
   })
 })

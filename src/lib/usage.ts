@@ -34,6 +34,7 @@ export type RawUsage = {
   input_tokens?: number
   total_input_tokens?: number
   output_tokens?: number
+  total_output_tokens?: number
   prompt_tokens?: number
   completion_tokens?: number
   total_tokens?: number
@@ -57,7 +58,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
 function finiteNonNegative(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined
+  return value === 0 ? 0 : value
 }
 
 function nonEmptyString(value: unknown): string | undefined {
@@ -80,6 +82,7 @@ export function parseUsage(raw: unknown): NormalizedUsage {
     finiteNonNegative(ocTokens?.input)
   const outputTokens =
     finiteNonNegative(raw.output_tokens) ??
+    finiteNonNegative(raw.total_output_tokens) ??
     finiteNonNegative(raw.completion_tokens) ??
     finiteNonNegative(ocTokens?.output)
   const totalTokens = finiteNonNegative(raw.total_tokens)
@@ -104,10 +107,11 @@ export function parseUsage(raw: unknown): NormalizedUsage {
 }
 
 export function formatUsd(value: number, locale?: Locale): string {
+  const clean = value === 0 ? 0 : value
   const options: Intl.NumberFormatOptions =
-    value === 0
+    clean === 0
       ? { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }
-      : Math.abs(value) < 0.01
+      : Math.abs(clean) < 0.01 - 1e-9
         ? {
             style: 'currency',
             currency: 'USD',
@@ -120,7 +124,7 @@ export function formatUsd(value: number, locale?: Locale): string {
             minimumFractionDigits: 2,
             maximumFractionDigits: 4,
           }
-  return formatNumber(value, options, locale)
+  return formatNumber(clean, options, locale)
 }
 
 export function billingSummary(raw: unknown, locale: Locale = getLocale()): string | undefined {
@@ -128,6 +132,18 @@ export function billingSummary(raw: unknown, locale: Locale = getLocale()): stri
   const go = isGoBilling(u.billingSource) || (u.billingSource === undefined && u.allowance !== undefined)
 
   if (go) {
+    if (u.cost !== undefined && u.cost > 0) {
+      if (u.allowance !== undefined) {
+        return `${tFor(locale, 'usage.goAllowance', { allowance: formatUsd(u.allowance, locale) })} · ${tFor(locale, 'usage.cost', { cost: formatUsd(u.cost, locale) })}`
+      }
+      if (u.listCost !== undefined && u.listCost !== u.cost) {
+        return tFor(locale, 'usage.costAndList', {
+          cost: formatUsd(u.cost, locale),
+          list: formatUsd(u.listCost, locale),
+        })
+      }
+      return tFor(locale, 'usage.cost', { cost: formatUsd(u.cost, locale) })
+    }
     if (u.allowance !== undefined && u.listCost !== undefined) {
       return tFor(locale, 'usage.goAllowanceAndList', {
         allowance: formatUsd(u.allowance, locale),
@@ -185,9 +201,8 @@ export function aggregateBilling(usages: readonly unknown[]): AggregateBilling |
     const u = parseUsage(raw)
     const go = isGoBilling(u.billingSource) || (u.billingSource === undefined && u.allowance !== undefined)
     const countsCost =
-      !go &&
       u.cost !== undefined &&
-      (u.billingSource === 'balance' || u.billingSource === 'byok' || u.cost > 0)
+      (go ? u.cost > 0 : u.billingSource === 'balance' || u.billingSource === 'byok' || u.cost > 0)
 
     let itemReported = false
     if (u.allowance !== undefined) {
@@ -210,9 +225,9 @@ export function aggregateBilling(usages: readonly unknown[]): AggregateBilling |
 
   if (!reported) return undefined
   return {
-    ...(hasAllowance && { allowance }),
-    ...(hasListCost && { listCost }),
-    ...(hasCost && { cost }),
+    ...(hasAllowance && Number.isFinite(allowance) && { allowance }),
+    ...(hasListCost && Number.isFinite(listCost) && { listCost }),
+    ...(hasCost && Number.isFinite(cost) && { cost }),
     reported,
     total: usages.length,
   }
@@ -227,7 +242,8 @@ export function aggregateBillingSummary(
   const parts: string[] = []
   if (agg.allowance !== undefined) {
     parts.push(tFor(locale, 'usage.goAllowance', { allowance: formatUsd(agg.allowance, locale) }))
-  } else if (agg.cost !== undefined) {
+  }
+  if (agg.cost !== undefined) {
     parts.push(tFor(locale, 'usage.cost', { cost: formatUsd(agg.cost, locale) }))
   }
   if (agg.listCost !== undefined) {

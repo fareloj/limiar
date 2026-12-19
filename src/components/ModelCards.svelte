@@ -210,7 +210,9 @@
           <span>{formatModelPricePair(model)}</span>
           {#if model.hasPeakMultiplier}
             <span class="peak-badge">
-              {t('modelCards.peakBadge', { factor: model.peakFactor ?? 2 })}
+              {model.peakFactor != null
+                ? t('modelCards.peakBadge', { factor: model.peakFactor })
+                : t('modelCards.peakBadgeGeneric')}
             </span>
           {/if}
         </span>

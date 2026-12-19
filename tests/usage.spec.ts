@@ -108,5 +108,5 @@ test('exibe franquia e tabela informadas pelo provedor nos resultados sem invent
 
   await button(page, 'Comparar').click()
   await button(page, 'Executar novamente').click()
-  await expect(page.locator('.compare-meta').first()).toContainText('franquia Go')
+  await expect(page.locator('.compare-billing').first()).toContainText('franquia Go')
 })

@@ -475,8 +475,8 @@ export class Studio {
       if (response.models.length) {
         this.chatModels = response.models
         this.chatCatalogSource = response.source
+        if (response.source !== 'fallback') this.chatCatalogFetched = true
       }
-      this.chatCatalogFetched = true
     } catch {
       this.chatCatalogSource = 'fallback'
     } finally {
@@ -521,7 +521,7 @@ export class Studio {
     a: DecisionModel = this.compareDecisionA,
     b: DecisionModel = this.compareDecisionB,
   ) {
-    if (this.busy || this.checking) return
+    if (this.busy || this.checking || this.modal) return
     const validated = this.validateDecisionCompare(a, b)
     if (!validated) return
     if (!desktop || !this.origin) {
@@ -587,7 +587,7 @@ export class Studio {
     a: TextModel = this.compareTextA,
     b: TextModel = this.compareTextB,
   ) {
-    if (this.busy || this.checking) return
+    if (this.busy || this.checking || this.modal) return
     const book = this.book
     const question = book.textDraft.trim()
     if (!question) return
@@ -635,11 +635,13 @@ export class Studio {
         } catch (e) {
           if (this.stopped) {
             entries.push({ slot, model, protocol, stopped: true })
-          } else {
-            entries.push({ slot, model, protocol, error: shortError(e) })
+            book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }
+            break
           }
+          const message = shortError(e)
+          entries.push({ slot, model, protocol, error: message })
           book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }
-          break
+          if (/^HTTP (401|402|403|429)\b/.test(message)) break
         }
       }
       book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }

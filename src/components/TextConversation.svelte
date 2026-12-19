@@ -143,14 +143,15 @@
                 {#if entry.reply}
                   <div class="row llm-submeta">
                     <span class="row"><Clock3 size={13} />{duration(entry.reply.durationMs)}</span>
-                    {#if entry.reply.usage?.completion_tokens != null}
+                    {#if typeof entry.reply.usage?.completion_tokens === 'number' && Number.isFinite(entry.reply.usage.completion_tokens)}
+                      <span>·</span>
                       <span>
                         {t('textChat.outputTokens', {
                           count: formatNumber(entry.reply.usage.completion_tokens),
                         })}
                       </span>
                     {/if}
-                    {#if billing}<span class="billing">{billing}</span>{/if}
+                    {#if billing}<span>·</span><span class="billing">{billing}</span>{/if}
                   </div>
                   <p class="llm-text">{entry.reply.text}</p>
                   {#if entry.reply.finishReason === 'length'}
@@ -190,7 +191,7 @@
             <div class="row llm-metadata">
               <strong>{studio.chatModelName(turn.model)}</strong>
               <span class="end row"><Clock3 size={14} />{duration(turn.durationMs)}</span>
-              {#if turn.usage?.completion_tokens != null}<span>
+              {#if typeof turn.usage?.completion_tokens === 'number' && Number.isFinite(turn.usage.completion_tokens)}<span>
                   {t('textChat.outputTokens', {
                     count: formatNumber(turn.usage.completion_tokens),
                   })}

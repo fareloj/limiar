@@ -18,11 +18,13 @@ use tokio::sync::{Mutex, oneshot};
 
 pub(crate) type ApiResult<T> = Result<T, String>;
 
+const CHAT_CATALOG_TTL: Duration = Duration::from_secs(600);
+
 pub(crate) struct Service {
     http: Client,
     auth: Mutex<Option<Credential>>,
     running: Mutex<Option<(String, oneshot::Sender<()>)>>,
-    chat_catalog: Mutex<Option<Vec<crate::chat::ChatModelInfo>>>,
+    chat_catalog: Mutex<Option<(Instant, Vec<crate::chat::ChatModelInfo>)>>,
 }
 
 pub(crate) struct Credential {
@@ -132,6 +134,7 @@ fn parse_usage_meter(usage: &Value, key: &str) -> ApiResult<UsageMeter> {
         .get("percent")
         .and_then(Value::as_f64)
         .filter(|v| v.is_finite() && (0.0..=100.0).contains(v))
+        .map(|v| if v == 0.0 { 0.0 } else { v })
         .ok_or_else(|| {
             tr(
                 "O Go retornou um formato de uso inesperado.",
@@ -287,9 +290,19 @@ impl Service {
         body: &impl Serialize,
         session: Option<&str>,
     ) -> ApiResult<Execution> {
+        self.post_json_ext(url, body, session, false).await
+    }
+
+    pub(crate) async fn post_json_ext(
+        &self,
+        url: &str,
+        body: &impl Serialize,
+        session: Option<&str>,
+        anthropic: bool,
+    ) -> ApiResult<Execution> {
         let header = self.header().await?;
         let mut request = self.http.post(url).header(AUTHORIZATION, header);
-        if url == crate::chat::MESSAGES_ENDPOINT || url.ends_with("/anthropic/v1/messages") {
+        if anthropic {
             request = request.header("anthropic-version", "2023-06-01");
         }
         if let Some(session) = session {
@@ -395,15 +408,17 @@ impl Service {
     }
 
     pub(crate) async fn load_chat_catalog(&self) -> crate::chat::ChatCatalogResponse {
-        if let Some(models) = self.chat_catalog.lock().await.clone() {
+        if let Some((fetched_at, models)) = self.chat_catalog.lock().await.as_ref()
+            && fetched_at.elapsed() < CHAT_CATALOG_TTL
+        {
             return crate::chat::ChatCatalogResponse {
-                models,
+                models: models.clone(),
                 source: "cache",
             };
         }
         match self.fetch_chat_catalog(crate::chat::MODELS_ENDPOINT).await {
             Ok(models) => {
-                *self.chat_catalog.lock().await = Some(models.clone());
+                *self.chat_catalog.lock().await = Some((Instant::now(), models.clone()));
                 crate::chat::ChatCatalogResponse {
                     models,
                     source: "live",

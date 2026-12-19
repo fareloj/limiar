@@ -2579,6 +2579,12 @@ fieldset:disabled :is(button, [role='combobox']) {
 }
 .chat-model-card {
   gap: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.chat-model-card .chat-card-metrics {
+  margin-top: auto;
 }
 .chat-card-price {
   display: flex;
@@ -2656,6 +2662,13 @@ fieldset:disabled :is(button, [role='combobox']) {
   gap: 7px;
   font-size: 0.87rem;
   max-width: 100%;
+  flex-wrap: wrap;
+  white-space: normal;
+  text-align: left;
+}
+.compare-billing {
+  margin-top: 2px;
+  font-size: 0.78rem;
 }
 .compare-ab-bar .vs-label {
   font-size: 0.8rem;
@@ -2677,6 +2690,10 @@ fieldset:disabled :is(button, [role='combobox']) {
 .text-compare-card {
   margin: 0;
   min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--paper);
 }
 .llm-submeta {
   flex-wrap: wrap;

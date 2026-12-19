@@ -49,6 +49,26 @@ describe('usage normalization and billing summaries', () => {
     })
 
     expect(parseUsage({ prompt_tokens: 43 })).toEqual({ inputTokens: 43 })
+    expect(parseUsage({ total_input_tokens: 10, total_output_tokens: 20 })).toEqual({
+      inputTokens: 10,
+      outputTokens: 20,
+    })
+  })
+
+  it('handles negative zero, Go overage cost, and mixed Go + balance aggregation', () => {
+    expect(formatUsd(-0, 'en')).toBe('$0.00')
+    expect(
+      billingSummary({ cost: 0.05, opencode: { billing_source: 'go', allowance: 0.01 } }, 'en'),
+    ).toBe('Go allowance $0.01 · cost $0.05')
+    expect(
+      aggregateBillingSummary(
+        [
+          { opencode: { billing_source: 'go', allowance: 0.01 } },
+          { cost: 0.5, opencode: { billing_source: 'balance' } },
+        ],
+        'en',
+      ),
+    ).toBe('Go allowance $0.01 · cost $0.50')
   })
 
   it('rejects negative, non-finite, and non-numeric values while preserving zero', () => {

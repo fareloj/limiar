@@ -2,12 +2,11 @@ use crate::decisions::{ApiResult, Service};
 use crate::i18n::tr;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::sync::OnceLock;
+use std::{collections::HashSet, sync::OnceLock};
 use tauri::State;
 
 pub(crate) const MODELS_ENDPOINT: &str = "https://opencode.ai/inference/go/v1/models";
 pub(crate) const GO_PREFIX: &str = "https://opencode.ai/inference/go/";
-pub(crate) const MESSAGES_ENDPOINT: &str = "https://opencode.ai/inference/go/anthropic/v1/messages";
 const FALLBACK_CATALOG_JSON: &str = include_str!("../data/chat_models_fallback.json");
 const MAX_MODEL_ID_LEN: usize = 128;
 
@@ -98,7 +97,9 @@ pub(crate) struct Message {
 pub(crate) struct TextReply {
     pub text: String,
     pub duration_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub usage: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub finish_reason: Option<String>,
 }
 
@@ -124,10 +125,36 @@ pub(crate) fn fallback_chat_catalog() -> Vec<ChatModelInfo> {
         .clone()
 }
 
+fn valid_go_base_url(base_url: &str) -> bool {
+    if !base_url.starts_with(GO_PREFIX)
+        || base_url.contains("..")
+        || base_url.contains('\\')
+        || base_url.contains('%')
+        || base_url.contains('?')
+        || base_url.contains('#')
+        || base_url.contains('@')
+        || base_url.bytes().any(|b| b <= 0x20 || b == 0x7f)
+    {
+        return false;
+    }
+    let rest = &base_url[GO_PREFIX.len()..];
+    !rest.is_empty()
+        && !rest.starts_with('/')
+        && !rest.contains("//")
+        && rest
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-' | b'/'))
+}
+
+fn valid_generate_content_model(id: &str) -> bool {
+    valid_model_id(id) && !id.contains(':') && !id.contains('/')
+}
+
 fn non_negative_price(value: Option<&Value>) -> Option<f64> {
     value
         .and_then(Value::as_f64)
         .filter(|v| v.is_finite() && *v >= 0.0)
+        .map(|v| if v == 0.0 { 0.0 } else { v })
 }
 
 fn non_empty_string(value: Option<&Value>) -> Option<String> {
@@ -141,10 +168,17 @@ fn non_empty_string(value: Option<&Value>) -> Option<String> {
 fn resolve_protocol_endpoint(entry: &Value, id: &str) -> Option<(ChatProtocol, String)> {
     let apis = entry.get("api").and_then(Value::as_object)?;
     let mut order: Vec<(&str, ChatProtocol)> = Vec::new();
-    if let Some(rec) = entry.get("recommended_api").and_then(Value::as_str)
-        && let Some(proto) = ChatProtocol::from_key(rec)
+    // Prefer generate-content over interactions when a model offers both:
+    // Go's live Gemini text endpoint is generateContent (interactions returned HTTP 400).
+    let rec = entry.get("recommended_api").and_then(Value::as_str);
+    if rec == Some("interactions") && apis.contains_key("generate-content") {
+        order.push(("generate-content", ChatProtocol::GenerateContent));
+    }
+    if let Some(rec_key) = rec
+        && let Some(proto) = ChatProtocol::from_key(rec_key)
+        && !order.iter().any(|(existing, _)| *existing == rec_key)
     {
-        order.push((rec, proto));
+        order.push((rec_key, proto));
     }
     for (key, proto) in [
         ("chat-completions", ChatProtocol::ChatCompletions),
@@ -165,7 +199,10 @@ fn resolve_protocol_endpoint(entry: &Value, id: &str) -> Option<(ChatProtocol, S
         else {
             continue;
         };
-        if !base_url.starts_with(GO_PREFIX) {
+        if !valid_go_base_url(base_url) {
+            continue;
+        }
+        if proto == ChatProtocol::GenerateContent && !valid_generate_content_model(id) {
             continue;
         }
         return Some((proto, proto.endpoint_for(base_url, id)));
@@ -181,6 +218,7 @@ pub(crate) fn parse_chat_catalog(body: &Value) -> ApiResult<Vec<ChatModelInfo>> 
         )
     })?;
     let mut models = Vec::new();
+    let mut seen = HashSet::new();
     for entry in data {
         if entry.get("type").and_then(Value::as_str) != Some("chat") {
             continue;
@@ -192,6 +230,9 @@ pub(crate) fn parse_chat_catalog(body: &Value) -> ApiResult<Vec<ChatModelInfo>> 
         else {
             continue;
         };
+        if !seen.insert(id.to_owned()) {
+            continue;
+        }
         let Some((protocol, endpoint)) = resolve_protocol_endpoint(entry, id) else {
             continue;
         };
@@ -291,13 +332,17 @@ pub(crate) fn build_chat_request(
 }
 
 fn add_token_aliases(map: &mut Map<String, Value>, input_keys: &[&str], output_keys: &[&str]) {
-    if !map.contains_key("prompt_tokens")
-        && let Some(input) = input_keys.iter().find_map(|key| map.get(*key).cloned())
+    if map.get("prompt_tokens").is_none_or(Value::is_null)
+        && let Some(input) = input_keys
+            .iter()
+            .find_map(|key| map.get(*key).filter(|v| !v.is_null()).cloned())
     {
         map.insert("prompt_tokens".into(), input);
     }
-    if !map.contains_key("completion_tokens")
-        && let Some(output) = output_keys.iter().find_map(|key| map.get(*key).cloned())
+    if map.get("completion_tokens").is_none_or(Value::is_null)
+        && let Some(output) = output_keys
+            .iter()
+            .find_map(|key| map.get(*key).filter(|v| !v.is_null()).cloned())
     {
         map.insert("completion_tokens".into(), output);
     }
@@ -340,18 +385,27 @@ fn normalize_generate_content_usage(
         _ => Map::new(),
     };
     if let Some(Value::Object(meta)) = metadata {
-        if !map.contains_key("input_tokens")
-            && let Some(v) = meta.get("promptTokenCount").cloned()
+        if map.get("input_tokens").is_none_or(Value::is_null)
+            && let Some(v) = meta
+                .get("promptTokenCount")
+                .filter(|v| !v.is_null())
+                .cloned()
         {
             map.insert("input_tokens".into(), v);
         }
-        if !map.contains_key("output_tokens")
-            && let Some(v) = meta.get("candidatesTokenCount").cloned()
+        if map.get("output_tokens").is_none_or(Value::is_null)
+            && let Some(v) = meta
+                .get("candidatesTokenCount")
+                .filter(|v| !v.is_null())
+                .cloned()
         {
             map.insert("output_tokens".into(), v);
         }
-        if !map.contains_key("total_tokens")
-            && let Some(v) = meta.get("totalTokenCount").cloned()
+        if map.get("total_tokens").is_none_or(Value::is_null)
+            && let Some(v) = meta
+                .get("totalTokenCount")
+                .filter(|v| !v.is_null())
+                .cloned()
         {
             map.insert("total_tokens".into(), v);
         }
@@ -438,6 +492,7 @@ pub(crate) fn decode_interactions_reply(
             if let Some(content) = step.get("content").and_then(Value::as_array) {
                 for block in content {
                     if block.get("type").and_then(Value::as_str) == Some("text")
+                        && block.get("thought").and_then(Value::as_bool) != Some(true)
                         && let Some(text) = block.get("text").and_then(Value::as_str)
                     {
                         parts.push(text.to_owned());
@@ -451,6 +506,7 @@ pub(crate) fn decode_interactions_reply(
     {
         for block in outputs {
             if block.get("type").and_then(Value::as_str) == Some("text")
+                && block.get("thought").and_then(Value::as_bool) != Some(true)
                 && let Some(text) = block.get("text").and_then(Value::as_str)
             {
                 parts.push(text.to_owned());
@@ -500,18 +556,26 @@ pub(crate) fn decode_chat_reply(
     mut response: Value,
 ) -> (String, Option<Value>, Option<String>) {
     match protocol {
-        ChatProtocol::ChatCompletions => (
-            response
-                .pointer("/choices/0/message/content")
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_owned(),
-            response.get_mut("usage").map(Value::take),
-            response
-                .pointer("/choices/0/finish_reason")
-                .and_then(Value::as_str)
-                .map(str::to_owned),
-        ),
+        ChatProtocol::ChatCompletions => {
+            let text = match response.pointer("/choices/0/message/content") {
+                Some(Value::String(s)) => s.clone(),
+                Some(Value::Array(parts)) => parts
+                    .iter()
+                    .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
+                    .filter_map(|part| part.get("text").and_then(Value::as_str))
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+                _ => String::new(),
+            };
+            (
+                text,
+                response.get_mut("usage").map(Value::take),
+                response
+                    .pointer("/choices/0/finish_reason")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+            )
+        }
         ChatProtocol::Messages => decode_messages_reply(response),
         ChatProtocol::Responses => decode_responses_reply(response),
         ChatProtocol::Interactions => decode_interactions_reply(response),
@@ -562,6 +626,7 @@ fn validate_chat_inputs(session_id: &str, model: &str, messages: &[Message]) -> 
     Ok(())
 }
 
+#[cfg(test)]
 pub(crate) async fn generate_with_endpoint(
     service: &Service,
     request_id: String,
@@ -576,11 +641,23 @@ pub(crate) async fn generate_with_endpoint(
     let output = service
         .with_slot(
             request_id,
-            service.post_json(endpoint, &body, Some(&session_id)),
+            service.post_json_ext(
+                endpoint,
+                &body,
+                Some(&session_id),
+                protocol == ChatProtocol::Messages,
+            ),
         )
         .await?;
     let (text, usage, finish_reason) = decode_chat_reply(protocol, output.response);
     if text.trim().is_empty() {
+        if finish_reason.as_deref() == Some("length") {
+            return Err(tr(
+                "O modelo atingiu o limite de tokens (incluindo raciocínio) antes de produzir texto.",
+                "The model reached the token limit (including reasoning) before producing text.",
+            )
+            .into());
+        }
         return Err(tr(
             "O modelo não devolveu texto. Tente uma pergunta mais curta ou outro modelo.",
             "The model did not return text. Try a shorter question or another model.",
@@ -603,17 +680,42 @@ pub(crate) async fn generate(
     messages: Vec<Message>,
 ) -> ApiResult<TextReply> {
     validate_chat_inputs(&session_id, &model, &messages)?;
-    let info = service.resolve_chat_model(&model).await?;
-    generate_with_endpoint(
-        service,
-        request_id,
-        session_id,
-        &info.id,
-        info.protocol,
-        &info.endpoint,
-        messages,
-    )
-    .await
+    // Resolve o catálogo dentro do mesmo slot para que Parar cancele antes de qualquer POST cobrável.
+    service
+        .with_slot(request_id, async {
+            let info = service.resolve_chat_model(&model).await?;
+            let body = build_chat_request(&info.id, info.protocol, &messages);
+            let output = service
+                .post_json_ext(
+                    &info.endpoint,
+                    &body,
+                    Some(&session_id),
+                    info.protocol == ChatProtocol::Messages,
+                )
+                .await?;
+            let (text, usage, finish_reason) = decode_chat_reply(info.protocol, output.response);
+            if text.trim().is_empty() {
+                if finish_reason.as_deref() == Some("length") {
+                    return Err(tr(
+                        "O modelo atingiu o limite de tokens (incluindo raciocínio) antes de produzir texto.",
+                        "The model reached the token limit (including reasoning) before producing text.",
+                    )
+                    .into());
+                }
+                return Err(tr(
+                    "O modelo não devolveu texto. Tente uma pergunta mais curta ou outro modelo.",
+                    "The model did not return text. Try a shorter question or another model.",
+                )
+                .into());
+            }
+            Ok(TextReply {
+                text,
+                duration_ms: output.duration_ms,
+                usage,
+                finish_reason,
+            })
+        })
+        .await
 }
 
 #[tauri::command]

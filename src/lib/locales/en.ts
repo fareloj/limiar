@@ -542,6 +542,7 @@ export const en = {
   'modelCards.speedLabel': 'tok/s',
   'modelCards.freePrice': '$0 (free)',
   'modelCards.peakBadge': '×{factor} peak',
+  'modelCards.peakBadgeGeneric': 'Peak pricing',
   'modelCards.noMatches': 'No chat models match this search.',
   'modelCards.clearFilter': 'Clear filter',
   'compareModels.menuAction': 'Compare A vs B',

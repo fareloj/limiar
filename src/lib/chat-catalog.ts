@@ -104,7 +104,7 @@ export const protocolLabels: Readonly<Record<ChatProtocol, string>> = {
 }
 
 export function protocolLabel(protocol: ChatProtocol): string {
-  return protocolLabels[protocol]
+  return Object.hasOwn(protocolLabels, protocol) ? protocolLabels[protocol] : String(protocol)
 }
 
 export function validChatModelId(value: unknown): value is string {
@@ -126,7 +126,9 @@ export function chatModelName(id: string, catalog: readonly ChatModelInfo[] = fa
 }
 
 export function chatModelBenchmark(id: string): AaChatBenchmark {
-  return aaChatBenchmarks[id] ?? { aaIndex: null, outputSpeed: null }
+  return Object.hasOwn(aaChatBenchmarks, id)
+    ? aaChatBenchmarks[id]
+    : { aaIndex: null, outputSpeed: null }
 }
 
 export type EnrichedChatModel = ChatModelInfo & AaChatBenchmark
@@ -156,7 +158,11 @@ export function filterAndSortChatModels(
   const query = (options.query ?? '').trim().toLowerCase()
   const sort = options.sort ?? 'defaults'
   const selectedId = options.selectedId
-  const enriched = catalog.map(enrichChatModel)
+  const deduped = new Map<string, EnrichedChatModel>()
+  for (const model of catalog) {
+    if (!deduped.has(model.id)) deduped.set(model.id, enrichChatModel(model))
+  }
+  const enriched = [...deduped.values()]
 
   if (!query && sort === 'defaults') {
     const byId = new Map(enriched.map((item) => [item.id, item]))

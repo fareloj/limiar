@@ -33,7 +33,7 @@ test('seletor dinâmico de LLM mostra 4 padrões, busca/ordena com limite de 5 e
   const search = dialog.getByLabel('Pesquisar modelos de conversa')
   await search.fill('gemini-4-argon')
   await expect(dialog.locator('.model-card')).toHaveCount(1)
-  await expect(dialog.locator('.model-card').first()).toContainText('Interactions')
+  await expect(dialog.locator('.model-card').first()).toContainText('Generate Content')
 
   const axe = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -78,7 +78,7 @@ test('comparação A vs B em Decisões roda sequencialmente, valida mídia e pre
 
   await expect(page.locator('.compare-head')).toContainText('Jev 1.14')
   await expect(page.locator('.compare-head')).toContainText('GPT-6 Luna Decision')
-  await expect(page.locator('.compare-meta').first()).toContainText('franquia Go')
+  await expect(page.locator('.compare-billing').first()).toContainText('franquia Go')
 
   const called = await page.evaluate(
     () => (window as unknown as { testCompareControl: { decisionModelsCalled: string[] } }).testCompareControl.decisionModelsCalled,
@@ -150,7 +150,7 @@ test('comparação A vs B em LLM suporta protocolos diferentes e preserva A quan
 
   const input = page.getByLabel('Mensagem para a LLM')
   await input.fill('Compare protocolos')
-  await button(page, 'Comparar A vs B').click()
+  await input.press('Control+Enter')
   const confirm = page.getByRole('dialog')
   await expect(confirm).toContainText('Chat Completions')
   await expect(confirm).toContainText('Messages')

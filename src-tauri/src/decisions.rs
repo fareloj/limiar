@@ -22,6 +22,7 @@ pub(crate) struct Service {
     http: Client,
     auth: Mutex<Option<Credential>>,
     running: Mutex<Option<(String, oneshot::Sender<()>)>>,
+    chat_catalog: Mutex<Option<Vec<crate::chat::ChatModelInfo>>>,
 }
 
 pub(crate) struct Credential {
@@ -261,6 +262,7 @@ impl Service {
             http,
             auth: Mutex::new(credential),
             running: Mutex::new(None),
+            chat_catalog: Mutex::new(None),
         }
     }
 
@@ -287,7 +289,7 @@ impl Service {
     ) -> ApiResult<Execution> {
         let header = self.header().await?;
         let mut request = self.http.post(url).header(AUTHORIZATION, header);
-        if url == crate::chat::MESSAGES_ENDPOINT {
+        if url == crate::chat::MESSAGES_ENDPOINT || url.ends_with("/anthropic/v1/messages") {
             request = request.header("anthropic-version", "2023-06-01");
         }
         if let Some(session) = session {
@@ -375,6 +377,61 @@ impl Service {
         };
         self.running.lock().await.take();
         result
+    }
+
+    pub(crate) async fn fetch_chat_catalog(
+        &self,
+        url: &str,
+    ) -> ApiResult<Vec<crate::chat::ChatModelInfo>> {
+        // Endpoint público do OpenCode Go: nunca envia credenciais nem gasta cota.
+        let response = self
+            .http
+            .get(url)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+            .map_err(network_error)?;
+        crate::chat::parse_chat_catalog(&read_json(response).await?)
+    }
+
+    pub(crate) async fn load_chat_catalog(&self) -> crate::chat::ChatCatalogResponse {
+        if let Some(models) = self.chat_catalog.lock().await.clone() {
+            return crate::chat::ChatCatalogResponse {
+                models,
+                source: "cache",
+            };
+        }
+        match self.fetch_chat_catalog(crate::chat::MODELS_ENDPOINT).await {
+            Ok(models) => {
+                *self.chat_catalog.lock().await = Some(models.clone());
+                crate::chat::ChatCatalogResponse {
+                    models,
+                    source: "live",
+                }
+            }
+            Err(_) => crate::chat::ChatCatalogResponse {
+                models: crate::chat::fallback_chat_catalog(),
+                source: "fallback",
+            },
+        }
+    }
+
+    pub(crate) async fn resolve_chat_model(
+        &self,
+        model_id: &str,
+    ) -> ApiResult<crate::chat::ChatModelInfo> {
+        let catalog = self.load_chat_catalog().await;
+        catalog
+            .models
+            .into_iter()
+            .find(|item| item.id == model_id)
+            .ok_or_else(|| {
+                tr(
+                    "O modelo de conversa selecionado não está disponível no catálogo do OpenCode Go.",
+                    "The selected chat model is not available in the OpenCode Go catalog.",
+                )
+                .into()
+            })
     }
 
     pub(crate) async fn fetch_usage(&self, url: &str) -> ApiResult<GoUsage> {
@@ -496,6 +553,7 @@ pub fn run() {
             preview_go,
             decide,
             cancel_decision,
+            crate::chat::chat_models,
             crate::chat::generate_text,
             crate::embeddings::generate_embeddings,
             crate::workspace::open_workspace,

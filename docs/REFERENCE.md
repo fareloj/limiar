@@ -12,7 +12,7 @@ The interface supports **English** (`en`) and **Brazilian Portuguese** (`pt-BR`)
 | --- | --- |
 | Decision (5) | Gemini Decision 2, Gemini Decision 1, GPT-6 Luna Decision, Jev 1.16, Jev 1.14 |
 | Embeddings (3) | Gemini Embedding 2, Qwen3 Embedding 8B, text-embedding-3-small |
-| Chat LLMs (6) | GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 3.8 Flash |
+| Chat LLMs (dynamic, 30 fallback) | Loaded from `GET https://opencode.ai/inference/go/v1/models` (`type: "chat"`) through Rust with an offline snapshot fallback. Default view shows **DeepSeek V4.1 Flash 1214**, **Kimi K3.1 Pro**, **GLM-5.4**, and **Claude Haiku 5.5** (plus the active model if different). Search and sort (**Defaults**, **Intelligence (AA v5.1)**, **Speed (tok/s)**, **Price (output)**) show up to 5 results. |
 
 Model IDs and capabilities follow the [OpenCode Go catalog](https://opencode.ai/inference/go/v1/models). The decision-model button in **Lab** opens cards for **Gemini Decision 2**, **Gemini Decision 1**, **GPT-6 Luna Decision**, **Jev 1.16**, and **Jev 1.14**. The selected model is written into the JSON payload and travels with the history. **Games** use the decision model selected for the current scenario; the fixed multimodal cases remain on Gemini Decision 2.
 
@@ -29,8 +29,8 @@ Each decision model accepts a subset of media:
 | Mode | How to use |
 | --- | --- |
 | **Lab** | Edit the input, question IDs, instructions, and criteria. Click the scenario name to create, rename, duplicate, delete, or switch scenarios. In each question's menu, move, duplicate, or remove it. Under **Games**, play against the decision model selected for the scenario. |
-| **Compare** | Use the arrow next to **Run** to run 2, 3, or 5 sequential calls. You can also select any two previous runs of the same scenario. The comparator highlights changes in input, question, criteria, and model. Each call is billed separately by Go. |
-| **Chat** | In **Decisions**, reuse a scenario question or write a new one. In **LLM**, open **Chat models** to pick a model card. Go serves GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, and Qwen 3.8 Flash. **Enter** sends and **Shift+Enter** inserts a line break. |
+| **Compare** | Use the arrow next to **Run** to run 2, 3, or 5 sequential calls, or pick **Model A** and **Model B** and run **Compare A vs B** (validates media compatibility for both models before calling Go, saves A even if B is stopped or fails). Each call is billed separately by Go. |
+| **Chat** | In **Decisions**, reuse a scenario question or write a new one. In **LLM**, open **Chat models** to browse the dynamic OpenCode Go chat catalog with search, sort, prices, AA v5.1 index, output speed, and protocol (`chat-completions`, `messages`, `responses`, `interactions` / `generate-content`). Switch to **Compare models** to send the same prompt sequentially to **Model A** and **Model B**. **Enter** sends and **Shift+Enter** inserts a line break. |
 | **Embeddings** | Compare one query with up to eight texts using Gemini Embedding 2, Qwen3 Embedding 8B, or text-embedding-3-small. Pick the model from the top model button, choose supported dimensions, rank by cosine similarity, and inspect the full vector of any input. |
 | **Bench** | Build a text suite, define expected answers, choose the decision model, and compare a run against a baseline of the same suite. |
 | **Docs** | Browse model cards with rankings: LLMs by the Artificial Analysis Intelligence Index v5.1, embeddings from best to worst, and decision models by quality and latency (sampled through OpenCode Go). |
@@ -72,7 +72,7 @@ Before running, Limiar shows the model and the number of calls. **Stop Bench** k
 
 In **Decisions**, each turn sends one question with the current context. When history is enabled, previous questions and decisions are included as text. Context attachments go with every turn. To change the context, start a new decision conversation.
 
-In **LLM**, the app uses the same key through Go. GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, and DeepSeek V4.1 Flash use Chat Completions; Qwen 3.8 Flash uses Messages. Each scenario has its own text history and a session ID valid until you start a new text conversation. The app can include the scenario text when that option is checked. The full response appears when the call finishes. [OpenCode Go requirements](https://opencode.ai/docs/console/go/#where-can-i-use-it).
+In **LLM**, the app uses the same key through Go and routes each model to its catalog protocol (`chat-completions`, `messages`, `responses`, `interactions`, or `generate-content`). Rust fetches the public catalog without credentials, caches it in memory for the session, and falls back to the embedded snapshot when offline. Artificial Analysis Intelligence Index v5.1 and `tok/s` metrics come from a dated public snapshot (`2026-12-19`, `https://artificialanalysis.ai/leaderboards/models`); models without a verified value show `—` and sort last. Each scenario keeps its own text history and session ID in single chat, while **Compare models** runs Model A and Model B sequentially with dedicated session IDs and preserves A if B fails or is stopped. **AI help** remains locked to its configured model. [OpenCode Go requirements](https://opencode.ai/docs/console/go/#where-can-i-use-it).
 
 ### Lab games
 

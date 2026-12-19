@@ -3,11 +3,17 @@ import {
   credentialStatus,
   decide,
   desktop,
+  fetchChatModels,
   generateEmbeddings,
   generateText,
+  type ChatCatalogSource,
+  type ChatModelInfo,
+  type ChatProtocol,
   type Message,
   type TextModel,
+  type TextReply,
 } from './api'
+import { chatModelName, DEFAULT_CHAT_MODEL, fallbackChatModels } from './chat-catalog'
 import { examples, examplesFor, exampleRun } from './examples'
 import {
   defaultEmbeddingDimensions,
@@ -65,12 +71,32 @@ export type Dialog =
   | 'model'
   | 'text-models'
   | 'embedding-models'
+  | 'compare-decisions'
+  | 'compare-text'
   | 'create'
   | 'rename'
   | 'remove'
   | 'clear-chat'
   | 'clear-history'
   | null
+
+export type ModelPickerTarget = 'current' | 'decision-a' | 'decision-b' | 'text-a' | 'text-b'
+
+export type TextCompareEntry = {
+  slot: 'A' | 'B'
+  model: TextModel
+  protocol: ChatProtocol
+  reply?: TextReply
+  error?: string
+  stopped?: boolean
+}
+
+export type TextCompareResult = {
+  question: string
+  includeScenario: boolean
+  at: number
+  entries: TextCompareEntry[]
+}
 
 export type MediaReport = { payload: Payload; output: Execution } | { error: string }
 
@@ -128,8 +154,9 @@ export class Notebook {
   history = $state.raw<Run[]>([])
   conversations = $state.raw<Run[]>([])
   textTurns = $state.raw<TextTurn[]>([])
+  textCompare = $state.raw<TextCompareResult | undefined>()
   textDraft = $state('')
-  textModel = $state<TextModel>('glm-5.3-flash')
+  textModel = $state<TextModel>(DEFAULT_CHAT_MODEL)
   decisionModel = $state<DecisionModel>(DEFAULT_DECISION)
   textSession = crypto.randomUUID()
   includeScenario = $state(false)
@@ -395,6 +422,16 @@ export class Studio {
   view = $state<View>('lab')
   labMode = $state<'editor' | 'games' | 'media'>('editor')
   chatMode = $state<'decisions' | 'text'>('decisions')
+  textChatView = $state<'single' | 'compare'>('single')
+  compareDecisionA = $state<DecisionModel>('jev-1.16')
+  compareDecisionB = $state<DecisionModel>('gpt-6-luna-decision')
+  compareTextA = $state<TextModel>('deepseek-v4.1-flash')
+  compareTextB = $state<TextModel>('kimi-k3.1-pro')
+  modelTarget = $state<ModelPickerTarget>('current')
+  chatModels = $state.raw<readonly ChatModelInfo[]>(fallbackChatModels)
+  chatCatalogSource = $state<ChatCatalogSource>('fallback')
+  chatCatalogLoading = $state(false)
+  private chatCatalogFetched = false
   embedding = $state(exampleEmbedding())
   embeddingRun = $state.raw<EmbeddingRun | undefined>()
   mediaReports = $state.raw<Record<string, MediaReport>>({})
@@ -417,6 +454,204 @@ export class Studio {
   noticeTimer: ReturnType<typeof setTimeout> | undefined
   private currentId = ''
   private stopped = false
+
+  chatModelName(id: string): string {
+    return chatModelName(id, this.chatModels)
+  }
+
+  chatModelProtocol(id: string): ChatProtocol {
+    return (
+      this.chatModels.find((item) => item.id === id)?.protocol ??
+      fallbackChatModels.find((item) => item.id === id)?.protocol ??
+      'chat-completions'
+    )
+  }
+
+  async ensureChatCatalog(force = false): Promise<void> {
+    if (this.chatCatalogLoading || (this.chatCatalogFetched && !force)) return
+    this.chatCatalogLoading = true
+    try {
+      const response = await fetchChatModels()
+      if (response.models.length) {
+        this.chatModels = response.models
+        this.chatCatalogSource = response.source
+      }
+      this.chatCatalogFetched = true
+    } catch {
+      this.chatCatalogSource = 'fallback'
+    } finally {
+      this.chatCatalogLoading = false
+    }
+  }
+
+  openModelPicker(modal: 'model' | 'text-models', target: ModelPickerTarget = 'current') {
+    this.modelTarget = target
+    this.modal = modal
+  }
+
+  validateDecisionCompare(
+    a: DecisionModel = this.compareDecisionA,
+    b: DecisionModel = this.compareDecisionB,
+  ): { payloadA: Payload; payloadB: Payload } | undefined {
+    const book = this.book
+    book.error = ''
+    try {
+      if (!book.applyJson(false)) return
+      const payloadA = payloadOf(book.draft, a)
+      const payloadB = payloadOf(book.draft, b)
+      book.invalid = false
+      return { payloadA, payloadB }
+    } catch (e) {
+      book.error = shortError(e)
+      return
+    }
+  }
+
+  requestDecisionCompare() {
+    if (this.busy || this.checking || this.modal) return
+    if (!this.validateDecisionCompare()) return
+    if (!desktop || !this.origin) {
+      this.modal = 'key'
+      return
+    }
+    this.modal = 'compare-decisions'
+  }
+
+  async compareDecisionModels(
+    a: DecisionModel = this.compareDecisionA,
+    b: DecisionModel = this.compareDecisionB,
+  ) {
+    if (this.busy || this.checking) return
+    const validated = this.validateDecisionCompare(a, b)
+    if (!validated) return
+    if (!desktop || !this.origin) {
+      this.modal = 'key'
+      return
+    }
+    const book = this.book
+    const pairs: [DecisionModel, Payload][] = [
+      [a, validated.payloadA],
+      [b, validated.payloadB],
+    ]
+    this.waiting = true
+    this.stopped = false
+    let completed = 0
+    try {
+      for (let i = 0; i < pairs.length && !this.stopped; i++) {
+        const [model, payload] = pairs[i]
+        this.currentId = crypto.randomUUID()
+        this.progress = t('studio.runningCompare', {
+          slot: i === 0 ? 'A' : 'B',
+          current: i + 1,
+          total: 2,
+          model: decisionModels[model].name,
+        })
+        const output = await decide(this.currentId, payload)
+        if (this.stopped) break
+        const run = {
+          ...output,
+          seq: ++book.count,
+          at: Date.now(),
+          payload,
+        }
+        book.saveRun(run, false)
+        completed++
+      }
+      if (completed >= 1) this.view = 'compare'
+    } catch (e) {
+      if (!this.stopped) {
+        book.error = shortError(e)
+        if (completed >= 1) this.view = 'compare'
+      }
+    } finally {
+      if (this.stopped) this.toast(t('studio.runInterruptedToast'))
+      this.currentId = ''
+      this.progress = ''
+      this.waiting = false
+    }
+  }
+
+  requestTextCompare() {
+    if (this.busy || this.checking || this.modal) return
+    const book = this.book
+    book.error = ''
+    if (!book.textDraft.trim()) return
+    if (!desktop || !this.origin) {
+      this.modal = 'key'
+      return
+    }
+    this.modal = 'compare-text'
+  }
+
+  async compareTextModels(
+    a: TextModel = this.compareTextA,
+    b: TextModel = this.compareTextB,
+  ) {
+    if (this.busy || this.checking) return
+    const book = this.book
+    const question = book.textDraft.trim()
+    if (!question) return
+    if (!desktop || !this.origin) {
+      this.modal = 'key'
+      return
+    }
+    const includeScenario = book.includeScenario && !!book.draft.text.trim()
+    const scenario = includeScenario ? book.draft.text.trim() : ''
+    const content = scenario ? t('studio.textContext', { scenario, question }) : question
+    const messages: Message[] = [{ role: 'user', content }]
+    const targets: { slot: 'A' | 'B'; model: TextModel }[] = [
+      { slot: 'A', model: a },
+      { slot: 'B', model: b },
+    ]
+    const entries: TextCompareEntry[] = []
+    book.error = ''
+    book.textCompare = { question, includeScenario, at: Date.now(), entries }
+    this.waiting = true
+    this.stopped = false
+    let bothSucceeded = false
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const { slot, model } = targets[i]
+        const protocol = this.chatModelProtocol(model)
+        if (this.stopped) {
+          entries.push({ slot, model, protocol, stopped: true })
+          break
+        }
+        this.currentId = crypto.randomUUID()
+        this.progress = t('studio.runningCompare', {
+          slot,
+          current: i + 1,
+          total: 2,
+          model: this.chatModelName(model),
+        })
+        try {
+          const reply = await generateText(this.currentId, crypto.randomUUID(), model, messages)
+          if (this.stopped) {
+            entries.push({ slot, model, protocol, stopped: true })
+            break
+          }
+          entries.push({ slot, model, protocol, reply })
+          book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }
+        } catch (e) {
+          if (this.stopped) {
+            entries.push({ slot, model, protocol, stopped: true })
+          } else {
+            entries.push({ slot, model, protocol, error: shortError(e) })
+          }
+          book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }
+          break
+        }
+      }
+      book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }
+      bothSucceeded = entries.length === 2 && entries.every((entry) => !!entry.reply)
+      if (bothSucceeded) book.textDraft = ''
+    } finally {
+      if (this.stopped) this.toast(t('studio.runInterruptedToast'))
+      this.currentId = ''
+      this.progress = ''
+      this.waiting = false
+    }
+  }
 
   constructor() {
     onLocaleChange((previous, next) => this.relocalize(previous, next))

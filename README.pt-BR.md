@@ -11,8 +11,8 @@ O Limiar é um laboratório desktop para Windows para testar **modelos de decis�
 ## O que tem
 
 - **Laboratório** — monte cenários com perguntas de escolha, sim/não e escala; escolha um dos 5 modelos de decisão; inspecione probabilidades, confiança, latência, tokens e o JSON bruto. Inclui os testes **Multimodal** e os **Jogos**, que enfrentam o modelo de decisão selecionado.
-- **Comparar** — rode o mesmo cenário 2, 3 ou 5 vezes em sequência e compare as execuções lado a lado.
-- **Conversa** — faça perguntas de decisão ou converse com 6 LLMs.
+- **Comparar** — rode o mesmo cenário 2, 3 ou 5 vezes em sequência, ou execute **Comparar A vs B** com dois modelos de decisão diferentes lado a lado.
+- **Conversa** — faça perguntas de decisão, converse com todos os LLMs `chat` do OpenCode Go (catálogo dinâmico cobrindo Chat Completions, Messages, Responses e Interactions/Generate Content) ou alterne para **Comparar modelos** para testar dois LLMs lado a lado.
 - **Embeddings** — compare uma consulta com até 8 textos usando 3 modelos de embedding, escolha as dimensões suportadas e ordene por similaridade de cosseno.
 - **Bancada** — rode uma suíte de texto com gabarito, salve um baseline, troque o modelo de decisão e compare acertos e latência.
 - **Docs** — cards e rankings de todos os modelos suportados.
@@ -31,7 +31,7 @@ _As capturas mostram a interface em inglês; o menu de idioma no cabeçalho alte
 | --- | --- |
 | Decisão (5) | Gemini Decision 2, Gemini Decision 1, GPT-6 Luna Decision, Jev 1.16, Jev 1.14 |
 | Embeddings (3) | Gemini Embedding 2, Qwen3 Embedding 8B, text-embedding-3-small |
-| LLMs de conversa (6) | GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 3.8 Flash |
+| LLMs de conversa (dinâmico) | Todos os modelos `chat` do OpenCode Go (30 no snapshot offline), com busca e ordenação por **Padrões**, **Inteligência (AA v5.1)**, **Velocidade (tok/s)** e **Preço (saída)** |
 
 Os IDs, as mídias aceitas e os limites seguem o [catálogo do OpenCode Go](https://opencode.ai/inference/go/v1/models) e estão detalhados no [guia completo](docs/REFERENCE.pt-BR.md#modelos-e-mídias).
 

@@ -26,7 +26,6 @@
   import LanguageMenu from './LanguageMenu.svelte'
   import Menu from './Menu.svelte'
   import WorkspaceMenu from './WorkspaceMenu.svelte'
-  import { textModels } from '../lib/api'
   import { embeddingModels } from '../lib/embedding'
   import { DEFAULT_DECISION, decisionModels } from '../lib/models'
   let { studio }: { studio: Studio } = $props()
@@ -220,23 +219,22 @@
       >
     </button>
   {:else if studio.view === 'chat' && studio.chatMode === 'text'}
+    {@const activeTextName = studio.chatModelName(studio.book.textModel)}
     <button
       class="button model text-model"
       disabled={studio.busy}
-      onclick={() => (studio.modal = 'text-models')}
-      aria-label={t('toolbar.textModelsAria', { model: textModels[studio.book.textModel] })}
+      onclick={() => studio.openModelPicker('text-models', 'current')}
+      aria-label={t('toolbar.textModelsAria', { model: activeTextName })}
       title={t('toolbar.textModelsTitle')}
     >
-      <TextCursorInput size={17} />{textModels[studio.book.textModel]} <span class="provider"
-        >via OpenCode Go</span
-      >
+      <TextCursorInput size={17} />{activeTextName} <span class="provider">via OpenCode Go</span>
     </button>
   {:else if studio.view !== 'bench'}
     <button
       class="button model"
       class:end={studio.view === 'compare'}
       disabled={studio.busy || fixedGemini}
-      onclick={() => (studio.modal = 'model')}
+      onclick={() => studio.openModelPicker('model', 'current')}
       aria-label={t('toolbar.decisionModelsAria', { model: model.name })}
     >
       <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
@@ -285,6 +283,14 @@
                 {t('toolbar.runTimes', { count: n })}
               </button>
             {/each}
+            <button
+              onclick={() => {
+                close()
+                studio.requestDecisionCompare()
+              }}
+            >
+              {t('compareModels.menuAction')}
+            </button>
             <hr />
             <p class="menu-note">{t('toolbar.repeatNote')}</p>
           {/snippet}

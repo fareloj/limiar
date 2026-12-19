@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowUpRight, Columns2, Play, Trash2 } from '@lucide/svelte'
+  import { ArrowUpRight, Columns2, Play, Square, Trash2 } from '@lucide/svelte'
   import {
     decimal,
     duration,
@@ -110,6 +110,41 @@
       >
         <Trash2 size={15} />{t('settings.clearHistoryButton')}
       </button>{/if}
+  </div>
+  <div class="compare-ab-bar" role="region" aria-label={t('compareModels.decisionRegion')}>
+    <button
+      type="button"
+      class="button"
+      disabled={studio.busy}
+      title={t('compareModels.pickA', { model: decisionModels[studio.compareDecisionA].name })}
+      onclick={() => studio.openModelPicker('model', 'decision-a')}
+    >
+      <span class="slot-badge">A</span>{decisionModels[studio.compareDecisionA].name}
+    </button>
+    <span class="hint vs-label">vs</span>
+    <button
+      type="button"
+      class="button"
+      disabled={studio.busy}
+      title={t('compareModels.pickB', { model: decisionModels[studio.compareDecisionB].name })}
+      onclick={() => studio.openModelPicker('model', 'decision-b')}
+    >
+      <span class="slot-badge">B</span>{decisionModels[studio.compareDecisionB].name}
+    </button>
+    {#if studio.waiting}
+      <button type="button" class="button end" onclick={() => studio.stop()}>
+        <Square size={14} />{t('common.stop')}
+      </button>
+    {:else}
+      <button
+        type="button"
+        class="primary end"
+        disabled={studio.busy || studio.checking}
+        onclick={() => studio.requestDecisionCompare()}
+      >
+        <Play size={15} />{t('compareModels.button')}
+      </button>
+    {/if}
   </div>
   {#if studio.waiting}<p role="status" class="hint">{studio.progress}</p>{/if}
   {#if a && b}

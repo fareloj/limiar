@@ -256,7 +256,7 @@ test('cobre Multimodal, Jogos, Docs, Conversa, diálogos e ajuda em inglês', as
 
   await button(page, 'Docs').click()
   await expect(page.getByRole('heading', { name: 'Limiar models' })).toBeVisible()
-  await expect(page.getByText('Updated Dec 18, 2026').first()).toBeVisible()
+  await expect(page.getByText('Updated Dec 19, 2026').first()).toBeVisible()
   await expect(page.getByText('Not scored on AA Intelligence Index v5.1')).toBeVisible()
   const docs = page.getByRole('region', { name: 'Model documentation' })
   await expect(docs).toContainText('43.1')
@@ -265,7 +265,7 @@ test('cobre Multimodal, Jogos, Docs, Conversa, diálogos e ajuda em inglês', as
   await expect(docs.getByRole('button', { name: 'Fastest → slowest' })).toBeVisible()
   await chooseLanguage(page, 'Português (Brasil)')
   await expect(page.getByRole('heading', { name: 'Modelos do Limiar' })).toBeVisible()
-  await expect(page.getByText('Atualizado em 18/12/2026').first()).toBeVisible()
+  await expect(page.getByText('Atualizado em 19/12/2026').first()).toBeVisible()
   await expect(page.getByRole('region', { name: 'Documentação de modelos' })).toContainText(
     '768, 1.536 ou 3.072 dimensões',
   )

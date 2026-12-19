@@ -119,22 +119,22 @@ describe('textos e formatação em inglês', () => {
   it('troca descrições de modelos e documentação de forma reativa', () => {
     const decision = decisionModels['gemini-decision-2']
     const embedding = embeddingModels['gemini-embedding-2']
-    const llm = modelDocs.llmDocs[0]
+    const llm = modelDocs.llmDocs.find((item) => item.model === 'glm-5.3-flash')!
     expect(decision.input).toBe('Texto, imagem, áudio, vídeo e PDF')
     setLocale('en')
     expect(decision.input).toBe('Text, image, audio, video, and PDF')
     expect(decision.description).toContain('Google multimodal model')
     expect(embedding.description).toContain('Google embeddings for text')
     expect(llm.description).toContain('Fast and inexpensive')
-    expect(modelDocs.docsUpdatedAt()).toBe('Dec 18, 2026')
-    expect(modelDocs.docsUpdatedAt('pt-BR')).toBe('18/12/2026')
+    expect(modelDocs.docsUpdatedAt()).toBe('Dec 19, 2026')
+    expect(modelDocs.docsUpdatedAt('pt-BR')).toBe('19/12/2026')
     expect(modelDocs.embeddingQualityNote()).toContain('Qualitative order')
     expect(modelDocs.decisionQualityNote()).toContain('Limiar qualitative order')
     expect(modelDocs.decisionLatency.method).toContain('Warm-up')
     setLocale('pt-BR')
     expect(decision.input).toBe('Texto, imagem, áudio, vídeo e PDF')
     expect(llm.description).toContain('Rápido e econômico')
-    expect(modelDocs.docsUpdatedAt()).toBe('18/12/2026')
+    expect(modelDocs.docsUpdatedAt()).toBe('19/12/2026')
   })
 
   it('fornece exemplos, bancada e rascunho de embeddings em inglês', () => {

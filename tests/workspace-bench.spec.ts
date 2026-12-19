@@ -44,13 +44,14 @@ test('os cards selecionam modelos de texto e de decisão', async ({ page }) => {
   await button(page, 'Conversa').click()
   await button(page, 'LLM').click()
   await button(page, 'Modelos de conversa').click()
-  for (const name of ['Kimi K3.1 Pro', 'DeepSeek V4.1 Flash', 'Qwen 3.8 Flash'])
+  for (const name of ['DeepSeek V4.1 Flash 1214', 'Kimi K3.1 Pro', 'GLM-5.4', 'Claude Haiku 5.5'])
     await expect(page.getByRole('dialog').getByRole('button', { name: new RegExp(name) })).toBeVisible()
   if (process.env.LIMIAR_REVIEW === '1') {
     await page.screenshot({ path: '.impeccable/review/model-cards-test.png' })
   }
+  await page.getByLabel('Pesquisar modelos de conversa').fill('qwen3.8-flash')
   await page.getByRole('dialog').locator('[data-model="qwen3.8-flash"]').click()
-  await expect(button(page, /Qwen 3.8 Flash via OpenCode Go · Modelos de conversa/)).toBeVisible()
+  await expect(button(page, /Qwen3\.8 Flash via OpenCode Go · Modelos de conversa/)).toBeVisible()
 })
 
 test('salva, abre e recupera um workspace com o autosave opcional', async ({ page }) => {

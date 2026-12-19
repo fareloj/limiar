@@ -10,27 +10,15 @@ test('Docs mostra todos os modelos com rankings e ordenação de decisão', asyn
   await expect(docs.getByRole('heading', { name: 'Modelos do Limiar' })).toBeVisible()
 
   const llms = docs.locator('section').filter({ has: page.getByRole('heading', { name: 'LLMs' }) })
-  await expect(llms.locator('.docs-card:not(.docs-card-muted) .docs-card-title strong')).toHaveText([
+  await expect(llms.locator('.docs-card:not(.docs-card-muted) .docs-card-title strong').first()).toHaveText(
     'Kimi K3.1 Pro',
-    'DeepSeek V4.1 Flash',
-    'GLM 5.3 Flash',
-  ])
-  await expect(llms.locator('.docs-card')).toContainText([
-    '43,1',
-    '37,7',
-    '25,9',
-    'Sem nota',
-    'Sem nota',
-    'Sem nota',
-  ])
+  )
+  await expect(llms.locator('.docs-card:not(.docs-card-muted)')).toHaveCount(15)
+  await expect(llms.locator('.docs-card:not(.docs-card-muted)').first()).toContainText('43,1')
   await expect(llms).toContainText('Sem nota no AA Intelligence Index v5.1')
   const unscored = llms.locator('.docs-card-muted')
-  await expect(unscored).toHaveCount(3)
-  await expect(unscored.locator('.docs-card-title strong')).toHaveText([
-    'Kimi K3',
-    'MiMo V2.6 Flash',
-    'Qwen 3.8 Flash',
-  ])
+  await expect(unscored).toHaveCount(15)
+  await expect(unscored.first()).toContainText('Sem nota')
 
   const embeddings = docs
     .locator('section')

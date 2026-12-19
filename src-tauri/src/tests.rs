@@ -312,21 +312,21 @@ async fn live_multimodal_cases() {
 #[tokio::test]
 #[ignore = "Envia uma pergunta de programação por modelo e usa a cota do Go"]
 async fn live_text_chat() {
-    use crate::chat::{ChatModel, Message, Role, generate};
+    use crate::chat::{Message, Role, generate};
     let key = Credential::local().expect("Configure OPENCODE_GO_KEY para este teste.");
     let service = Service::new(go_client(), Some(key));
-    for (label, model) in [
-        ("glm-5.3-flash", ChatModel::Glm),
-        ("mimo-v2.6-flash", ChatModel::Mimo),
-        ("kimi-k3", ChatModel::Kimi),
-        ("kimi-k3.1-pro", ChatModel::KimiPro),
-        ("deepseek-v4.1-flash", ChatModel::DeepSeek),
+    for model in [
+        "glm-5.3-flash",
+        "mimo-v2.6-flash",
+        "kimi-k3",
+        "kimi-k3.1-pro",
+        "deepseek-v4.1-flash",
     ] {
         let reply = generate(
             &service,
-            label.into(),
+            model.into(),
             "0f9a388f-533c-45fc-9b8f-d35b2536937a".into(),
-            model,
+            model.into(),
             vec![Message {
                 role: Role::User,
                 content: "Em Rust, qual método retorna o tamanho de um Vec? Responda em uma linha."
@@ -334,10 +334,10 @@ async fn live_text_chat() {
             }],
         )
         .await
-        .unwrap_or_else(|e| panic!("{label}: {e}"));
+        .unwrap_or_else(|e| panic!("{model}: {e}"));
         assert!(!reply.text.is_empty());
         println!(
-            "{label}: {} ms, {} caracteres de resposta.",
+            "{model}: {} ms, {} caracteres de resposta.",
             reply.duration_ms,
             reply.text.chars().count()
         );
@@ -347,13 +347,13 @@ async fn live_text_chat() {
 #[tokio::test]
 #[ignore = "Usa a cota do Go com uma pergunta sintética"]
 async fn live_qwen_messages() {
-    use crate::chat::{ChatModel, Message, Role, generate};
+    use crate::chat::{Message, Role, generate};
     let service = Service::new(go_client(), Credential::local());
     let reply = generate(
         &service,
         "qwen".into(),
         "2bde3a05-194b-43aa-94c2-ac513e1a344a".into(),
-        ChatModel::Qwen,
+        "qwen3.8-flash".into(),
         vec![Message {
             role: Role::User,
             content: "What does Vec::len() return in Rust? One sentence.".into(),
@@ -833,6 +833,411 @@ fn qwen_messages_usage_preserves_billing_fields() {
     let (_, missing_usage, _) =
         chat::decode_messages_reply(json!({ "content": [{ "type": "text", "text": "ok" }] }));
     assert!(missing_usage.is_none());
+}
+
+fn chat_post_endpoint(
+    expected_path: &'static str,
+    expect_anthropic: bool,
+    status: u16,
+    reply: Value,
+) -> (String, thread::JoinHandle<Value>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}{expected_path}", listener.local_addr().unwrap());
+    let handle = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(4)))
+            .unwrap();
+        let mut reader = BufReader::new(&mut stream);
+        let mut headers = String::new();
+        loop {
+            let mut line = String::new();
+            assert!(reader.read_line(&mut line).unwrap() > 0);
+            if line == "\r\n" {
+                break;
+            }
+            headers.push_str(&line.to_lowercase());
+        }
+        assert!(headers.starts_with(&format!("post {expected_path} ").to_lowercase()));
+        assert!(headers.contains("authorization: bearer local-test-only\r\n"));
+        assert!(headers.contains("x-opencode-session: 2bde3a05-194b-43aa-94c2-ac513e1a344a\r\n"));
+        if expect_anthropic {
+            assert!(headers.contains("anthropic-version: 2023-06-01\r\n"));
+        }
+        let len: usize = headers
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length: "))
+            .unwrap()
+            .parse()
+            .unwrap();
+        let mut bytes = vec![0; len];
+        reader.read_exact(&mut bytes).unwrap();
+        let sent = serde_json::from_slice::<Value>(&bytes).unwrap();
+        let out = reply.to_string();
+        write!(
+            stream,
+            "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}",
+            out.len()
+        )
+        .unwrap();
+        sent
+    });
+    (url, handle)
+}
+
+#[test]
+fn chat_fallback_catalog_has_all_protocols_and_valid_urls() {
+    let models = chat::fallback_chat_catalog();
+    assert!(models.len() >= 30);
+    for m in &models {
+        assert!(chat::valid_model_id(&m.id), "invalid id: {}", m.id);
+        assert!(
+            m.endpoint.starts_with(chat::GO_PREFIX),
+            "invalid endpoint for {}: {}",
+            m.id,
+            m.endpoint
+        );
+    }
+    assert!(
+        models
+            .iter()
+            .any(|m| m.protocol == chat::ChatProtocol::ChatCompletions)
+    );
+    assert!(
+        models
+            .iter()
+            .any(|m| m.protocol == chat::ChatProtocol::Messages)
+    );
+    assert!(
+        models
+            .iter()
+            .any(|m| m.protocol == chat::ChatProtocol::Responses)
+    );
+    assert!(
+        models
+            .iter()
+            .any(|m| m.protocol == chat::ChatProtocol::Interactions)
+    );
+}
+
+#[tokio::test]
+async fn chat_catalog_fetch_sends_no_auth_filters_chat_and_rejects_foreign_urls() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/v1/models", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(&mut stream);
+        let mut headers = String::new();
+        loop {
+            let mut line = String::new();
+            assert!(reader.read_line(&mut line).unwrap() > 0);
+            if line == "\r\n" {
+                break;
+            }
+            headers.push_str(&line.to_lowercase());
+        }
+        assert!(headers.starts_with("get /v1/models "));
+        assert!(!headers.contains("authorization:"));
+        let body = json!({
+            "data": [
+                {
+                    "id": "demo-decision",
+                    "type": "decision",
+                    "recommended_api": "systemone",
+                    "api": { "systemone": { "base_url": "https://opencode.ai/inference/go/systemone/v1" } }
+                },
+                {
+                    "id": "foreign-chat",
+                    "type": "chat",
+                    "recommended_api": "chat-completions",
+                    "api": { "chat-completions": { "base_url": "https://evil.example/v1" } }
+                },
+                {
+                    "id": "demo-chat",
+                    "name": "Demo Chat",
+                    "family": "demo",
+                    "type": "chat",
+                    "recommended_api": "responses",
+                    "cost": { "text": { "input": { "price": 0.1 }, "output": { "price": 0.5 } }, "multipliers": [{ "factor": 2 }] },
+                    "limit": { "context": 128000, "output": 32000 },
+                    "api": { "responses": { "base_url": "https://opencode.ai/inference/go/openai/v1" } }
+                },
+                {
+                    "id": "demo-gemini",
+                    "name": "Demo Gemini",
+                    "type": "chat",
+                    "recommended_api": "interactions",
+                    "api": {
+                        "generate-content": { "base_url": "https://opencode.ai/inference/go/google/v1beta" },
+                        "interactions": { "base_url": "https://opencode.ai/inference/go/google/v1beta" }
+                    }
+                }
+            ]
+        })
+        .to_string();
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .unwrap();
+    });
+    let models = client().fetch_chat_catalog(&url).await.unwrap();
+    server.join().unwrap();
+    assert_eq!(models.len(), 2);
+    assert_eq!(models[0].id, "demo-chat");
+    assert_eq!(models[0].protocol, chat::ChatProtocol::Responses);
+    assert_eq!(
+        models[0].endpoint,
+        "https://opencode.ai/inference/go/openai/v1/responses"
+    );
+    assert!(models[0].has_peak_multiplier);
+    assert_eq!(models[0].peak_factor, Some(2.0));
+    assert_eq!(models[1].id, "demo-gemini");
+    assert_eq!(models[1].protocol, chat::ChatProtocol::Interactions);
+    assert_eq!(
+        models[1].endpoint,
+        "https://opencode.ai/inference/go/google/v1beta/interactions"
+    );
+    assert!(!chat::valid_model_id("../bad"));
+    assert!(!chat::valid_model_id("bad?x=1"));
+}
+
+#[tokio::test]
+async fn chat_protocols_extract_text_finish_reason_usage_and_redact_errors() {
+    use crate::chat::{ChatProtocol, Message, Role, generate_with_endpoint};
+    let session = "2bde3a05-194b-43aa-94c2-ac513e1a344a";
+    let msgs = || {
+        vec![
+            Message {
+                role: Role::User,
+                content: "Oi".into(),
+            },
+            Message {
+                role: Role::Assistant,
+                content: "Olá!".into(),
+            },
+            Message {
+                role: Role::User,
+                content: "Tudo bem?".into(),
+            },
+        ]
+    };
+
+    // 1. chat-completions
+    let (url, srv) = chat_post_endpoint(
+        "/openai/v1/chat/completions",
+        false,
+        200,
+        json!({
+            "choices": [{ "message": { "content": "Tudo ótimo!" }, "finish_reason": "stop" }],
+            "usage": {
+                "prompt_tokens": 10,
+                "completion_tokens": 5,
+                "cost": 0.0,
+                "opencode": { "billing_source": "go", "allowance": 0.0001, "list_cost": 0.0001 }
+            }
+        }),
+    );
+    let reply = generate_with_endpoint(
+        &client(),
+        "r1".into(),
+        session.into(),
+        "deepseek-v4.1-flash",
+        ChatProtocol::ChatCompletions,
+        &url,
+        msgs(),
+    )
+    .await
+    .unwrap();
+    let sent = srv.join().unwrap();
+    assert_eq!(sent["messages"].as_array().unwrap().len(), 3);
+    assert_eq!(reply.text, "Tudo ótimo!");
+    assert_eq!(reply.finish_reason.as_deref(), Some("stop"));
+    assert_eq!(reply.usage.unwrap()["opencode"]["allowance"], 0.0001);
+
+    // 2. messages
+    let (url, srv) = chat_post_endpoint(
+        "/anthropic/v1/messages",
+        true,
+        200,
+        json!({
+            "content": [{ "type": "text", "text": "Certo" }, { "type": "text", "text": "Por aqui." }],
+            "stop_reason": "max_tokens",
+            "usage": {
+                "input_tokens": 12,
+                "output_tokens": 8,
+                "cost": 0.0,
+                "opencode": { "billing_source": "go", "allowance": 0.0002, "list_cost": 0.0002 }
+            }
+        }),
+    );
+    let reply = generate_with_endpoint(
+        &client(),
+        "r2".into(),
+        session.into(),
+        "claude-haiku-5-5",
+        ChatProtocol::Messages,
+        &url,
+        msgs(),
+    )
+    .await
+    .unwrap();
+    let _ = srv.join().unwrap();
+    assert_eq!(reply.text, "Certo\nPor aqui.");
+    assert_eq!(reply.finish_reason.as_deref(), Some("length"));
+    let u = reply.usage.unwrap();
+    assert_eq!(u["prompt_tokens"], 12);
+    assert_eq!(u["completion_tokens"], 8);
+    assert_eq!(u["opencode"]["allowance"], 0.0002);
+
+    // 3. responses
+    let (url, srv) = chat_post_endpoint(
+        "/openai/v1/responses",
+        false,
+        200,
+        json!({
+            "status": "incomplete",
+            "incomplete_details": { "reason": "max_output_tokens" },
+            "output": [
+                { "type": "reasoning", "summary": [] },
+                { "type": "message", "content": [{ "type": "output_text", "text": "Resposta Responses" }] }
+            ],
+            "usage": {
+                "input_tokens": 20,
+                "output_tokens": 14,
+                "cost": 0.0,
+                "opencode": { "billing_source": "go", "allowance": 0.0003, "list_cost": 0.0004 }
+            }
+        }),
+    );
+    let reply = generate_with_endpoint(
+        &client(),
+        "r3".into(),
+        session.into(),
+        "gpt-6-luna",
+        ChatProtocol::Responses,
+        &url,
+        msgs(),
+    )
+    .await
+    .unwrap();
+    let sent = srv.join().unwrap();
+    assert_eq!(sent["input"].as_array().unwrap().len(), 3);
+    assert_eq!(sent["max_output_tokens"], 4096);
+    assert_eq!(reply.text, "Resposta Responses");
+    assert_eq!(reply.finish_reason.as_deref(), Some("length"));
+    let u = reply.usage.unwrap();
+    assert_eq!(u["prompt_tokens"], 20);
+    assert_eq!(u["completion_tokens"], 14);
+    assert_eq!(u["opencode"]["list_cost"], 0.0004);
+
+    // 4. interactions
+    let (url, srv) = chat_post_endpoint(
+        "/google/v1beta/interactions",
+        false,
+        200,
+        json!({
+            "status": "completed",
+            "steps": [
+                { "step_type": "thought", "content": [{ "type": "text", "text": "internal" }] },
+                { "step_type": "model_output", "content": [{ "type": "text", "text": "Resposta Interactions" }] }
+            ],
+            "usage": {
+                "total_input_tokens": 30,
+                "total_output_tokens": 18,
+                "cost": 0.0,
+                "opencode": { "billing_source": "go", "allowance": 0.0005, "list_cost": 0.0006 }
+            }
+        }),
+    );
+    let reply = generate_with_endpoint(
+        &client(),
+        "r4".into(),
+        session.into(),
+        "gemini-4-argon",
+        ChatProtocol::Interactions,
+        &url,
+        msgs(),
+    )
+    .await
+    .unwrap();
+    let sent = srv.join().unwrap();
+    assert_eq!(sent["store"], false);
+    assert_eq!(sent["input"][1]["role"], "model");
+    assert_eq!(reply.text, "Resposta Interactions");
+    assert_eq!(reply.finish_reason.as_deref(), Some("stop"));
+    let u = reply.usage.unwrap();
+    assert_eq!(u["prompt_tokens"], 30);
+    assert_eq!(u["completion_tokens"], 18);
+    assert_eq!(u["opencode"]["allowance"], 0.0005);
+
+    // 5. generate-content
+    let (url, srv) = chat_post_endpoint(
+        "/google/v1beta/models/gemini-4-argon:generateContent",
+        false,
+        200,
+        json!({
+            "candidates": [{
+                "content": { "parts": [
+                    { "text": "hidden thought", "thought": true },
+                    { "text": "Resposta GenerateContent" }
+                ]},
+                "finishReason": "MAX_TOKENS"
+            }],
+            "usageMetadata": {
+                "promptTokenCount": 25,
+                "candidatesTokenCount": 16,
+                "totalTokenCount": 41
+            },
+            "usage": {
+                "cost": 0.0,
+                "opencode": { "billing_source": "go", "allowance": 0.0007, "list_cost": 0.0008 }
+            }
+        }),
+    );
+    let reply = generate_with_endpoint(
+        &client(),
+        "r5".into(),
+        session.into(),
+        "gemini-4-argon",
+        ChatProtocol::GenerateContent,
+        &url,
+        msgs(),
+    )
+    .await
+    .unwrap();
+    let sent = srv.join().unwrap();
+    assert_eq!(sent["contents"][1]["role"], "model");
+    assert_eq!(reply.text, "Resposta GenerateContent");
+    assert_eq!(reply.finish_reason.as_deref(), Some("length"));
+    let u = reply.usage.unwrap();
+    assert_eq!(u["prompt_tokens"], 25);
+    assert_eq!(u["completion_tokens"], 16);
+    assert_eq!(u["total_tokens"], 41);
+    assert_eq!(u["opencode"]["allowance"], 0.0007);
+
+    // Error redaction check
+    let (url, srv) = chat_post_endpoint(
+        "/openai/v1/responses",
+        false,
+        403,
+        json!({ "error": { "message": "local-test-only" } }),
+    );
+    let err = generate_with_endpoint(
+        &client(),
+        "r6".into(),
+        session.into(),
+        "gpt-6-luna",
+        ChatProtocol::Responses,
+        &url,
+        msgs(),
+    )
+    .await
+    .unwrap_err();
+    let _ = srv.join().unwrap();
+    assert!(err.contains("403"));
+    assert!(!err.contains("local-test-only"));
 }
 
 #[tokio::test]

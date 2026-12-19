@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import type { Payload } from '../src/lib/decision'
 import type { Message } from '../src/lib/api'
+import { fallbackChatModels, type ChatCatalogResponse } from '../src/lib/chat-catalog'
 import type { GoUsage } from '../src/lib/usage'
 
 export type EmbeddingCall = {
@@ -27,7 +28,8 @@ export async function openDesktop(
   await page.route('**/*', (route) =>
     new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort(),
   )
-  await page.addInitScript((mode) => {
+  await page.addInitScript(
+    ({ mode, catalog }) => {
     let source: string | null = mode === 'no-key' ? null : '.env'
     let pending: ((err: string) => void) | null = null
     let active = ''
@@ -35,6 +37,17 @@ export async function openDesktop(
     let locale = 'pt-BR'
     const textSessions: string[] = []
     const localeCalls: string[] = []
+    const compareControl = {
+      pauseOnDecisionModel: '' as string,
+      failOnDecisionModel: '' as string,
+      pauseOnTextModel: '' as string,
+      failOnTextModel: '' as string,
+      decisionModelsCalled: [] as string[],
+      textModelsCalled: [] as string[],
+    }
+    const chatCatalogState: { response: ChatCatalogResponse } = {
+      response: { models: [...catalog], source: 'live' },
+    }
     const defaultUsage: GoUsage = {
       rolling: { status: 'ok', percent: 30, resetsAt: '2026-12-19T15:00:00.000Z' },
       weekly: { status: 'ok', percent: 55, resetsAt: '2026-12-21T00:00:00.000Z' },
@@ -60,6 +73,8 @@ export async function openDesktop(
       testLocaleCalls: localeCalls,
       testAssistant: assistant,
       testUsage: usageState,
+      testCompareControl: compareControl,
+      testChatCatalog: chatCatalogState,
       __TAURI_INTERNALS__: {
         async invoke(
           cmd: string,
@@ -95,6 +110,7 @@ export async function openDesktop(
             if (usageState.error) throw Error(usageState.error)
             return structuredClone(usageState.reply)
           }
+          if (cmd === 'chat_models') return structuredClone(chatCatalogState.response)
           if (cmd === 'load_autosave') return localStorage.getItem('test-autosave')
           if (cmd === 'write_autosave') {
             localStorage.setItem('test-autosave', args.document)
@@ -133,6 +149,18 @@ export async function openDesktop(
               assistant.prompts.push(args.messages)
               return { text: assistant.reply, durationMs: 480, finishReason: 'stop' }
             }
+            compareControl.textModelsCalled.push(args.model)
+            if (compareControl.failOnTextModel === args.model) {
+              throw Error(
+                locale === 'en'
+                  ? 'HTTP 503 · Service temporarily unavailable.'
+                  : 'HTTP 503 · Serviço temporariamente indisponível.',
+              )
+            }
+            if (compareControl.pauseOnTextModel === args.model) {
+              active = args.requestId
+              return new Promise((_resolve, reject) => (pending = reject))
+            }
             return {
               text:
                 args.model +
@@ -141,7 +169,21 @@ export async function openDesktop(
                 (locale === 'en' ? ' messages. ' : ' mensagens. ') +
                 args.messages.at(-1)?.content,
               durationMs: 480,
-              usage: { completion_tokens: 12 },
+              usage: {
+                completion_tokens: 12,
+                ...(usageState.billing?.cost !== undefined && { cost: usageState.billing.cost }),
+                ...(usageState.billing && {
+                  opencode: {
+                    billing_source: usageState.billing.billing_source ?? 'go',
+                    ...(usageState.billing.list_cost !== undefined && {
+                      list_cost: usageState.billing.list_cost,
+                    }),
+                    ...(usageState.billing.allowance !== undefined && {
+                      allowance: usageState.billing.allowance,
+                    }),
+                  },
+                }),
+              },
             }
           }
           if (cmd === 'generate_embeddings') {
@@ -174,13 +216,24 @@ export async function openDesktop(
           if (cmd === 'preview_go') return { model, state: input, questions }
           if (cmd !== 'decide') throw Error('Comando inesperado')
           assistant.decisions.push(args.payload)
+          compareControl.decisionModelsCalled.push(model)
           if (mode === 'unauthorized')
             throw Error(
               locale === 'en'
                 ? 'HTTP 401 · Invalid or expired key. Update your OpenCode Go key.'
                 : 'HTTP 401 · Chave inválida ou expirada.',
             )
-          if (mode === 'slow' || sequence === assistant.pauseAfter) {
+          if (compareControl.failOnDecisionModel === model)
+            throw Error(
+              locale === 'en'
+                ? 'HTTP 503 · Service temporarily unavailable.'
+                : 'HTTP 503 · Serviço temporariamente indisponível.',
+            )
+          if (
+            mode === 'slow' ||
+            sequence === assistant.pauseAfter ||
+            compareControl.pauseOnDecisionModel === model
+          ) {
             active = args.requestId
             return new Promise((_resolve, reject) => (pending = reject))
           }
@@ -242,7 +295,7 @@ export async function openDesktop(
         },
       },
     })
-  }, behavior)
+  }, { mode: behavior, catalog: fallbackChatModels })
   await page.goto('/')
   await expect(
     page.getByRole('button', { name: /^(Executar|Run)$/ }).first(),

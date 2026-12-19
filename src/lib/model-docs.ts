@@ -1,12 +1,20 @@
-import { textModels, type TextModel } from './api'
+import {
+  AA_INDEX_VERSION,
+  AA_LEADERBOARD_URL,
+  aaChatBenchmarks,
+  fallbackChatModels,
+  protocolLabel,
+} from './chat-catalog'
 import { getLocale, intlLocale, t, type Locale } from './i18n'
 import type { TranslationKey } from './locales/en'
 import type { DecisionModel } from './models'
 import type { EmbeddingModel } from './embedding'
 
+export { AA_INDEX_VERSION, AA_LEADERBOARD_URL }
+
 export function docsUpdatedAt(locale?: Locale): string {
   const selected = locale ?? getLocale()
-  const date = new Date(Date.UTC(2026, 11, 18))
+  const date = new Date(Date.UTC(2026, 11, 19))
   return selected === 'en'
     ? date.toLocaleDateString(intlLocale(selected), {
         month: 'short',
@@ -22,73 +30,38 @@ export function docsUpdatedAt(locale?: Locale): string {
       })
 }
 
-export const AA_INDEX_VERSION = 'v5.1'
-export const AA_LEADERBOARD_URL = 'https://artificialanalysis.ai/leaderboards/models'
-
 export type LlmDoc = {
-  model: TextModel
+  model: string
   name: string
-  protocol: 'Chat Completions' | 'Messages'
+  protocol: string
   description: string
   aaIndex: number | null
+  outputSpeed: number | null
   aaVariant?: string
 }
 
-const llmDetails: Record<
-  TextModel,
-  {
-    protocol: 'Chat Completions' | 'Messages'
-    descriptionKey: TranslationKey
-    aaIndex: number | null
-    aaVariant?: string
-  }
-> = {
-  'glm-5.3-flash': {
-    protocol: 'Chat Completions',
-    descriptionKey: 'modelDocs.llm.glm.description',
-    aaIndex: 25.9,
-    aaVariant: 'GLM-5.3-Flash (Max)',
-  },
-  'mimo-v2.6-flash': {
-    protocol: 'Chat Completions',
-    descriptionKey: 'modelDocs.llm.mimo.description',
-    aaIndex: null,
-  },
-  'kimi-k3': {
-    protocol: 'Chat Completions',
-    descriptionKey: 'modelDocs.llm.kimiK3.description',
-    aaIndex: null,
-  },
-  'kimi-k3.1-pro': {
-    protocol: 'Chat Completions',
-    descriptionKey: 'modelDocs.llm.kimiPro.description',
-    aaIndex: 43.1,
-    aaVariant: 'Kimi K3.1 Pro',
-  },
-  'deepseek-v4.1-flash': {
-    protocol: 'Chat Completions',
-    descriptionKey: 'modelDocs.llm.deepseek.description',
-    aaIndex: 37.7,
-    aaVariant: 'DeepSeek V4.1 Flash 1214 (Max)',
-  },
-  'qwen3.8-flash': {
-    protocol: 'Messages',
-    descriptionKey: 'modelDocs.llm.qwen.description',
-    aaIndex: null,
-  },
+const localizedLlmDescriptions: Readonly<Partial<Record<string, TranslationKey>>> = {
+  'glm-5.3-flash': 'modelDocs.llm.glm.description',
+  'mimo-v2.6-flash': 'modelDocs.llm.mimo.description',
+  'kimi-k3': 'modelDocs.llm.kimiK3.description',
+  'kimi-k3.1-pro': 'modelDocs.llm.kimiPro.description',
+  'deepseek-v4.1-flash': 'modelDocs.llm.deepseek.description',
+  'qwen3.8-flash': 'modelDocs.llm.qwen.description',
 }
 
-export const llmDocs: LlmDoc[] = (Object.keys(textModels) as TextModel[]).map((model) => {
-  const details = llmDetails[model]
+export const llmDocs: LlmDoc[] = fallbackChatModels.map((model) => {
+  const bench = aaChatBenchmarks[model.id] ?? { aaIndex: null, outputSpeed: null }
+  const descKey = localizedLlmDescriptions[model.id]
   return {
-    model,
-    name: textModels[model],
-    protocol: details.protocol,
+    model: model.id,
+    name: model.name,
+    protocol: protocolLabel(model.protocol),
     get description() {
-      return t(details.descriptionKey)
+      return descKey ? t(descKey) : (model.description ?? '')
     },
-    aaIndex: details.aaIndex,
-    ...(details.aaVariant ? { aaVariant: details.aaVariant } : {}),
+    aaIndex: bench.aaIndex,
+    outputSpeed: bench.outputSpeed,
+    ...(bench.aaVariant ? { aaVariant: bench.aaVariant } : {}),
   }
 })
 

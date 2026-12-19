@@ -12,7 +12,7 @@ A interface suporta **inglês** (`en`) e **português do Brasil** (`pt-BR`). Os 
 | --- | --- |
 | Decisão (5) | Gemini Decision 2, Gemini Decision 1, GPT-6 Luna Decision, Jev 1.16, Jev 1.14 |
 | Embeddings (3) | Gemini Embedding 2, Qwen3 Embedding 8B, text-embedding-3-small |
-| LLMs de conversa (6) | GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 3.8 Flash |
+| LLMs de conversa (dinâmico, 30 no snapshot) | Carregados de `GET https://opencode.ai/inference/go/v1/models` (`type: "chat"`) pelo Rust com fallback offline embutido. A visão inicial exibe **DeepSeek V4.1 Flash 1214**, **Kimi K3.1 Pro**, **GLM-5.4** e **Claude Haiku 5.5** (além do modelo ativo, se diferente). Busca e ordenação (**Padrões**, **Inteligência (AA v5.1)**, **Velocidade (tok/s)** e **Preço (saída)**) exibem até 5 resultados. |
 
 Os IDs e as capacidades seguem o [catálogo do OpenCode Go](https://opencode.ai/inference/go/v1/models). O botão de modelo de decisão no **Laboratório** abre os cards de **Gemini Decision 2**, **Gemini Decision 1**, **GPT-6 Luna Decision**, **Jev 1.16** e **Jev 1.14**. O modelo selecionado vai no payload JSON e acompanha o histórico. Os **Jogos** usam o modelo de decisão selecionado no cenário; os casos multimodais fixos continuam usando Gemini Decision 2.
 
@@ -29,8 +29,8 @@ Cada modelo de decisão aceita um subconjunto de mídias:
 | Modo | Como usar |
 | --- | --- |
 | **Laboratório** | Edite a entrada, os IDs, as instruções e os critérios. Clique no nome do cenário para criar, renomear, duplicar, excluir ou abrir outro cenário. No menu de cada pergunta, mude sua posição, duplique-a ou remova-a. Em **Jogos**, enfrente o modelo de decisão selecionado no cenário. |
-| **Comparar** | Na seta ao lado de **Executar**, escolha 2, 3 ou 5 chamadas sequenciais. Também é possível selecionar duas execuções anteriores do mesmo cenário. O comparador indica mudanças de entrada, pergunta, critérios e modelo. Cada chamada conta separadamente no Go. |
-| **Conversa** | Em **Decisões**, reutilize uma pergunta do cenário ou escreva outra. Em **LLM**, abra **Modelos de conversa** para ver os cards. O Go atende GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash e Qwen 3.8 Flash. **Enter** envia e **Shift+Enter** quebra a linha. |
+| **Comparar** | Na seta ao lado de **Executar**, escolha 2, 3 ou 5 chamadas sequenciais, ou escolha **Modelo A** e **Modelo B** e execute **Comparar A vs B** (valida a compatibilidade de mídia de ambos antes de chamar o Go e preserva A se B for interrompido ou falhar). Cada chamada conta separadamente no Go. |
+| **Conversa** | Em **Decisões**, reutilize uma pergunta do cenário ou escreva outra. Em **LLM**, abra **Modelos de conversa** para pesquisar e ordenar o catálogo dinâmico do OpenCode Go com preços, índice AA v5.1, velocidade (`tok/s`) e protocolo (`chat-completions`, `messages`, `responses`, `interactions` / `generate-content`). Alterne para **Comparar modelos** para enviar o mesmo prompt sequencialmente para **Modelo A** e **Modelo B**. **Enter** envia e **Shift+Enter** quebra a linha. |
 | **Embeddings** | Compare uma consulta com até oito textos usando Gemini Embedding 2, Qwen3 Embedding 8B ou text-embedding-3-small. Escolha o modelo no botão de modelo do topo, selecione as dimensões suportadas, ordene pelo cosseno e inspecione o vetor completo de qualquer entrada. |
 | **Bancada** | Monte uma suíte de texto, defina o gabarito, escolha o modelo de decisão e compare a execução com um baseline do mesmo conjunto. |
 | **Docs** | Veja cards de todos os modelos com rankings: LLMs pelo Artificial Analysis Intelligence Index v5.1, embeddings do melhor ao pior e decisões por qualidade e por latência (amostra via OpenCode Go). |
@@ -72,7 +72,7 @@ Antes de rodar, o Limiar informa o modelo e a quantidade de chamadas. **Parar Ba
 
 Em **Decisões**, cada turno envia uma pergunta com o contexto atual. Quando o histórico está habilitado, as perguntas e decisões anteriores seguem como texto. Os anexos do contexto acompanham cada turno. Para trocar de contexto, inicie uma nova conversa de decisões.
 
-Em **LLM**, o app usa a mesma chave no Go. GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro e DeepSeek V4.1 Flash usam Chat Completions; Qwen 3.8 Flash usa Messages. Cada cenário tem um histórico de texto próprio e um identificador de sessão válido até você iniciar uma nova conversa de texto. O app pode incluir o texto do cenário quando a opção estiver marcada. A resposta aparece inteira quando a chamada termina. [Requisitos do OpenCode Go](https://opencode.ai/docs/console/go/#where-can-i-use-it).
+Em **LLM**, o app usa a mesma chave no Go e roteia cada modelo para o protocolo do catálogo (`chat-completions`, `messages`, `responses`, `interactions` ou `generate-content`). O Rust busca o catálogo público sem credenciais, mantém cache em memória na sessão e usa o snapshot embutido quando offline. Os dados do Artificial Analysis Intelligence Index v5.1 e `tok/s` vêm de um snapshot público datado (`2026-12-19`, `https://artificialanalysis.ai/leaderboards/models`); modelos sem dado verificado exibem `—` e vão para o fim da ordenação. Cada cenário mantém histórico próprio e identificador de sessão na conversa individual, enquanto **Comparar modelos** executa Modelo A e Modelo B sequencialmente com sessões dedicadas e preserva A se B falhar ou for interrompido. A **Ajuda com IA** permanece travada no modelo configurado. [Requisitos do OpenCode Go](https://opencode.ai/docs/console/go/#where-can-i-use-it).
 
 ### Jogos do laboratório
 

@@ -1,17 +1,18 @@
 <script lang="ts">
-  import { ArrowUp, Clock3, MessageSquarePlus, MessagesSquare, Square } from '@lucide/svelte'
+  import { ArrowUp, Clock3, Columns2, MessageSquarePlus, MessagesSquare, Play, Square } from '@lucide/svelte'
   import { tick } from 'svelte'
-  import { textModels } from '../lib/api'
+  import { protocolLabel } from '../lib/chat-catalog'
   import { duration } from '../lib/decision'
   import { formatNumber, t } from '../lib/i18n'
-  import { billingSummary } from '../lib/usage'
   import type { Studio } from '../lib/studio.svelte'
+  import { billingSummary } from '../lib/usage'
   import Dialog from './Dialog.svelte'
 
   let { studio }: { studio: Studio } = $props()
   const book = $derived(studio.book)
+  const comparing = $derived(studio.textChatView === 'compare')
   let input: HTMLTextAreaElement
-  let thread: HTMLDivElement
+  let thread = $state<HTMLDivElement | undefined>()
   let confirming = $state(false)
 
   function submit(event: KeyboardEvent) {
@@ -23,14 +24,16 @@
       !event.isComposing
     ) {
       event.preventDefault()
-      if (!event.repeat) studio.run()
+      if (event.repeat) return
+      if (comparing) studio.requestTextCompare()
+      else void studio.run()
     }
   }
 
   $effect(() => {
     const last = book.textTurns.at(-1)
     const waiting = studio.waiting
-    if (last || waiting) {
+    if (!comparing && (last || waiting)) {
       void tick().then(() => {
         if (thread) thread.scrollTop = thread.scrollHeight
         if (!waiting && !studio.modal && !confirming) input?.focus({ preventScroll: true })
@@ -43,7 +46,11 @@
   <div class="pane context">
     <div class="row pane-head">
       <h2>{t('textChat.context')}</h2>
-      <button class="plain end" disabled={studio.busy} onclick={() => (studio.modal = 'text-models')}>
+      <button
+        class="plain end"
+        disabled={studio.busy}
+        onclick={() => studio.openModelPicker('text-models', 'current')}
+      >
         {t('textChat.models')}
       </button>
     </div>
@@ -65,49 +72,144 @@
     </p>
   </div>
   <div class="chat-main pane">
-    <div class="row pane-head">
+    <div class="row pane-head chat-head">
       <h2>{t('textChat.title')}</h2>
-      <button
-        class="plain end"
-        disabled={studio.busy || !book.textTurns.length}
-        onclick={() => (confirming = true)}
-      >
-        <MessageSquarePlus size={16} />{t('textChat.newChat')}
-      </button>
-    </div>
-    <div class="thread" bind:this={thread} role="log" aria-label={t('textChat.logAria')}>
-      {#if !book.textTurns.length && !studio.waiting}
-        <div class="blank">
-          <MessagesSquare size={38} />
-          <h3>{t('textChat.emptyTitle')}</h3>
-          <p>{t('textChat.emptyBody', { model: textModels[book.textModel] })}</p>
-        </div>
+      <div class="segmented" role="group" aria-label={t('textChat.viewGroup')}>
+        <button
+          disabled={studio.busy}
+          aria-pressed={!comparing}
+          onclick={() => (studio.textChatView = 'single')}
+        >
+          {t('textChat.modeSingle')}
+        </button>
+        <button
+          disabled={studio.busy}
+          aria-pressed={comparing}
+          onclick={() => (studio.textChatView = 'compare')}
+        >
+          <Columns2 size={14} />{t('textChat.modeCompare')}
+        </button>
+      </div>
+      {#if !comparing}
+        <button
+          class="plain end"
+          disabled={studio.busy || !book.textTurns.length}
+          onclick={() => (confirming = true)}
+        >
+          <MessageSquarePlus size={16} />{t('textChat.newChat')}
+        </button>
       {/if}
-      {#each book.textTurns as turn}
-        {@const billing = billingSummary(turn.usage)}
-        <p class="sent">{turn.question}</p>
-        <article class="llm-reply">
-          <div class="row llm-metadata">
-            <strong>{textModels[turn.model]}</strong>
-            <span class="end row"><Clock3 size={14} />{duration(turn.durationMs)}</span>
-            {#if turn.usage?.completion_tokens != null}<span>
-                {t('textChat.outputTokens', {
-                  count: formatNumber(turn.usage.completion_tokens),
-                })}
-              </span>{/if}
-            {#if billing}<span class="billing">{billing}</span>{/if}
+    </div>
+
+    {#if comparing}
+      <div class="compare-ab-bar text-ab-bar" role="region" aria-label={t('compareModels.textRegion')}>
+        <button
+          type="button"
+          class="button"
+          disabled={studio.busy}
+          title={t('compareModels.pickA', { model: studio.chatModelName(studio.compareTextA) })}
+          onclick={() => studio.openModelPicker('text-models', 'text-a')}
+        >
+          <span class="slot-badge">A</span>
+          <span>{studio.chatModelName(studio.compareTextA)}</span>
+          <span class="protocol-pill">{protocolLabel(studio.chatModelProtocol(studio.compareTextA))}</span>
+        </button>
+        <span class="hint vs-label">vs</span>
+        <button
+          type="button"
+          class="button"
+          disabled={studio.busy}
+          title={t('compareModels.pickB', { model: studio.chatModelName(studio.compareTextB) })}
+          onclick={() => studio.openModelPicker('text-models', 'text-b')}
+        >
+          <span class="slot-badge">B</span>
+          <span>{studio.chatModelName(studio.compareTextB)}</span>
+          <span class="protocol-pill">{protocolLabel(studio.chatModelProtocol(studio.compareTextB))}</span>
+        </button>
+      </div>
+      <div class="thread text-compare-thread" role="region" aria-label={t('compareModels.textResultsAria')}>
+        {#if book.textCompare}
+          <p class="sent">{book.textCompare.question}</p>
+          {#if studio.waiting}<p class="hint" role="status">{studio.progress}</p>{/if}
+          <div class="text-compare-grid">
+            {#each book.textCompare.entries as entry (entry.slot)}
+              {@const billing = entry.reply ? billingSummary(entry.reply.usage) : undefined}
+              <article class="llm-reply text-compare-card" data-slot={entry.slot}>
+                <div class="row llm-metadata">
+                  <span class="slot-badge">{entry.slot}</span>
+                  <strong>{studio.chatModelName(entry.model)}</strong>
+                  <span class="protocol-pill">{protocolLabel(entry.protocol)}</span>
+                </div>
+                {#if entry.reply}
+                  <div class="row llm-submeta">
+                    <span class="row"><Clock3 size={13} />{duration(entry.reply.durationMs)}</span>
+                    {#if entry.reply.usage?.completion_tokens != null}
+                      <span>
+                        {t('textChat.outputTokens', {
+                          count: formatNumber(entry.reply.usage.completion_tokens),
+                        })}
+                      </span>
+                    {/if}
+                    {#if billing}<span class="billing">{billing}</span>{/if}
+                  </div>
+                  <p class="llm-text">{entry.reply.text}</p>
+                  {#if entry.reply.finishReason === 'length'}
+                    <p class="hint">{t('textChat.limit')}</p>
+                  {/if}
+                {:else if entry.stopped}
+                  <p class="hint" role="status">{t('compareModels.entryStopped')}</p>
+                {:else if entry.error}
+                  <p class="error" role="alert">{entry.error}</p>
+                {/if}
+              </article>
+            {/each}
           </div>
-          <p class="llm-text">{turn.text}</p>
-          {#if turn.finishReason === 'length'}<p class="hint">
-              {t('textChat.limit')}
-            </p>{/if}
-        </article>
-      {/each}
-      {#if studio.waiting}
-        <p class="sent">{book.textDraft.trim()}</p>
-        <p class="hint" role="status">{studio.progress}</p>
-      {/if}
-    </div>
+        {:else if studio.waiting}
+          <p class="hint" role="status">{studio.progress}</p>
+        {:else}
+          <div class="blank">
+            <Columns2 size={36} />
+            <h3>{t('compareModels.textEmptyTitle')}</h3>
+            <p>{t('compareModels.textEmptyBody')}</p>
+          </div>
+        {/if}
+      </div>
+    {:else}
+      <div class="thread" bind:this={thread} role="log" aria-label={t('textChat.logAria')}>
+        {#if !book.textTurns.length && !studio.waiting}
+          <div class="blank">
+            <MessagesSquare size={38} />
+            <h3>{t('textChat.emptyTitle')}</h3>
+            <p>{t('textChat.emptyBody', { model: studio.chatModelName(book.textModel) })}</p>
+          </div>
+        {/if}
+        {#each book.textTurns as turn}
+          {@const billing = billingSummary(turn.usage)}
+          <p class="sent">{turn.question}</p>
+          <article class="llm-reply">
+            <div class="row llm-metadata">
+              <strong>{studio.chatModelName(turn.model)}</strong>
+              <span class="end row"><Clock3 size={14} />{duration(turn.durationMs)}</span>
+              {#if turn.usage?.completion_tokens != null}<span>
+                  {t('textChat.outputTokens', {
+                    count: formatNumber(turn.usage.completion_tokens),
+                  })}
+                </span>{/if}
+              {#if billing}<span class="billing">{billing}</span>{/if}
+            </div>
+            <p class="llm-text">{turn.text}</p>
+            {#if turn.finishReason === 'length'}<p class="hint">
+                {t('textChat.limit')}
+              </p>{/if}
+          </article>
+        {/each}
+        {#if studio.waiting}
+          <p class="sent">{book.textDraft.trim()}</p>
+          <p class="hint" role="status">{studio.progress}</p>
+        {/if}
+      </div>
+    {/if}
+
     <div class="compose">
       <textarea
         bind:this={input}
@@ -123,6 +225,15 @@
           <button class="button end" onclick={() => studio.stop()}
             ><Square size={14} />{t('common.stop')}</button
           >
+        {:else if comparing}
+          <span class="hint end">{t('compareModels.confirmCostNote')}</span>
+          <button
+            class="primary"
+            onclick={() => studio.requestTextCompare()}
+            disabled={studio.busy || studio.checking || !book.textDraft.trim()}
+          >
+            <Play size={15} />{t('compareModels.button')}
+          </button>
         {:else}
           <span class="hint end">{t('chat.enterToSend')}</span>
           <button

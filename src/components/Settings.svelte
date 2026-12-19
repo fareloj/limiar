@@ -1,8 +1,10 @@
 <script lang="ts">
   import { Check, CircleCheck, KeyRound, RefreshCw, ShieldCheck, Trash2 } from '@lucide/svelte'
   import { checkKey, desktop, reloadKey, setKey, type GoUsage } from '../lib/api'
+  import { protocolLabel } from '../lib/chat-catalog'
   import { shortError } from '../lib/decision'
   import { formatNumber, t } from '../lib/i18n'
+  import { decisionModels } from '../lib/models'
   import { formatResetTime } from '../lib/usage'
   import ModelCards from './ModelCards.svelte'
   import type { Studio } from '../lib/studio.svelte'
@@ -76,6 +78,7 @@
   function close() {
     secret = ''
     clearUsage()
+    studio.modelTarget = 'current'
     studio.modal = null
   }
 
@@ -288,6 +291,54 @@
       <button class="button" onclick={() => (studio.modal = 'key')}>
         <KeyRound size={16} />{t('toolbar.key')}
       </button><button class="primary" onclick={close}>{t('common.done')}</button>
+    </div>
+  </Dialog>
+{:else if studio.modal === 'compare-decisions'}
+  <Dialog title={t('compareModels.confirmDecisionTitle')} {close}>
+    <p>
+      {t('compareModels.confirmDecisionBody', {
+        modelA: decisionModels[studio.compareDecisionA].name,
+        modelB: decisionModels[studio.compareDecisionB].name,
+      })}
+    </p>
+    <p class="hint">{t('compareModels.confirmCostNote')}</p>
+    <div class="dialog-actions">
+      <button type="button" class="button" data-initial onclick={close}>{t('common.cancel')}</button>
+      <button
+        type="button"
+        class="primary"
+        onclick={() => {
+          close()
+          void studio.compareDecisionModels()
+        }}
+      >
+        {t('compareModels.confirmRun')}
+      </button>
+    </div>
+  </Dialog>
+{:else if studio.modal === 'compare-text'}
+  <Dialog title={t('compareModels.confirmTextTitle')} {close}>
+    <p>
+      {t('compareModels.confirmTextBody', {
+        modelA: studio.chatModelName(studio.compareTextA),
+        protocolA: protocolLabel(studio.chatModelProtocol(studio.compareTextA)),
+        modelB: studio.chatModelName(studio.compareTextB),
+        protocolB: protocolLabel(studio.chatModelProtocol(studio.compareTextB)),
+      })}
+    </p>
+    <p class="hint">{t('compareModels.confirmCostNote')}</p>
+    <div class="dialog-actions">
+      <button type="button" class="button" data-initial onclick={close}>{t('common.cancel')}</button>
+      <button
+        type="button"
+        class="primary"
+        onclick={() => {
+          close()
+          void studio.compareTextModels()
+        }}
+      >
+        {t('compareModels.confirmRun')}
+      </button>
     </div>
   </Dialog>
 {:else if studio.modal === 'create' || studio.modal === 'rename'}

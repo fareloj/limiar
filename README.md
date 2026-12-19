@@ -11,8 +11,8 @@ Limiar is a Windows desktop lab for testing **decision models**, **embeddings**,
 ## What it does
 
 - **Lab** — build scenarios with choice, yes/no, and scale questions; pick one of 5 decision models; inspect probabilities, confidence, latency, tokens, and raw JSON. Includes **Multimodal** tests and **Games**, which play against the selected decision model.
-- **Compare** — run the same scenario 2, 3, or 5 times sequentially and compare runs side by side.
-- **Chat** — ask decision questions or chat with 6 LLMs.
+- **Compare** — run the same scenario 2, 3, or 5 times sequentially, or run **Compare A vs B** with two different decision models side by side.
+- **Chat** — ask decision questions, chat with all OpenCode Go `chat` LLMs (dynamic catalog across Chat Completions, Messages, Responses, and Interactions/Generate Content), or switch to **Compare models** to run two LLMs side by side.
 - **Embeddings** — compare one query against up to 8 texts with 3 embedding models, choose dimensions where supported, and rank by cosine similarity.
 - **Bench** — run a labeled text suite, save a baseline, switch decision models, and compare accuracy and latency.
 - **Docs** — model cards and rankings for every supported model.
@@ -31,7 +31,7 @@ _Screenshots show the English interface; the language menu switches the UI to Po
 | --- | --- |
 | Decision (5) | Gemini Decision 2, Gemini Decision 1, GPT-6 Luna Decision, Jev 1.16, Jev 1.14 |
 | Embeddings (3) | Gemini Embedding 2, Qwen3 Embedding 8B, text-embedding-3-small |
-| Chat LLMs (6) | GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, Qwen 3.8 Flash |
+| Chat LLMs (dynamic) | All OpenCode Go `chat` models (30 in the offline snapshot), searchable and sortable by **Defaults**, **Intelligence (AA v5.1)**, **Speed (tok/s)**, and **Price (output)** |
 
 Model IDs, media support, and limits follow the [OpenCode Go catalog](https://opencode.ai/inference/go/v1/models) and are detailed in the [full guide](docs/REFERENCE.md#models-and-media).
 

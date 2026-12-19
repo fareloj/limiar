@@ -1,8 +1,16 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
+import fallbackData from '../../src-tauri/data/chat_models_fallback.json' with { type: 'json' }
+import type { ChatCatalogResponse, ChatModelInfo } from './chat-catalog'
 import type { Execution, Payload } from './decision'
 import type { EmbeddingModel, EmbeddingReply } from './embedding'
 import type { GoUsage, RawUsage } from './usage'
 
+export type {
+  ChatCatalogResponse,
+  ChatCatalogSource,
+  ChatModelInfo,
+  ChatProtocol,
+} from './chat-catalog'
 export type { GoUsage, RawUsage, UsageMeter, UsageMeterStatus } from './usage'
 
 export const desktop = isTauri()
@@ -18,16 +26,13 @@ export const decide = (requestId: string, payload: Payload) =>
 export const cancel = (requestId: string) => invoke<void>('cancel_decision', { requestId })
 export const previewGo = (payload: Payload) => invoke<unknown>('preview_go', { payload })
 
-export const textModels = {
-  'glm-5.3-flash': 'GLM 5.3 Flash',
-  'mimo-v2.6-flash': 'MiMo V2.6 Flash',
-  'kimi-k3': 'Kimi K3',
-  'kimi-k3.1-pro': 'Kimi K3.1 Pro',
-  'deepseek-v4.1-flash': 'DeepSeek V4.1 Flash',
-  'qwen3.8-flash': 'Qwen 3.8 Flash',
-} as const
+const fallbackChatModels = fallbackData as ChatModelInfo[]
 
-export type TextModel = keyof typeof textModels
+export const textModels: Readonly<Record<string, string>> = Object.fromEntries(
+  fallbackChatModels.map((model) => [model.id, model.name]),
+)
+
+export type TextModel = string
 export type Message = { role: 'user' | 'assistant'; content: string }
 export type TextReply = {
   text: string
@@ -35,8 +40,18 @@ export type TextReply = {
   usage?: RawUsage
   finishReason?: string
 }
-export const generateText = (requestId: string, sessionId: string, model: TextModel, messages: Message[]) =>
-  invoke<TextReply>('generate_text', { requestId, sessionId, model, messages })
+
+export const fetchChatModels = (): Promise<ChatCatalogResponse> =>
+  desktop
+    ? invoke<ChatCatalogResponse>('chat_models')
+    : Promise.resolve({ models: [...fallbackChatModels], source: 'fallback' })
+
+export const generateText = (
+  requestId: string,
+  sessionId: string,
+  model: TextModel,
+  messages: Message[],
+) => invoke<TextReply>('generate_text', { requestId, sessionId, model, messages })
 
 export const generateEmbeddings = (
   requestId: string,

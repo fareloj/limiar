@@ -1,4 +1,5 @@
-import { textModels, type TextModel, type TextReply } from './api'
+import { type TextModel, type TextReply } from './api'
+import { validChatModelId } from './chat-catalog'
 import {
   accepted,
   byteSize,
@@ -79,7 +80,7 @@ const string = (value: unknown): value is string => typeof value === 'string'
 const bool = (value: unknown): value is boolean => typeof value === 'boolean'
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const prob = (value: unknown) => number(value) && value >= 0 && value <= 1
-const textModel = (value: unknown): value is TextModel => string(value) && Object.hasOwn(textModels, value)
+const textModel = (value: unknown): value is TextModel => validChatModelId(value)
 
 function validPrompt(value: unknown): value is Prompt {
   return (

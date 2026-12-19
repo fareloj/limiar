@@ -82,7 +82,8 @@
             <span>{t('docs.aaIndex', { version: AA_INDEX_VERSION })}</span>
           </div>
           <small class="docs-foot">
-            {t('docs.footProtocol', { protocol: item.protocol })}{#if item.aaVariant}{' '}
+            {t('docs.footProtocol', { protocol: item.protocol })}{#if item.outputSpeed !== null}{' '}
+              · {decimal(item.outputSpeed)} tok/s{/if}{#if item.aaVariant}{' '}
               · {t('docs.aaVariant', { variant: item.aaVariant })}{/if}
           </small>
         </article>
@@ -107,7 +108,10 @@
             <div class="docs-metric docs-metric-empty">
               <strong>{t('docs.noScore')}</strong><span>{t('docs.aaIndex', { version: AA_INDEX_VERSION })}</span>
             </div>
-            <small class="docs-foot">{t('docs.footProtocol', { protocol: item.protocol })}</small>
+            <small class="docs-foot">
+              {t('docs.footProtocol', { protocol: item.protocol })}{#if item.outputSpeed !== null}{' '}
+                · {decimal(item.outputSpeed)} tok/s{/if}
+            </small>
           </article>
         {/each}
       </div>

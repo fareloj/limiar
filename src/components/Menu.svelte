@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte'
+  import { tick, type Snippet } from 'svelte'
   let {
     label,
     trigger,
@@ -26,6 +26,7 @@
   let button: HTMLButtonElement
   let panel: HTMLDivElement
   let open = $state(false)
+  let rendered = $state(false)
   const id = $props.id()
   function close() {
     if (panel.matches(':popover-open')) panel.hidePopover()
@@ -41,10 +42,14 @@
     panel.style.left = Math.max(8, Math.min(innerWidth - rect.width - 8, x)) + 'px'
     panel.style.top = y + 'px'
   }
-  function toggle() {
+  async function toggle() {
     if (!panel) return
     open = panel.matches(':popover-open')
     if (open) {
+      // O conteúdo só é criado na primeira abertura; menus fechados não pesam no DOM.
+      rendered = true
+      await tick()
+      if (!panel.matches(':popover-open')) return
       reposition()
       const preferred = activeSelector
         ? panel.querySelector<HTMLButtonElement>(activeSelector + ':not(:disabled)')
@@ -118,5 +123,5 @@
   bind:this={panel}
   ontoggle={toggle}
 >
-  {@render children(close)}
+  {#if rendered}{@render children(close)}{/if}
 </div>

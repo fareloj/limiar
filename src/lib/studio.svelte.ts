@@ -20,9 +20,8 @@ import {
   type EmbeddingModel,
   type EmbeddingRun,
 } from './embedding'
-import { casePayload, caseScenario, type MediaCase } from './multimodal'
+import type { MediaCase } from './multimodal'
 import { decisionMediaError, decisionModels, DEFAULT_DECISION, type DecisionModel } from './models'
-import { ASSISTANT_MODEL } from './assistant'
 import { WorkspaceStore } from './workspace.svelte'
 import type { TextTurn, Workspace } from './workspace'
 import {
@@ -38,11 +37,15 @@ import { onLocaleChange, t, type Locale } from './i18n'
 import {
   chatPayload,
   clone,
+  decodeDecisionPayload,
   editableBody,
   emptyScenario,
   inputOf,
   invalidPrompt,
   newPrompt,
+  promptIdValid,
+  promptIssue,
+  questionOf,
   readDecisionPayload,
   payloadOf,
   pretty,
@@ -50,6 +53,8 @@ import {
   shortError,
   type Execution,
   type Payload,
+  type Prompt,
+  type Question,
   type Run,
   type Scenario,
 } from './decision'
@@ -69,12 +74,53 @@ export type Dialog =
 
 export type MediaReport = { payload: Payload; output: Execution } | { error: string }
 
+// Equivalente a comparar JSON.stringify, sem alocar as duas strings enormes a cada edição.
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return false
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false
+    for (let i = 0; i < a.length; i++) if (!sameJson(a[i], b[i])) return false
+    return true
+  }
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const leftKeys = Object.keys(left)
+  const rightKeys = Object.keys(right)
+  if (leftKeys.length !== rightKeys.length) return false
+  for (let i = 0; i < leftKeys.length; i++) {
+    const key = leftKeys[i]
+    if (key !== rightKeys[i] || !sameJson(left[key], right[key])) return false
+  }
+  return true
+}
+
+const questionComparisons = new WeakMap<object, WeakMap<object, boolean>>()
+
 function equalRequest(a: Payload, b: Payload): boolean {
-  return (
-    a.model === b.model &&
-    sameInput(a.input, b.input) &&
-    JSON.stringify(a.questions) === JSON.stringify(b.questions)
-  )
+  if (a.model !== b.model || !sameInput(a.input, b.input)) return false
+  if (a.questions === b.questions) return true
+  let row = questionComparisons.get(a.questions)
+  const cached = row?.get(b.questions)
+  if (cached !== undefined) return cached
+  const same = sameJson(a.questions, b.questions)
+  if (!row) {
+    row = new WeakMap()
+    questionComparisons.set(a.questions, row)
+  }
+  row.set(b.questions, same)
+  return same
+}
+
+class PromptState {
+  prompt!: Prompt
+  idValid = $derived(promptIdValid(this.prompt.id))
+  issue = $derived(promptIssue(this.prompt))
+  question = $derived(questionOf(this.prompt))
+
+  constructor(prompt: Prompt) {
+    this.prompt = prompt
+  }
 }
 
 export class Notebook {
@@ -109,11 +155,66 @@ export class Notebook {
     if (showSample) this.sample = exampleRun(draft)
   }
 
+  private promptStateMap = new WeakMap<Prompt, PromptState>()
+  private promptStates = $derived.by(() => {
+    const prompts = this.draft.prompts
+    const states: PromptState[] = []
+    for (let i = 0; i < prompts.length; i++) {
+      const prompt = prompts[i]
+      let state = this.promptStateMap.get(prompt)
+      if (!state) {
+        state = new PromptState(prompt)
+        this.promptStateMap.set(prompt, state)
+      }
+      states.push(state)
+    }
+    return states
+  })
+  private questionsCache:
+    | { ids: string[]; questions: Question[]; map: Record<string, Question> }
+    | undefined
+
+  private draftPayload(): Payload | null {
+    const { text, files, prompts } = this.draft
+    if (!text.trim() && !files.length) return null
+    if (prompts.length < 1 || prompts.length > 1000) return null
+    const states = this.promptStates
+    const ids = new Set<string>()
+    const keys: string[] = []
+    const questions: Question[] = []
+    for (let i = 0; i < states.length; i++) {
+      const state = states[i]
+      const prompt = state.prompt
+      if (!state.idValid) return null
+      const id = prompt.id
+      if (ids.has(id)) return null
+      ids.add(id)
+      if (state.issue) return null
+      keys.push(id)
+      questions.push(state.question)
+    }
+    const mediaIssue = decisionMediaError(this.decisionModel, files)
+    if (mediaIssue) return null
+    const input = inputOf(text, files)
+    let map: Record<string, Question>
+    const cached = this.questionsCache
+    if (
+      cached &&
+      cached.questions.length === questions.length &&
+      cached.ids.every((id, i) => id === keys[i] && cached.questions[i] === questions[i])
+    ) {
+      map = cached.map
+    } else {
+      map = Object.fromEntries(keys.map((id, i) => [id, questions[i]]))
+      this.questionsCache = { ids: keys, questions, map }
+    }
+    return { model: this.decisionModel, input, questions: map }
+  }
+
   request = $derived.by(() => {
     try {
-      if (!this.jsonEdited) return payloadOf(this.draft, this.decisionModel)
-      const { scenario, model } = readDecisionPayload(this.json, this.draft.name)
-      return payloadOf(scenario, model)
+      if (!this.jsonEdited) return this.draftPayload()
+      return decodeDecisionPayload(this.json, this.draft.name).payload
     } catch {
       return null
     }
@@ -130,6 +231,15 @@ export class Notebook {
   changed = $derived(
     !!this.selected && (!this.request || !equalRequest(this.request, this.selected.payload)),
   )
+  duplicateIds = $derived.by(() => {
+    const seen = new Set<string>()
+    const duplicates = new Set<string>()
+    for (const prompt of this.draft.prompts) {
+      if (seen.has(prompt.id)) duplicates.add(prompt.id)
+      else seen.add(prompt.id)
+    }
+    return duplicates
+  })
 
   openJson() {
     try {
@@ -213,6 +323,71 @@ export class Notebook {
   }
 }
 
+// Lê cada folha do estado reativo para o efeito de autosave acompanhar mudanças,
+// sem clonar o rascunho inteiro a cada tecla (o snapshot acontece ao serializar).
+function trackPrompt(prompt: Prompt): void {
+  void prompt.id
+  void prompt.type
+  void prompt.instructions
+  void prompt.yes
+  void prompt.no
+  for (const level of prompt.levels) void level
+  for (const option of prompt.options) {
+    void option.label
+    void option.description
+  }
+}
+
+function trackDraft(draft: Scenario, deep: boolean): void {
+  void draft.name
+  // No editor JSON o rascunho não é editado em profundidade; aplicar troca a
+  // referência de draft (observada pelo efeito), então basta acompanhar o nome.
+  if (!deep) return
+  void draft.text
+  for (const file of draft.files) {
+    void file.name
+    void file.type
+    void file.mime_type
+    void file.data
+  }
+  for (const prompt of draft.prompts) trackPrompt(prompt)
+}
+
+function trackContext(input: Payload['input'] | undefined): void {
+  if (!input || typeof input === 'string') return
+  for (const part of input) {
+    if (part.type === 'text') void part.text
+    else {
+      void part.type
+      void part.mime_type
+      void part.data
+    }
+  }
+}
+
+function trackEmbedding(draft: Studio['embedding']): void {
+  void draft.model
+  void draft.query
+  void draft.dimensions
+  for (const item of draft.items) void item
+}
+
+function trackBench(state: BenchState): void {
+  void state.model
+  void state.suite.format
+  void state.suite.name
+  void state.suite.questions
+  for (const item of state.suite.cases) {
+    void item.id
+    void item.input
+    for (const key in item.expected) {
+      void item.expected[key]
+    }
+  }
+  void state.run
+  void state.baseline
+}
+
 export class Studio {
   books = $state(examples().map((scenario, i) => new Notebook(scenario, i === 0, i)))
   active = $state(0)
@@ -281,30 +456,35 @@ export class Studio {
   }
 
   captureWorkspace(): Workspace {
+    trackBench(this.bench)
+    trackEmbedding(this.embedding)
     return {
       active: this.active,
-      bench: clone(this.bench),
-      embedding: {
-        model: this.embedding.model,
-        query: this.embedding.query,
-        items: [...this.embedding.items],
-        dimensions: this.embedding.dimensions,
-      },
-      books: this.books.map((book) => ({
-        draft: $state.snapshot(book.draft),
-        decisionModel: book.decisionModel,
-        history: book.history,
-        count: book.count,
-        conversations: book.conversations,
-        textTurns: book.textTurns,
-        textDraft: book.textDraft,
-        textModel: book.textModel,
-        includeScenario: book.includeScenario,
-        chatQuestion: $state.snapshot(book.chatQuestion),
-        useHistory: book.useHistory,
-        chatContext: book.chatContext,
-        ...(book.inputMode === 'json' && { json: { value: book.json, original: book.originalJson } }),
-      })),
+      bench: this.bench,
+      embedding: this.embedding,
+      books: this.books.map((book) => {
+        const deep = book.inputMode !== 'json'
+        trackDraft(book.draft, deep)
+        if (deep) {
+          trackPrompt(book.chatQuestion)
+          trackContext(book.chatContext)
+        }
+        return {
+          draft: book.draft,
+          decisionModel: book.decisionModel,
+          history: book.history,
+          count: book.count,
+          conversations: book.conversations,
+          textTurns: book.textTurns,
+          textDraft: book.textDraft,
+          textModel: book.textModel,
+          includeScenario: book.includeScenario,
+          chatQuestion: book.chatQuestion,
+          useHistory: book.useHistory,
+          chatContext: book.chatContext,
+          ...(book.inputMode === 'json' && { json: { value: book.json, original: book.originalJson } }),
+        }
+      }),
     }
   }
 
@@ -525,7 +705,10 @@ export class Studio {
   askAssistant(session: string, prompt: string, onError: (message: string) => void) {
     return this.request(
       t('studio.askingAssistant'),
-      (id) => generateText(id, session, ASSISTANT_MODEL, [{ role: 'user', content: prompt }]),
+      async (id) => {
+        const { ASSISTANT_MODEL } = await import('./assistant')
+        return generateText(id, session, ASSISTANT_MODEL, [{ role: 'user', content: prompt }])
+      },
       onError,
     )
   }
@@ -685,6 +868,7 @@ export class Studio {
     const reports = { ...this.mediaReports }
     try {
       await this.request(t('studio.preparingMedia'), async (id) => {
+        const { casePayload } = await import('./multimodal')
         for (const test of cases) delete reports[test.id]
         this.mediaReports = { ...reports }
         for (const [index, test] of cases.entries()) {
@@ -722,6 +906,7 @@ export class Studio {
     if (this.busy) return
     this.loadingFile = true
     try {
+      const { caseScenario } = await import('./multimodal')
       const scenario = await caseScenario(test)
       this.loadingFile = false
       this.create(scenario.name, scenario)

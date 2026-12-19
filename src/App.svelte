@@ -1,3 +1,16 @@
+<script module lang="ts">
+  const loadCompare = () => import('./components/Compare.svelte')
+  const loadConversation = () => import('./components/Conversation.svelte')
+  const loadTextConversation = () => import('./components/TextConversation.svelte')
+  const loadGames = () => import('./components/Games.svelte')
+  const loadMultimodal = () => import('./components/Multimodal.svelte')
+  const loadEmbeddings = () => import('./components/Embeddings.svelte')
+  const loadBench = () => import('./components/Bench.svelte')
+  const loadDocs = () => import('./components/Docs.svelte')
+  const loadSettings = () => import('./components/Settings.svelte')
+  const loadAssistant = () => import('./components/AssistantPopup.svelte')
+</script>
+
 <script lang="ts">
   import { onMount } from 'svelte'
   import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -8,19 +21,15 @@
   import Toolbar from './components/Toolbar.svelte'
   import Editor from './components/Editor.svelte'
   import Results from './components/Results.svelte'
-  import Compare from './components/Compare.svelte'
-  import Conversation from './components/Conversation.svelte'
-  import Settings from './components/Settings.svelte'
-  import TextConversation from './components/TextConversation.svelte'
-  import Games from './components/Games.svelte'
-  import Embeddings from './components/Embeddings.svelte'
-  import Multimodal from './components/Multimodal.svelte'
-  import Bench from './components/Bench.svelte'
-  import Docs from './components/Docs.svelte'
-  import AssistantPopup from './components/AssistantPopup.svelte'
   import Dialog from './components/Dialog.svelte'
+  import Lazy from './components/Lazy.svelte'
 
   const studio = new Studio()
+  let assistantMounted = $state(false)
+
+  $effect(() => {
+    if (studio.assistantOpen) assistantMounted = true
+  })
 
   $effect(() => {
     const book = studio.book
@@ -116,32 +125,34 @@
   {/if}
   {#key studio.book}
     {#if studio.view === 'lab' && studio.labMode === 'games'}
-      <Games {studio} />
+      <Lazy load={loadGames} {studio} />
     {:else if studio.view === 'lab' && studio.labMode === 'media'}
-      <Multimodal {studio} />
+      <Lazy load={loadMultimodal} {studio} />
     {:else if studio.view === 'lab'}
       <div class="workspace lab">
         <Editor {studio} />
         <Results {studio} />
       </div>
     {:else if studio.view === 'compare'}
-      <Compare {studio} />
+      <Lazy load={loadCompare} {studio} />
     {:else if studio.view === 'embeddings'}
-      <Embeddings {studio} />
+      <Lazy load={loadEmbeddings} {studio} />
     {:else if studio.view === 'bench'}
-      <Bench {studio} />
+      <Lazy load={loadBench} {studio} />
     {:else if studio.view === 'docs'}
-      <Docs />
+      <Lazy load={loadDocs} />
     {:else if studio.chatMode === 'decisions'}
-      <Conversation {studio} />
+      <Lazy load={loadConversation} {studio} />
     {:else}
-      <TextConversation {studio} />
+      <Lazy load={loadTextConversation} {studio} />
     {/if}
   {/key}
 </main>
 
-<AssistantPopup {studio} />
-{#if studio.modal}<Settings {studio} />{/if}
+{#if studio.assistantOpen || assistantMounted}
+  <Lazy load={loadAssistant} {studio} />
+{/if}
+{#if studio.modal}<Lazy load={loadSettings} {studio} />{/if}
 {#if studio.workspace.pending}
   <Dialog title={t('app.openWorkspaceTitle')} close={() => (studio.workspace.pending = undefined)}>
     <p>

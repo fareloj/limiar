@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DEFAULT_LOCALE,
   LOCALES,
   STORAGE_KEY,
+  formatDateTime,
   formatNumber,
   getLocale,
+  intlLocale,
   isLocale,
   resolveLocale,
   setLocale,
@@ -246,5 +248,251 @@ describe('textos e formatação em inglês', () => {
     })
     expect(output.detail).toBe('2 vectors · 4,096 dimensions · 100 ms')
     expect(output.rows).toEqual(['Text 1 · cosine 1'])
+  })
+})
+
+describe('carregamento sob demanda dos dicionários', () => {
+  function browserGlobals(stored: string | null = null, language = 'pt-BR') {
+    const storage = new Map<string, string>()
+    if (stored !== null) storage.set(STORAGE_KEY, stored)
+    const documentElement = { lang: '' }
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => void storage.set(key, value),
+    })
+    vi.stubGlobal('document', { documentElement })
+    vi.stubGlobal('navigator', { language })
+    return { storage, documentElement }
+  }
+
+  function cleanupFreshI18n() {
+    vi.unstubAllGlobals()
+    vi.doUnmock('../src/lib/locales/en')
+    vi.resetModules()
+  }
+
+  it('detecta o idioma inicial e carrega somente o dicionário ativo antes do uso', async () => {
+    vi.resetModules()
+    const { documentElement } = browserGlobals(null, 'en-US')
+    try {
+      const i18n = await import('../src/lib/i18n')
+      expect(i18n.getLocale()).toBe('en')
+      expect(documentElement.lang).toBe('en')
+      expect(i18n.isLocaleLoaded('en')).toBe(false)
+      expect(i18n.isLocaleLoaded('pt-BR')).toBe(false)
+      expect(await i18n.loadLocale('en')).toBe(true)
+      expect(i18n.isLocaleLoaded('en')).toBe(true)
+      expect(i18n.isLocaleLoaded('pt-BR')).toBe(false)
+      expect(i18n.t('results.ready')).toBe('Ready to evaluate')
+      expect(await i18n.loadLocale('en')).toBe(true)
+      expect(await i18n.loadLocale('es')).toBe(false)
+    } finally {
+      cleanupFreshI18n()
+    }
+  })
+
+  it('respeita a preferência salva sobre o idioma do navegador', async () => {
+    vi.resetModules()
+    const { storage, documentElement } = browserGlobals('pt-BR', 'en-US')
+    try {
+      const i18n = await import('../src/lib/i18n')
+      expect(i18n.getLocale()).toBe('pt-BR')
+      expect(documentElement.lang).toBe('pt-BR')
+      expect(await i18n.loadLocale('pt-BR')).toBe(true)
+      expect(i18n.t('results.ready')).toBe('Pronto para avaliar')
+      expect(storage.get(STORAGE_KEY)).toBe('pt-BR')
+    } finally {
+      cleanupFreshI18n()
+    }
+  })
+
+  it('carrega o dicionário ausente ao trocar de idioma, atualiza a interface e persiste', async () => {
+    vi.resetModules()
+    const { storage, documentElement } = browserGlobals(null, 'pt-BR')
+    try {
+      const i18n = await import('../src/lib/i18n')
+      expect(i18n.getLocale()).toBe('pt-BR')
+      expect(i18n.isLocaleLoaded('en')).toBe(false)
+      expect(await i18n.loadLocale('pt-BR')).toBe(true)
+      const changes: [string, string][] = []
+      i18n.onLocaleChange((previous, next) => changes.push([previous, next]))
+      const switched = new Promise<void>((resolve) => {
+        i18n.onLocaleChange(() => resolve())
+      })
+      expect(i18n.setLocale('en')).toBe(true)
+      expect(i18n.getLocale()).toBe('pt-BR')
+      expect(i18n.t('results.ready')).toBe('Pronto para avaliar')
+      expect(storage.get(STORAGE_KEY)).toBeUndefined()
+      await switched
+      expect(i18n.getLocale()).toBe('en')
+      expect(i18n.isLocaleLoaded('en')).toBe(true)
+      expect(i18n.t('results.ready')).toBe('Ready to evaluate')
+      expect(storage.get(STORAGE_KEY)).toBe('en')
+      expect(documentElement.lang).toBe('en')
+      expect(changes).toEqual([['pt-BR', 'en']])
+    } finally {
+      cleanupFreshI18n()
+    }
+  })
+
+  it('cancela a troca pendente se o usuário voltar ao idioma atual', async () => {
+    vi.resetModules()
+    const { storage, documentElement } = browserGlobals(null, 'pt-BR')
+    try {
+      const i18n = await import('../src/lib/i18n')
+      expect(await i18n.loadLocale('pt-BR')).toBe(true)
+      const changes: string[] = []
+      i18n.onLocaleChange((_, next) => changes.push(next))
+      expect(i18n.setLocale('en')).toBe(true)
+      expect(i18n.setLocale('pt-BR')).toBe(false)
+      expect(await i18n.loadLocale('en')).toBe(true)
+      await Promise.resolve()
+      expect(i18n.getLocale()).toBe('pt-BR')
+      expect(changes).toEqual([])
+      expect(storage.get(STORAGE_KEY)).toBeUndefined()
+      expect(documentElement.lang).toBe('pt-BR')
+    } finally {
+      cleanupFreshI18n()
+    }
+  })
+
+  it('mantém o idioma anterior e permite tentar de novo quando o chunk falha', async () => {
+    vi.resetModules()
+    vi.doMock('../src/lib/locales/en', () => {
+      throw new Error('offline')
+    })
+    const { storage, documentElement } = browserGlobals(null, 'pt-BR')
+    try {
+      const i18n = await import('../src/lib/i18n')
+      expect(await i18n.loadLocale('pt-BR')).toBe(true)
+      const changes: string[] = []
+      i18n.onLocaleChange((_, next) => changes.push(next))
+      expect(i18n.setLocale('en')).toBe(true)
+      expect(await i18n.loadLocale('en')).toBe(false)
+      expect(i18n.getLocale()).toBe('pt-BR')
+      expect(i18n.t('results.ready')).toBe('Pronto para avaliar')
+      expect(storage.get(STORAGE_KEY)).toBeUndefined()
+      expect(documentElement.lang).toBe('pt-BR')
+      expect(changes).toEqual([])
+      vi.doUnmock('../src/lib/locales/en')
+      vi.resetModules()
+      expect(i18n.setLocale('en')).toBe(true)
+      expect(await i18n.loadLocale('en')).toBe(true)
+      await Promise.resolve()
+      expect(i18n.getLocale()).toBe('en')
+      expect(i18n.t('results.ready')).toBe('Ready to evaluate')
+      expect(storage.get(STORAGE_KEY)).toBe('en')
+      expect(documentElement.lang).toBe('en')
+      expect(changes).toEqual(['en'])
+    } finally {
+      cleanupFreshI18n()
+    }
+  })
+})
+
+describe('cache de formatação e modelos', () => {
+  const locales = ['en', 'pt-BR'] as const
+
+  it('mantém o Intl.NumberFormat idêntico ao original por idioma e opções', () => {
+    const optionsList: (Intl.NumberFormatOptions | undefined)[] = [
+      undefined,
+      { style: 'percent', maximumFractionDigits: 2 },
+      { maximumFractionDigits: 3 },
+      { minimumFractionDigits: 3, maximumFractionDigits: 3 },
+      { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+      { maximumFractionDigits: 2 },
+      { maximumFractionDigits: 0 },
+      { useGrouping: false },
+      { style: 'currency', currency: 'USD' },
+      { style: 'currency', currency: 'BRL' },
+      { style: 'currency', currency: 'EUR', minimumFractionDigits: 0 },
+      { notation: 'compact', maximumFractionDigits: 1 },
+    ]
+    const values = [0, 0.995, 0.004, 1.055, 1536, 4096, 1234567.89, -42.5]
+    for (const locale of locales) {
+      const tag = intlLocale(locale)
+      for (const options of optionsList) {
+        for (const value of values) {
+          expect(
+            formatNumber(value, options, locale),
+            `${locale} ${JSON.stringify(options)} ${value}`,
+          ).toBe(value.toLocaleString(tag, options))
+        }
+      }
+    }
+    expect(
+      formatNumber(0.995, { style: 'percent', maximumFractionDigits: 2 }, 'en'),
+    ).toBe('99.5%')
+    expect(
+      formatNumber(0.995, { style: 'percent', maximumFractionDigits: 2 }, 'pt-BR'),
+    ).toBe('99,5%')
+    expect(formatNumber(1536, undefined, 'en')).toBe('1,536')
+    expect(formatNumber(1536, undefined, 'pt-BR')).toBe('1.536')
+    expect(formatNumber(1.055, { maximumFractionDigits: 3 }, 'en')).toBe('1.055')
+    expect(formatNumber(1.055, { maximumFractionDigits: 3 }, 'pt-BR')).toBe('1,055')
+    expect(
+      formatNumber(1234.5, { maximumFractionDigits: 1, minimumFractionDigits: 1 }, 'en'),
+    ).toBe('1,234.5')
+    expect(
+      formatNumber(1234.5, { minimumFractionDigits: 1, maximumFractionDigits: 1 }, 'pt-BR'),
+    ).toBe('1.234,5')
+    setLocale('en')
+    expect(formatNumber(1536)).toBe('1,536')
+    setLocale('pt-BR')
+    expect(formatNumber(1536)).toBe('1.536')
+  })
+
+  it('mantém o Intl.DateTimeFormat idêntico ao original por idioma', () => {
+    const instants = [
+      Date.UTC(2026, 0, 1, 15, 4, 5),
+      Date.UTC(2026, 11, 18, 23, 59, 59),
+      Date.UTC(2024, 1, 29, 12, 0, 0),
+      0,
+    ]
+    for (const locale of locales) {
+      const tag = intlLocale(locale)
+      for (const at of instants) {
+        expect(formatDateTime(at, locale), `${locale} ${at}`).toBe(
+          new Date(at).toLocaleString(tag),
+        )
+      }
+    }
+    setLocale('en')
+    expect(formatDateTime(instants[0])).toBe(new Date(instants[0]).toLocaleString('en-US'))
+    setLocale('pt-BR')
+    expect(formatDateTime(instants[0])).toBe(new Date(instants[0]).toLocaleString('pt-BR'))
+  })
+
+  it('interpola todos os textos exatamente como o replace original', () => {
+    const dictionaries = { en, 'pt-BR': ptBR }
+    const reference = (
+      template: string,
+      params: Record<string, string | number>,
+    ): string =>
+      template.replace(/\{(\w+)\}/g, (match, name: string) =>
+        Object.hasOwn(params, name) ? String(params[name]) : match,
+      )
+    for (const locale of locales) {
+      const dictionary = dictionaries[locale]
+      for (const key of Object.keys(dictionary) as (keyof typeof en)[]) {
+        const template = dictionary[key]
+        expect(translateFor(locale, key), `${locale}/${key}`).toBe(template)
+        const names = [...template.matchAll(/\{(\w+)\}/g)].map((match) => match[1])
+        const params: Record<string, string | number> = {}
+        for (const [index, name] of names.entries()) {
+          params[name] = index === 0 ? 'valor $& {x}' : index === 1 ? 0 : `${locale}-${name}`
+        }
+        expect(translateFor(locale, key, params), `${locale}/${key} params`).toBe(
+          reference(template, params),
+        )
+        expect(translateFor(locale, key, { zzz_missing: 1 }), `${locale}/${key} missing`).toBe(
+          reference(template, { zzz_missing: 1 }),
+        )
+      }
+    }
+    const inherited = Object.create({ value: 'herdado' }) as Record<string, string>
+    expect(translateFor('en', 'results.confidence', inherited)).toBe('{value} confidence')
+    expect(translateFor('pt-BR', 'results.confidence', inherited)).toBe('Confiança de {value}')
   })
 })

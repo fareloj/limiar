@@ -28,10 +28,7 @@
   const questions = $derived(book.draft.prompts)
   const issue = $derived(
     book.invalid
-      ? invalidPrompt(prompt) ||
-          (questions.some((p, i) => i !== index && p.id === prompt.id)
-            ? t('question.idInUse')
-            : '')
+      ? invalidPrompt(prompt) || (book.duplicateIds.has(prompt.id) ? t('question.idInUse') : '')
       : '',
   )
   const count = $derived(

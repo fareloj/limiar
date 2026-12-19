@@ -103,6 +103,41 @@ test('detecta inglês, troca o idioma no cabeçalho e persiste a preferência', 
     .toBe('en')
 })
 
+test('carrega só o dicionário ativo e busca o outro idioma ao trocar', async ({ page }) => {
+  const requested: string[] = []
+  page.on('request', (request) => {
+    const match = new URL(request.url()).pathname.match(/\/locales\/(en|pt-BR)\.ts$/)
+    if (match) requested.push(match[1])
+  })
+  await openDesktop(page)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect.poll(() => requested.includes('en')).toBe(true)
+  expect(requested).not.toContain('pt-BR')
+  await chooseLanguage(page, 'Português (Brasil)')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
+  await expect.poll(() => requested.includes('pt-BR')).toBe(true)
+})
+
+test('mantém o idioma atual quando o chunk do novo idioma falha', async ({ page }) => {
+  await openDesktop(page)
+  await page.route('**/src/lib/locales/pt-BR.ts*', (route) => route.abort())
+  const failed = page.waitForEvent('requestfailed', (request) =>
+    request.url().includes('/src/lib/locales/pt-BR.ts'),
+  )
+  await chooseLanguage(page, 'Português (Brasil)')
+  await failed
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByRole('button', { name: 'Language · EN' })).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('limiar.locale')))
+    .toBeNull()
+  await page.unroute('**/src/lib/locales/pt-BR.ts*')
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)))
+  await chooseLanguage(page, 'Português (Brasil)')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
+  await expect(page.getByRole('button', { name: 'Idioma · PT' })).toBeVisible()
+})
+
 test('troca conteúdo de exemplo intacto e formata números por idioma', async ({ page }) => {
   await openDesktop(page)
   await expect(page.getByLabel('Shared input')).toHaveValue(/charged twice/)

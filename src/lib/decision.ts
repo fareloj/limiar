@@ -126,9 +126,14 @@ export function emptyScenario(name = t('decision.newScenario')): Scenario {
   return { name, text: '', files: [], prompts: [newPrompt('noul', t('decision.firstPromptId'))] }
 }
 
-export function invalidPrompt(p: Prompt, ids?: Set<string>): string {
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(p.id)) return t('decision.error.invalidId')
-  if (ids?.has(p.id)) return t('decision.error.duplicateId')
+const promptIdPattern = /^[A-Za-z0-9_-]{1,64}$/
+
+export function promptIdValid(id: string): boolean {
+  return promptIdPattern.test(id)
+}
+
+// Validação do conteúdo da pergunta sem ID/duplicidade; permite memoizar por pergunta.
+export function promptIssue(p: Prompt): string {
   if (!p.instructions.trim()) return t('decision.error.emptyQuestion')
   if (p.type === 'choice') {
     if (p.options.length < 2 || p.options.length > 255) return t('decision.error.choiceCount')
@@ -147,6 +152,12 @@ export function invalidPrompt(p: Prompt, ids?: Set<string>): string {
   )
     return t('decision.error.levels')
   return ''
+}
+
+export function invalidPrompt(p: Prompt, ids?: Set<string>): string {
+  if (!promptIdPattern.test(p.id)) return t('decision.error.invalidId')
+  if (ids?.has(p.id)) return t('decision.error.duplicateId')
+  return promptIssue(p)
 }
 
 export function questionOf(p: Prompt): Question {
@@ -330,10 +341,10 @@ export function parsePayload(json: string, name: string): Scenario {
   return readDecisionPayload(json, name).scenario
 }
 
-export function readDecisionPayload(
+export function decodeDecisionPayload(
   json: string,
   name: string,
-): { scenario: Scenario; model: DecisionModel } {
+): { scenario: Scenario; model: DecisionModel; payload: Payload } {
   let src: unknown
   try {
     src = JSON.parse(json)
@@ -381,21 +392,42 @@ export function readDecisionPayload(
     if (scenario.files.reduce((sum, f) => sum + byteSize(f.data), 0) > FILE_LIMIT)
       throw Error(t('decision.error.attachmentLimit'))
   }
-  payloadOf(scenario, src.model)
-  return { scenario, model: src.model }
+  const payload = payloadOf(scenario, src.model)
+  return { scenario, model: src.model, payload }
 }
 
-export const percent = (value: number) =>
-  formatNumber(value, { style: 'percent', maximumFractionDigits: 2 })
-export const decimal = (value: number) => formatNumber(value, { maximumFractionDigits: 3 })
+export function readDecisionPayload(
+  json: string,
+  name: string,
+): { scenario: Scenario; model: DecisionModel } {
+  const { scenario, model } = decodeDecisionPayload(json, name)
+  return { scenario, model }
+}
+
+const percentFormat: Intl.NumberFormatOptions = {
+  style: 'percent',
+  maximumFractionDigits: 2,
+}
+const decimalFormat: Intl.NumberFormatOptions = { maximumFractionDigits: 3 }
+const timeFormats = new Map<string, Intl.DateTimeFormat>()
+
+export const percent = (value: number) => formatNumber(value, percentFormat)
+export const decimal = (value: number) => formatNumber(value, decimalFormat)
 export const duration = (ms: number) => (ms < 1000 ? ms + ' ms' : decimal(ms / 1000) + ' s')
 export const tokens = (r: Run) => r.response.usage?.input_tokens ?? r.response.usage?.total_input_tokens
-export const time = (at: number) =>
-  new Date(at).toLocaleTimeString(intlLocale(), {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
+export const time = (at: number) => {
+  const locale = intlLocale()
+  let format = timeFormats.get(locale)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+    timeFormats.set(locale, format)
+  }
+  return format.format(new Date(at))
+}
 export const shortError = (e: unknown) => (e instanceof Error ? e.message : String(e))
 export const pretty = (v: unknown) => JSON.stringify(v, null, 2)
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value))

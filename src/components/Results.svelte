@@ -101,28 +101,26 @@
     {#if mode === 'json'}
       <Inspector {run} payload={book.request} />
     {:else if run}
-      {#key run}
-        <div class="answers">
-          {#each Object.entries(run.payload.questions) as [id, q]}
-            {@const a = run.response.answers[id]}
-            <article class={'answer ' + q.type}>
-              <div class="row result-title">
-                <span class={'kind ' + q.type}>{kinds[q.type]}</span>
-                <code class="truncate" title={q.instructions}>{id}</code>
-                {#if a && a.type !== 'refusal' && a.confidence !== undefined}
-                  <span class="end confidence">
-                    {t('results.confidence', { value: percent(a.confidence) })}
-                  </span>
-                {/if}
-              </div>
-              {#if book.changed}<p class="previous">{q.instructions}</p>{/if}
-              {#if a}<AnswerGraphic question={q} answer={a} />{:else}<p class="hint">
-                  {t('results.noAnswer')}
-                </p>{/if}
-            </article>
-          {/each}
-        </div>
-      {/key}
+      <div class="answers">
+        {#each Object.entries(run.payload.questions) as [id, q] (id)}
+          {@const a = run.response.answers[id]}
+          <article class={'answer ' + q.type}>
+            <div class="row result-title">
+              <span class={'kind ' + q.type}>{kinds[q.type]}</span>
+              <code class="truncate" title={q.instructions}>{id}</code>
+              {#if a && a.type !== 'refusal' && a.confidence !== undefined}
+                <span class="end confidence">
+                  {t('results.confidence', { value: percent(a.confidence) })}
+                </span>
+              {/if}
+            </div>
+            {#if book.changed}<p class="previous">{q.instructions}</p>{/if}
+            {#if a}<AnswerGraphic question={q} answer={a} />{:else}<p class="hint">
+                {t('results.noAnswer')}
+              </p>{/if}
+          </article>
+        {/each}
+      </div>
     {:else}
       <div class="blank">
         <svg width="120" height="70" viewBox="0 0 120 70" aria-hidden="true">

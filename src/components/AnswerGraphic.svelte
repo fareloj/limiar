@@ -3,7 +3,11 @@
   import { t } from '../lib/i18n'
   import Dots from './Dots.svelte'
   let { answer: a, question: q }: { answer: Answer; question: Question } = $props()
-  let highlight = $state<string | null>(null)
+  let marked = $state.raw<{ answer: Answer; label: string } | null>(null)
+  const highlight = $derived(marked?.answer === a ? marked.label : null)
+  const mark = (label: string | null) => {
+    marked = label === null ? null : { answer: a, label }
+  }
   const options = $derived(
     a.type === 'choice' ? Object.entries(a.probabilities).sort((x, y) => y[1] - x[1]) : [],
   )
@@ -27,11 +31,11 @@
             class="bar-row"
             class:winner={label === a.choice}
             class:inspecting={active === label}
-            onpointerenter={() => (highlight = label)}
-            onpointerleave={() => (highlight = null)}
-            onfocus={() => (highlight = label)}
-            onblur={() => (highlight = null)}
-            onclick={() => (highlight = label)}
+            onpointerenter={() => mark(label)}
+            onpointerleave={() => mark(null)}
+            onfocus={() => mark(label)}
+            onblur={() => mark(null)}
+            onclick={() => mark(label)}
             aria-label={label + ' · ' + percent(p) + ' · ' + t('answer.viewInDots')}
             title={label + ' · ' + percent(p) + (q.criteria[label] ? ' · ' + q.criteria[label] : '')}
           >

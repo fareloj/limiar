@@ -21,6 +21,12 @@ describe('Workspace', () => {
     const state: Workspace = {
       active: 0,
       bench,
+      embedding: {
+        model: 'qwen3-embedding-8b',
+        query: 'consulta',
+        items: ['texto 1', 'texto 2'],
+        dimensions: null,
+      },
       books: [
         {
           draft,
@@ -46,9 +52,16 @@ describe('Workspace', () => {
     expect(decoded.books[0].history[0].payload).toEqual(run.payload)
     expect(decoded.books[0].json?.value).toBe('{incompleto')
     expect(decoded.bench?.baseline).toEqual(bench.baseline)
+    expect(decoded.embedding).toEqual(state.embedding)
     const bad = JSON.parse(encoded)
     bad.blobs = []
     expect(() => decodeWorkspace(JSON.stringify(bad))).toThrow(/dados inválidos/)
+    const badEmbedding = JSON.parse(encoded)
+    badEmbedding.data.embedding = { ...state.embedding, dimensions: 1024 }
+    expect(() => decodeWorkspace(JSON.stringify(badEmbedding))).toThrow(/dimensão nativa/)
+    const legacy = JSON.parse(encoded)
+    delete legacy.data.embedding
+    expect(decodeWorkspace(JSON.stringify(legacy)).embedding).toBeUndefined()
   })
 })
 

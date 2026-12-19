@@ -338,6 +338,43 @@
   }
 }
 
+.dimension-control {
+  gap: 8px;
+  align-items: center;
+  color: var(--secondary);
+  font-size: 0.88rem;
+  font-weight: 620;
+}
+.dimension-control .select-trigger {
+  min-width: 92px;
+}
+.dimension-note {
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--wash);
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.embedding-context {
+  margin-top: 8px;
+}
+.embedding-endpoint-row {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+.embedding-endpoint-row .embedding-endpoint {
+  margin-top: 0;
+}
+.embedding-endpoint-row .hint {
+  font-size: 0.72rem;
+}
+.inspect-vector .select-trigger {
+  min-width: 118px;
+}
 @media (max-width: 420px) {
   .app-header nav button svg {
     display: none;

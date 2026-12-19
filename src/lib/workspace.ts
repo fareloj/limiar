@@ -13,6 +13,7 @@ import {
 } from './decision'
 import { isDecisionModel, type DecisionModel } from './models'
 import { readBenchState, type BenchState } from './bench'
+import { readEmbeddingDraft, type EmbeddingDraft } from './embedding'
 
 export type TextTurn = TextReply & { question: string; model: TextModel }
 export type WorkspaceBook = {
@@ -31,7 +32,12 @@ export type WorkspaceBook = {
   json?: { value: string; original: string }
 }
 
-export type Workspace = { books: WorkspaceBook[]; active: number; bench?: BenchState }
+export type Workspace = {
+  books: WorkspaceBook[]
+  active: number
+  bench?: BenchState
+  embedding?: EmbeddingDraft
+}
 export const MAX_WORKSPACE_BYTES = 64 * 1024 * 1024
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -254,5 +260,6 @@ export function decodeWorkspace(document: string): Workspace {
     books: root.data.books.map(readBook),
     active: root.data.active,
     ...(root.data.bench !== undefined && { bench: readBenchState(root.data.bench, validExecution) }),
+    ...(root.data.embedding !== undefined && { embedding: readEmbeddingDraft(root.data.embedding) }),
   }
 }

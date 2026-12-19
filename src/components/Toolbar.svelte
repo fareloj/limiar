@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    BookOpen,
     ChartColumn,
     Check,
     ChevronDown,
@@ -23,9 +24,10 @@
   import Menu from './Menu.svelte'
   import WorkspaceMenu from './WorkspaceMenu.svelte'
   import { textModels } from '../lib/api'
+  import { embeddingModels } from '../lib/embedding'
   import { DEFAULT_DECISION, decisionModels } from '../lib/models'
   let { studio }: { studio: Studio } = $props()
-  const fixedGemini = $derived(studio.view === 'lab' && studio.labMode !== 'editor')
+  const fixedGemini = $derived(studio.view === 'lab' && studio.labMode === 'media')
   const model = $derived(decisionModels[fixedGemini ? DEFAULT_DECISION : studio.book.decisionModel])
   const links = [
     { id: 'lab', name: 'Laboratório', icon: FlaskConical },
@@ -33,6 +35,7 @@
     { id: 'chat', name: 'Conversa', icon: MessageSquare },
     { id: 'embeddings', name: 'Embeddings', icon: Layers3 },
     { id: 'bench', name: 'Bancada', icon: ListChecks },
+    { id: 'docs', name: 'Docs', icon: BookOpen },
   ] as const
   function go(view: View) {
     studio.navigate(view)
@@ -100,6 +103,8 @@
     <h1>Embeddings</h1>
   {:else if studio.view === 'bench'}
     <h1>Bancada</h1>
+  {:else if studio.view === 'docs'}
+    <h1>Docs</h1>
   {:else}
     <h1>
       <Menu
@@ -197,22 +202,30 @@
     </div>
   {/if}
   {#if studio.view === 'embeddings'}
-    <span class="button model end embedding-model">
-      <Layers3 size={17} />Gemini Embedding 2 <span class="provider">via OpenCode Go</span>
-    </span>
-  {:else if studio.view === 'bench'}
-    <span class="button model end embedding-model">
-      {decisionModels[studio.bench.model].name} <span class="provider">via OpenCode Go</span>
-    </span>
+    <button
+      class="button model end embedding-model"
+      disabled={studio.busy}
+      onclick={() => (studio.modal = 'embedding-models')}
+      aria-label={embeddingModels[studio.embedding.model].name + ' via OpenCode Go · Modelos de embedding'}
+      title="Modelos de embedding"
+    >
+      <Layers3 size={17} />{embeddingModels[studio.embedding.model].name} <span class="provider"
+        >via OpenCode Go</span
+      >
+    </button>
   {:else if studio.view === 'chat' && studio.chatMode === 'text'}
-    <label class="button model text-model">
-      <span class="sr">Modelo da conversa</span>
-      <select bind:value={studio.book.textModel} disabled={studio.busy} aria-label="Modelo da conversa">
-        {#each Object.entries(textModels) as [id, name]}<option value={id}>{name}</option>{/each}
-      </select>
-      <span class="provider">via OpenCode Go</span>
-    </label>
-  {:else}
+    <button
+      class="button model text-model"
+      disabled={studio.busy}
+      onclick={() => (studio.modal = 'text-models')}
+      aria-label={textModels[studio.book.textModel] + ' via OpenCode Go · Modelos de conversa'}
+      title="Modelos de conversa"
+    >
+      <TextCursorInput size={17} />{textModels[studio.book.textModel]} <span class="provider"
+        >via OpenCode Go</span
+      >
+    </button>
+  {:else if studio.view !== 'bench'}
     <button
       class="button model"
       class:end={studio.view === 'compare'}

@@ -135,6 +135,7 @@ test('confirma um único lote de embeddings e exibe o resultado no popup estreit
   await button(page, 'Ajuda com IA').click()
   await ask(page, {
     kind: 'draft_embeddings',
+    model: 'gemini-embedding-2',
     dimensions: 768,
     query: 'estorno',
     items: ['reembolso', 'senha'],
@@ -144,8 +145,17 @@ test('confirma um único lote de embeddings e exibe o resultado no popup estreit
   expect((await requests(page)).embeddings).toHaveLength(0)
   await panel.getByRole('button', { name: 'Aplicar e executar' }).click()
   const result = panel.getByRole('region', { name: 'Resultado do teste' })
+  await expect(result).toContainText('Gemini Embedding 2')
   await expect(result).toContainText('3 vetores · 768 dimensões')
   expect((await requests(page)).embeddings).toEqual([['estorno', 'reembolso', 'senha']])
+  expect((await requests(page)).embeddingCalls).toEqual([
+    {
+      model: 'gemini-embedding-2',
+      input: ['estorno', 'reembolso', 'senha'],
+      dimensions: 768,
+      returned: 768,
+    },
+  ])
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(720)
   await panel.getByRole('button', { name: 'Abrir resultado' }).click()
   await expect(panel).toHaveCount(0)

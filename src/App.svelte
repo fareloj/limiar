@@ -15,6 +15,7 @@
   import Embeddings from './components/Embeddings.svelte'
   import Multimodal from './components/Multimodal.svelte'
   import Bench from './components/Bench.svelte'
+  import Docs from './components/Docs.svelte'
   import AssistantPopup from './components/AssistantPopup.svelte'
   import Dialog from './components/Dialog.svelte'
 
@@ -72,6 +73,7 @@
       studio.modal ||
       document.querySelector('dialog:modal') ||
       studio.view === 'bench' ||
+      studio.view === 'docs' ||
       (studio.view === 'lab' && studio.labMode !== 'editor')
     )
       return
@@ -124,6 +126,8 @@
       <Embeddings {studio} />
     {:else if studio.view === 'bench'}
       <Bench {studio} />
+    {:else if studio.view === 'docs'}
+      <Docs />
     {:else if studio.chatMode === 'decisions'}
       <Conversation {studio} />
     {:else}

@@ -1,10 +1,16 @@
-import { MODEL, type Answer, type Execution, type Payload } from './decision'
+import type { Answer, Execution, Payload } from './decision'
+import { DEFAULT_DECISION, type DecisionModel } from './models'
 
 export type GameChoice = { id: string; label: string; description: string }
 
-export function gameRequest(state: object, instructions: string, options: GameChoice[]): Payload {
+export function gameRequest(
+  state: object,
+  instructions: string,
+  options: GameChoice[],
+  model: DecisionModel = DEFAULT_DECISION,
+): Payload {
   return {
-    model: MODEL,
+    model,
     input: JSON.stringify(state),
     questions: {
       jogada: {
@@ -26,9 +32,9 @@ export type GameMove = {
 
 export function readMove(request: Payload, output: Execution, options: GameChoice[]): GameMove {
   const answer: Answer = output.response.answers.jogada
-  if (answer?.type !== 'choice') throw Error('Gemini ficou sem decisão. Tente novamente.')
+  if (answer?.type !== 'choice') throw Error('O modelo ficou sem decisão. Tente novamente.')
   const choice = options.find((option) => option.id === answer.choice)
-  if (!choice) throw Error('Gemini devolveu uma jogada indisponível. Tente novamente.')
+  if (!choice) throw Error('O modelo devolveu uma jogada indisponível. Tente novamente.')
   return {
     choice,
     alternatives: options

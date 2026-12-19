@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { Execution, Payload } from './decision'
-import type { Dimension, EmbeddingReply } from './embedding'
+import type { EmbeddingModel, EmbeddingReply } from './embedding'
 
 export const desktop = isTauri()
 
@@ -35,5 +35,9 @@ export type TextReply = {
 export const generateText = (requestId: string, sessionId: string, model: TextModel, messages: Message[]) =>
   invoke<TextReply>('generate_text', { requestId, sessionId, model, messages })
 
-export const generateEmbeddings = (requestId: string, input: string[], dimensions: Dimension) =>
-  invoke<EmbeddingReply>('generate_embeddings', { requestId, input, dimensions })
+export const generateEmbeddings = (
+  requestId: string,
+  input: string[],
+  model: EmbeddingModel,
+  dimensions: number | null,
+) => invoke<EmbeddingReply>('generate_embeddings', { requestId, input, model, dimensions })

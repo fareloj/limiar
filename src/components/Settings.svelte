@@ -94,6 +94,7 @@
         <input
           type="password"
           id="api-key"
+          data-initial
           placeholder="Cole a chave aqui"
           autocomplete="off"
           autocapitalize="off"
@@ -123,9 +124,21 @@
     {/if}
     <div class="dialog-actions"><button class="primary" onclick={close}>Concluir</button></div>
   </Dialog>
-{:else if studio.modal === 'model' || studio.modal === 'text-models'}
-  <Dialog title={studio.modal === 'model' ? 'Modelos de decisão' : 'Modelos de conversa'} {close} wide>
-    <ModelCards {studio} {close} mode={studio.modal === 'model' ? 'decision' : 'text'} />
+{:else if studio.modal === 'model' || studio.modal === 'text-models' || studio.modal === 'embedding-models'}
+  <Dialog
+    title={studio.modal === 'model'
+      ? 'Modelos de decisão'
+      : studio.modal === 'text-models'
+        ? 'Modelos de conversa'
+        : 'Modelos de embedding'}
+    {close}
+    wide
+  >
+    <ModelCards
+      {studio}
+      {close}
+      mode={studio.modal === 'model' ? 'decision' : studio.modal === 'text-models' ? 'text' : 'embedding'}
+    />
     <div class="dialog-actions">
       <button class="button" onclick={() => (studio.modal = 'key')}>
         <KeyRound size={16} />Chave da API

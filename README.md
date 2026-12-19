@@ -1,26 +1,34 @@
 # Limiar
 
-Laboratório desktop em português para testar **Gemini Decision 2**, **Gemini Embedding 2** e LLMs pelo **OpenCode Go**. O Tauri 2 abre uma janela própria do Windows. O Rust valida a requisição e faz a chamada HTTPS. A interface em Svelte 5 e TypeScript usa a WebView2 do sistema.
+Laboratório desktop em português para testar modelos de decisão, embeddings e LLMs pelo **OpenCode Go**. O Tauri 2 abre uma janela própria do Windows. O Rust valida a requisição e faz a chamada HTTPS. A interface em Svelte 5 e TypeScript usa a WebView2 do sistema.
 
-## Primeiro teste
+O catálogo inclui **Gemini Decision 2**, **Gemini Decision 1**, **GPT-6 Luna Decision**, **Jev 1.16** e **Jev 1.14**; **Gemini Embedding 2**, **Qwen3 Embedding 8B** e **text-embedding-3-small**; e os LLMs **GLM 5.3 Flash**, **MiMo V2.6 Flash**, **Kimi K3**, **Kimi K3.1 Pro**, **DeepSeek V4.1 Flash** e **Qwen 3.8 Flash**. A aba **Docs** reúne os cards e rankings de todos eles.
 
-1. Abra `Limiar-assistente.exe` na raiz do projeto. Mantenha `limiar.local.json` ao lado do executável para carregar a chave local.
-2. O ponto verde em **Chave da API** informa que a chave foi carregada. Para confirmar o acesso sem avaliar o cenário, use **Verificar acesso**.
-3. Abra **Triagem de chamados**. O selo **Demo · dados simulados** identifica um exemplo estático, inclusive o tempo e os tokens. Abrir o app não consome a cota do Go.
-4. Clique em **Executar** ou pressione **Ctrl+Enter**. A execução substitui a demonstração pelas respostas, probabilidades, tempo de rede e tokens informados pelo provedor. Cada execução envia a entrada, os anexos e todas as perguntas do cenário em uma chamada.
-5. Abra **JSON** em Resultados para alternar entre a resposta da API, o formato do Google e o corpo enviado ao Go. Os cabeçalhos de autenticação ficam fora do inspetor.
+## Baixar e executar
+
+Baixe o `Limiar-assistente.exe` na página de [Releases](https://github.com/fareloj/limiar/releases/latest) — executável portátil para Windows x64, usando a WebView2 do sistema. Para compilar a partir do código, use `scripts/build-windows.ps1`.
+
+O executável não traz chave. Mantenha `limiar.local.json` ao lado dele para carregar a chave local, ou informe a chave em **Chave da API** na janela.
+
+### Primeiro teste
+
+1. O ponto verde em **Chave da API** informa que a chave foi carregada. Para confirmar o acesso sem avaliar o cenário, use **Verificar acesso**.
+2. Abra **Triagem de chamados**. O selo **Demo · dados simulados** identifica um exemplo estático, inclusive o tempo e os tokens. Abrir o app não consome a cota do Go.
+3. Clique em **Executar** ou pressione **Ctrl+Enter**. A execução substitui a demonstração pelas respostas, probabilidades, tempo de rede e tokens informados pelo provedor. Cada execução envia a entrada, os anexos e todas as perguntas do cenário em uma chamada.
+4. Abra **JSON** em Resultados para alternar entre a resposta da API, o formato do Google e o corpo enviado ao Go. Os cabeçalhos de autenticação ficam fora do inspetor.
 
 ## Fluxos de trabalho
 
 | Modo | Como usar |
 | --- | --- |
-| Laboratório | Edite o texto, os IDs, as instruções e os critérios. Clique no nome do cenário para criar, renomear, duplicar, excluir ou abrir outro cenário. No menu de cada pergunta, mude sua posição, duplique-a ou remova-a. Em **Jogos**, enfrente o Gemini Decision 2. |
-| Comparar | Na seta ao lado de **Executar**, escolha 2, 3 ou 5 chamadas sequenciais. Também é possível selecionar duas execuções anteriores do mesmo cenário. O comparador indica mudanças de entrada, pergunta ou critérios. Cada chamada conta separadamente no Go. |
+| Laboratório | Edite o texto, os IDs, as instruções e os critérios. Clique no nome do cenário para criar, renomear, duplicar, excluir ou abrir outro cenário. No menu de cada pergunta, mude sua posição, duplique-a ou remova-a. Em **Jogos**, enfrente o modelo de decisão selecionado no cenário. |
+| Comparar | Na seta ao lado de **Executar**, escolha 2, 3 ou 5 chamadas sequenciais. Também é possível selecionar duas execuções anteriores do mesmo cenário. O comparador indica mudanças de entrada, pergunta, critérios e modelo. Cada chamada conta separadamente no Go. |
 | Conversa | Em **Decisões**, reutilize uma pergunta do cenário ou escreva outra. Em **LLM**, abra **Modelos de conversa** para ver os cards. O Go atende GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash e Qwen 3.8 Flash. **Enter** envia e **Shift+Enter** quebra a linha. |
-| Embeddings | Compare uma consulta com até oito textos usando Gemini Embedding 2. Selecione as dimensões, ordene pelo cosseno e inspecione o vetor completo de qualquer entrada. |
-| Bancada | Monte uma suíte de texto, defina o gabarito e compare a execução com um baseline do mesmo conjunto. |
+| Embeddings | Compare uma consulta com até oito textos usando Gemini Embedding 2, Qwen3 Embedding 8B ou text-embedding-3-small. Escolha o modelo no botão de modelo, selecione as dimensões suportadas, ordene pelo cosseno e inspecione o vetor completo de qualquer entrada. |
+| Bancada | Monte uma suíte de texto, defina o gabarito, escolha o modelo de decisão e compare a execução com um baseline do mesmo conjunto. |
+| Docs | Veja cards de todos os modelos com rankings: LLMs pelo Artificial Analysis Intelligence Index v5.1, embeddings do melhor ao pior e decisões por qualidade e por latência (amostra via OpenCode Go). |
 
-O botão com o modelo de decisão no Laboratório abre os cards de **Gemini Decision 2**, **Jev 1.16** e **GPT 6 Luna Decision**. O modelo selecionado vai no JSON e acompanha o histórico. Os jogos e os casos multimodais usam Gemini Decision 2. [Catálogo do OpenCode Go](https://opencode.ai/inference/go/v1/models).
+O botão com o modelo de decisão no Laboratório abre os cards de **Gemini Decision 2**, **Gemini Decision 1**, **GPT-6 Luna Decision**, **Jev 1.16** e **Jev 1.14**. O modelo selecionado vai no JSON e acompanha o histórico. Os **Jogos** usam o modelo de decisão selecionado no cenário; os casos multimodais fixos continuam usando Gemini Decision 2. Cada modelo aceita um subconjunto de mídias: Gemini Decision 2/1 aceitam texto, imagem, áudio, vídeo e PDF; GPT-6 Luna Decision aceita texto e imagens PNG, JPEG, WebP ou GIF; Jev 1.16/1.14 aceitam texto e imagens PNG ou JPEG. [Catálogo do OpenCode Go](https://opencode.ai/inference/go/v1/models).
 
 ### Ajuda com IA
 
@@ -32,7 +40,7 @@ Em **Dados enviados à ajuda**, você pode incluir o texto e as perguntas do cen
 
 ### Workspace local
 
-Em **Arquivo → Salvar workspace**, escolha onde guardar o JSON versionado. O arquivo contém os cenários, anexos, rascunhos, históricos de decisões e conversas, a suíte e o baseline da Bancada. **Arquivo → Abrir workspace** carrega uma cópia e pede confirmação antes de substituir a sessão atual. O limite por arquivo é 64 MiB. A configuração da API e a credencial ficam fora do workspace.
+Em **Arquivo → Salvar workspace**, escolha onde guardar o JSON versionado. O arquivo contém os cenários, anexos, rascunhos, históricos de decisões e conversas, a suíte e o baseline da Bancada e o rascunho de embeddings (modelo, consulta, textos e dimensões). **Arquivo → Abrir workspace** carrega uma cópia e pede confirmação antes de substituir a sessão atual. O limite por arquivo é 64 MiB. A configuração da API e a credencial ficam fora do workspace.
 
 **Ativar autosave** guarda uma cópia da sessão no diretório de dados do aplicativo no Windows e a restaura ao abrir o Limiar. O arquivo de autosave é JSON em disco. A opção **Desativar autosave** remove essa cópia automática. Arquivos salvos manualmente podem ser reabertos pelo menu Arquivo.
 
@@ -59,20 +67,30 @@ Antes de rodar, o Limiar informa o modelo e a quantidade de chamadas. **Parar Ba
 
 Em **Decisões**, cada turno envia uma pergunta com o contexto atual. Quando o histórico está habilitado, as perguntas e decisões anteriores seguem como texto. Os anexos do contexto acompanham cada turno. Para trocar de contexto, inicie uma nova conversa de decisões.
 
-Em **LLM**, o app usa a mesma chave no endpoint Chat Completions do Go. Cada cenário tem um histórico de texto próprio e um identificador de sessão válido até você iniciar uma nova conversa de texto. O app pode incluir o texto do cenário quando a opção estiver marcada. A resposta aparece inteira quando a chamada termina. [Requisitos do OpenCode Go](https://opencode.ai/docs/console/go/#where-can-i-use-it).
+Em **LLM**, o app usa a mesma chave no Go. GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro e DeepSeek V4.1 Flash usam Chat Completions; Qwen 3.8 Flash usa Messages. Cada cenário tem um histórico de texto próprio e um identificador de sessão válido até você iniciar uma nova conversa de texto. O app pode incluir o texto do cenário quando a opção estiver marcada. A resposta aparece inteira quando a chamada termina. [Requisitos do OpenCode Go](https://opencode.ai/docs/console/go/#where-can-i-use-it).
 
 ### Jogos do laboratório
 
-- **Fuga do Gemini**. Clique em **Iniciar fuga**. Use **WASD**, as setas ou os botões abaixo do tabuleiro para pegar três sinais e abrir a saída. O perseguidor executa a rota escolhida pelo Gemini. A partida termina ao escapar, ao ser alcançado ou após 12 decisões. **Pausar** suspende os movimentos e as chamadas do jogo.
-- **Três em linha**. Você joga com X. O Gemini analisa o tabuleiro e escolhe uma casa livre para O. Ganhe com três marcas em sequência na horizontal, vertical ou diagonal.
+- **Fuga do modelo**. Clique em **Iniciar fuga**. Use **WASD**, as setas ou os botões abaixo do tabuleiro para pegar três sinais e abrir a saída. O perseguidor executa a rota escolhida pelo modelo de decisão selecionado no cenário. A partida termina ao escapar, ao ser alcançado ou após 12 decisões. **Pausar** suspende os movimentos e as chamadas do jogo.
+- **Três em linha**. Você joga com X. O modelo de decisão selecionado analisa o tabuleiro e escolhe uma casa livre para O. Ganhe com três marcas em sequência na horizontal, vertical ou diagonal.
 
-Em ambos, **Inspecionar jogada** mostra o estado enviado e a resposta original da última escolha. Cada jogada do Gemini usa uma chamada ao Go. Quando uma decisão falha, você pode tentar novamente.
+Em ambos, **Inspecionar jogada** mostra o estado enviado e a resposta original da última escolha. Cada jogada usa uma chamada ao Go com o modelo de decisão selecionado. Quando uma decisão falha, você pode tentar novamente.
 
 ### Embeddings
 
-Em **Embeddings**, edite uma consulta e os textos. Selecione 768, 1.536 ou 3.072 dimensões e clique em **Gerar embeddings**. O app envia um lote de strings ao endpoint `POST https://opencode.ai/inference/go/openai/v1/embeddings` com a chave já configurada. O primeiro vetor corresponde à consulta. O Rust ordena os vetores pelo índice devolvido pelo provedor e a interface calcula o cosseno de cada trecho com a consulta. [Endpoint de embeddings do Go](https://opencode.ai/docs/console/go/#embedding-models).
+Em **Embeddings**, edite uma consulta e os textos e escolha o modelo no botão de modelo do topo. O app envia um lote de strings ao endpoint `POST https://opencode.ai/inference/go/openai/v1/embeddings` com a chave já configurada. O primeiro vetor corresponde à consulta. O Rust ordena os vetores pelo índice devolvido pelo provedor, confere o tamanho real e a interface calcula o cosseno de cada trecho com a consulta. [Endpoint de embeddings do Go](https://opencode.ai/docs/console/go/#embedding-models).
 
-O cosseno varia de −1 a 1. Ele descreve proximidade entre vetores e deve ser interpretado junto com o conteúdo e o objetivo da busca. Em **JSON**, confira a requisição e selecione um vetor para copiar seus valores. O painel atual recebe textos. Mídias podem ser testadas no laboratório do Gemini Decision 2.
+| Modelo | Dimensões no app | Observação |
+| --- | --- | --- |
+| `gemini-embedding-2` | 768, 1.536 ou 3.072 | padrão inicial do laboratório |
+| `qwen3-embedding-8b` | 4.096 nativas | não envia `dimensions`; o tamanho real devolvido é exibido |
+| `text-embedding-3-small` | 512 ou 1.536 | o campo `dimensions` encurta o vetor |
+
+O cosseno varia de −1 a 1. Ele descreve proximidade entre vetores e deve ser interpretado junto com o conteúdo e o objetivo da busca. Em **JSON**, confira a requisição (modelo, textos e dimensões solicitadas) e selecione um vetor para copiar seus valores. Se o provedor devolver um tamanho diferente do solicitado, o resultado usa o tamanho real e a tela avisa. Vetores de modelos diferentes não devem ser comparados; trocar o modelo marca o resultado como desatualizado. O painel atual recebe textos.
+
+### Docs e rankings
+
+A aba **Docs** mostra cards de todos os modelos suportados. Os LLMs são ordenados pelo **Artificial Analysis Intelligence Index v5.1**; modelos sem nota no leaderboard consultado aparecem separados. Os embeddings aparecem do melhor ao pior em ordem qualitativa recomendada pelo Limiar. Os modelos de decisão podem ser ordenados por qualidade (ordem qualitativa do Limiar) ou por latência (mais rápido → mais lento). A latência é uma amostra local de aquecimento + mediana de 3 chamadas via OpenCode Go em 18/12/2026; não é um SLA oficial. O OpenCode Go não publica benchmark de qualidade para embeddings ou decisões.
 
 ### Testes multimodais
 
@@ -136,7 +154,7 @@ O adaptador em `src-tauri/src/protocol.rs` converte `input` para `state` e as pa
 POST https://opencode.ai/inference/go/systemone/v1/systemone
 ```
 
-**Verificar acesso** consulta `GET https://opencode.ai/inference/go/v1/usage`. Gemini Decision 2 é o modelo inicial. O Limiar envia o ID escolhido no card do cenário ou no seletor da Bancada. [Catálogo do Go](https://opencode.ai/inference/go/v1/models).
+**Verificar acesso** consulta `GET https://opencode.ai/inference/go/v1/usage`. Gemini Decision 2 é o modelo inicial. O Limiar envia o ID escolhido no card do cenário, no seletor da Bancada ou no modelo selecionado para os Jogos. [Catálogo do Go](https://opencode.ai/inference/go/v1/models).
 
 ## Chave e dados locais
 
@@ -156,7 +174,7 @@ O arquivo opcional `limiar.local.json` informa exclusivamente o caminho absoluto
 
 ## Limites deste MVP
 
-O editor aceita de 1 a 1.000 perguntas. Os IDs têm de 1 a 64 caracteres e podem conter letras ASCII, números, hífen e sublinhado. Escolhas e escalas aceitam de 2 a 255 opções ou níveis. Um cenário pode incluir texto e até 8 MiB de imagens, PDFs, áudios ou vídeos locais. No modo JSON, use no máximo um bloco de texto inicial e depois os blocos de mídia. O Rust limita o corpo da requisição e da resposta a 16 MiB cada. A chamada de decisão tem tempo limite de 75 segundos.
+O editor aceita de 1 a 1.000 perguntas. Os IDs têm de 1 a 64 caracteres e podem conter letras ASCII, números, hífen e sublinhado. Escolhas e escalas aceitam de 2 a 255 opções ou níveis. Um cenário pode incluir texto e até 8 MiB de imagens, PDFs, áudios ou vídeos locais, respeitando o tipo de mídia aceito pelo modelo de decisão escolhido. No modo JSON, use no máximo um bloco de texto inicial e depois os blocos de mídia. O Rust limita o corpo da requisição e da resposta a 16 MiB cada. A chamada de decisão tem tempo limite de 75 segundos.<br>Nos embeddings, cada texto tem até 8 KiB (8.192 bytes UTF-8), com uma consulta e 1 a 8 textos por chamada. O Rust aceita vetores de até 3.072 dimensões para Gemini Embedding 2, 1.536 para text-embedding-3-small e 4.096 para Qwen3 Embedding 8B; o tamanho real devolvido é registrado no resultado. A latência de decisão exibida em Docs é uma amostra local de 3 chamadas por modelo após aquecimento, sujeita à rede e ao provedor; não é um SLA. As ordens de qualidade de embeddings e decisões são qualitativas do Limiar, não benchmarks oficiais do OpenCode Go.
 
 ## Desenvolvimento no Windows x64
 
@@ -206,13 +224,18 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked live_multimodal_cases -
 | --- | --- |
 | `src/App.svelte` e `src/components/` | Janela, controles, gráficos e inspetor |
 | `src/lib/decision.ts` | Formato de autoria, validação e leitura de resultados |
-| `src/lib/studio.svelte.ts` | Cenários, histórico, conversa, cancelamento e repetição |
+| `src/lib/models.ts` | Catálogo dos 5 modelos de decisão, entradas aceitas e validação de mídia |
+| `src/lib/embedding.ts` | Catálogo dos 3 modelos de embedding, dimensões e validação do rascunho |
+| `src/lib/model-docs.ts` | Dados da página Docs: notas do AA Index v5.1, rankings e amostra de latência |
+| `src/lib/studio.svelte.ts` | Cenários, histórico, conversa, embeddings, cancelamento e repetição |
 | `src/lib/api.ts` | Comandos enviados ao Tauri |
-| `src-tauri/src/protocol.rs` | Adaptação do formato do Google para o Go e validação das respostas |
+| `src/components/Select.svelte` | Controle de seleção acessível usado no lugar de `<select>` nativos |
+| `src/components/Docs.svelte` | Página Docs com cards e rankings dos modelos |
+| `src-tauri/src/protocol.rs` | Adaptação do formato do Google para o Go e validação de respostas e mídia por modelo |
 | `src-tauri/src/decisions.rs` | Credencial, cliente HTTPS e comandos nativos |
-| `src-tauri/src/chat.rs` | Conversa de texto com LLM pelo OpenCode Go |
-| `src-tauri/src/embeddings.rs` | Geração e validação de vetores no endpoint de embeddings |
-| `src/lib/games.ts` | Regras dos tabuleiros e contratos para as jogadas do Gemini |
+| `src-tauri/src/chat.rs` | Conversa de texto com LLM pelo OpenCode Go (Chat Completions e Messages) |
+| `src-tauri/src/embeddings.rs` | Geração e validação de vetores dos 3 modelos de embedding |
+| `src/lib/games.ts` | Regras dos tabuleiros e contratos para as jogadas do modelo selecionado |
 
 Para preservar o contexto visual do Impeccable, mantenha `PRODUCT.md`, `DESIGN.md`, `.impeccable/surfaces/` e `.impeccable/design.json` junto com o código e os arquivos de lock. O ícone parte de `app-icon.svg` e foi convertido com o Tauri CLI.
 

@@ -302,7 +302,7 @@ O botão secundário tem fundo branco, borda visível e 15px nas laterais. O bot
 
 O campo comum recebe 11px por 13px de espaço interno. A borda escurece sob o ponteiro e indica o foco pelo halo. Na edição de uma pergunta, a instrução e o identificador mantêm bordas transparentes em repouso. A linha de critérios reúne nome e descrição sob um único contorno. Um erro de pergunta aparece junto ao enunciado.
 
-A etiqueta de tipo (5px por 9px) combina o nome com a cor correspondente. No editor, a seta indica um seletor nativo. O foco contorna a etiqueta inteira. Nos resultados, a mesma etiqueta serve de legenda.
+A etiqueta de tipo (5px por 9px) combina o nome com a cor correspondente. No editor, a seta abre a lista suspensa acessível do Limiar (componente `Select`), não o controle nativo do Windows. O foco contorna a etiqueta inteira. Nos resultados, a mesma etiqueta serve de legenda.
 
 ### Distribuições
 

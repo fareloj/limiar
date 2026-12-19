@@ -7,6 +7,10 @@
     styleClass = 'button',
     disabled = false,
     align = 'start',
+    panelClass = '',
+    activeSelector = '',
+    triggerRole = '',
+    hasPopup = '',
   }: {
     label: string
     trigger: Snippet
@@ -14,6 +18,10 @@
     styleClass?: string
     disabled?: boolean
     align?: 'start' | 'end'
+    panelClass?: string
+    activeSelector?: string
+    triggerRole?: 'combobox' | ''
+    hasPopup?: 'listbox' | 'menu' | 'dialog' | ''
   } = $props()
   let button: HTMLButtonElement
   let panel: HTMLDivElement
@@ -38,7 +46,12 @@
     open = panel.matches(':popover-open')
     if (open) {
       reposition()
-      panel.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+      const preferred = activeSelector
+        ? panel.querySelector<HTMLButtonElement>(activeSelector + ':not(:disabled)')
+        : null
+      const target =
+        preferred ?? panel.querySelector<HTMLButtonElement>('button:not(:disabled)')
+      target?.focus({ preventScroll: true })
     }
   }
   $effect(() => {
@@ -84,6 +97,8 @@
 <button
   type="button"
   class={styleClass}
+  role={triggerRole || undefined}
+  aria-haspopup={hasPopup || undefined}
   aria-label={label}
   title={label}
   aria-expanded={open}
@@ -94,6 +109,14 @@
 >
   {@render trigger()}
 </button>
-<div popover="auto" role="group" aria-label={label} class="popup" {id} bind:this={panel} ontoggle={toggle}>
+<div
+  popover="auto"
+  role="group"
+  aria-label={label}
+  class="popup {panelClass}"
+  {id}
+  bind:this={panel}
+  ontoggle={toggle}
+>
   {@render children(close)}
 </div>

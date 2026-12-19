@@ -13,6 +13,7 @@
   import { decisionModels, type DecisionModel } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
   import Dialog from './Dialog.svelte'
+  import Select from './Select.svelte'
 
   let { studio }: { studio: Studio } = $props()
   const bench = $derived(studio.bench)
@@ -112,14 +113,18 @@
         <span>Nome da suíte</span>
         <input bind:value={suite.name} maxlength="120" />
       </label>
-      <label class="embedding-field bench-field">
+      <div class="embedding-field bench-field">
         <span>Modelo da Bancada</span>
-        <select bind:value={bench.model}>
-          {#each Object.entries(decisionModels) as [id, model]}<option value={id as DecisionModel}>
-              {model.name}
-            </option>{/each}
-        </select>
-      </label>
+        <Select
+          label="Modelo da Bancada"
+          value={bench.model}
+          options={Object.entries(decisionModels).map(([id, model]) => ({
+            value: id,
+            label: model.name,
+          }))}
+          onchange={(value) => (bench.model = value as DecisionModel)}
+        />
+      </div>
       <div class="row bench-source">
         <span class="hint">{Object.keys(suite.questions).length} perguntas</span>
         <button class="plain end" onclick={() => studio.useBenchQuestions()}>
@@ -177,31 +182,35 @@
         </label>
         <h3 class="bench-section-title">Gabarito</h3>
         {#each Object.entries(suite.questions) as [id, question]}
-          <label class="bench-key">
+          <div class="bench-key">
             <span>
               <small>{kinds[question.type]} · <code>{id}</code></small><strong>
                 {question.instructions}
               </strong>
             </span>
-            <select
-              aria-label={'Resposta esperada · ' + id}
+            <Select
+              label={'Resposta esperada · ' + id}
               value={Object.hasOwn(item.expected, id) ? JSON.stringify(item.expected[id]) : ''}
-              onchange={(event) => setExpected(id, event.currentTarget.value)}
-            >
-              <option value="">Sem gabarito</option>
-              {#if question.type === 'noul'}
-                <option value="true">Sim</option><option value="false">Não</option>
-              {:else if question.type === 'choice'}
-                {#each Object.keys(question.criteria) as option}
-                  <option value={JSON.stringify(option)}>{option}</option>
-                {/each}
-              {:else}
-                {#each question.criteria as level, i}
-                  <option value={String(i)}>{i} · {level}</option>
-                {/each}
-              {/if}
-            </select>
-          </label>
+              options={[
+                { value: '', label: 'Sem gabarito' },
+                ...(question.type === 'noul'
+                  ? [
+                      { value: 'true', label: 'Sim' },
+                      { value: 'false', label: 'Não' },
+                    ]
+                  : question.type === 'choice'
+                    ? Object.keys(question.criteria).map((option) => ({
+                        value: JSON.stringify(option),
+                        label: option,
+                      }))
+                    : question.criteria.map((level, i) => ({
+                        value: String(i),
+                        label: i + ' · ' + level,
+                      }))),
+              ]}
+              onchange={(value) => setExpected(id, value)}
+            />
+          </div>
         {/each}
       </fieldset>
     {/if}
@@ -231,7 +240,7 @@
           <p class="hint">{runLabel(run)}</p>
           <div class="bench-stat"><b>{currentStats.matches}/{currentStats.checks}</b> acertos</div>
           <p class="hint">
-            {currentStats.errors} erros · {currentStats.refusals} recusas · p50 {currentStats.p50 ===
+            {currentStats.errors} erros · {currentStats.refusals} recusas · p50 (mediana) {currentStats.p50 ===
             undefined
               ? '—'
               : duration(currentStats.p50)}

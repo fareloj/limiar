@@ -8,6 +8,9 @@
   import QuestionKind from './QuestionKind.svelte'
 
   let { prompt, book, index }: { prompt: Prompt; book: Notebook; index: number } = $props()
+  const uid = $props.id()
+  const errorId = 'question-error-' + uid
+  const bodyId = 'question-body-' + uid
   let expanded = $state(
     untrack(() => {
       const compact = matchMedia('(max-width: 800px), (max-width: 960px) and (max-height: 650px)').matches
@@ -59,8 +62,15 @@
       title="Editar ID da pergunta"
       placeholder="ID"
       bind:value={prompt.id}
+      aria-invalid={!!issue}
+      aria-describedby={issue ? errorId : undefined}
     />
-    <button class="disclose end" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
+    <button
+      class="disclose end"
+      aria-expanded={expanded}
+      aria-controls={bodyId}
+      onclick={() => (expanded = !expanded)}
+    >
       {count}<ChevronDown size={13} class={expanded ? 'rotated' : ''} />
     </button>
     <Menu styleClass="icon mini" label={'Opções da pergunta ' + (index + 1)} align="end">
@@ -111,7 +121,9 @@
     class="instruction"
     bind:value={prompt.instructions}
     aria-label={'Instrução da pergunta ' + (index + 1)}
+    aria-invalid={!!issue}
+    aria-describedby={issue ? errorId : undefined}
     placeholder="O que você quer avaliar?"></textarea>
-  {#if expanded}<Criteria {prompt} />{/if}
-  {#if issue}<p class="error">{issue}</p>{/if}
+  {#if expanded}<div id={bodyId}><Criteria {prompt} /></div>{/if}
+  {#if issue}<p class="error" id={errorId} role="alert">{issue}</p>{/if}
 </article>

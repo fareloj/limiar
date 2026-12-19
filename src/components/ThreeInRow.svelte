@@ -1,13 +1,16 @@
 <script lang="ts">
   import { RotateCcw, Square } from '@lucide/svelte'
+  import { decisionModels } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
   import { gameRequest, gridChoices, readMove, winningLine, type GameMove, type Mark } from '../lib/games'
   import MoveReport from './MoveReport.svelte'
 
   let { studio }: { studio: Studio } = $props()
+  const modelName = $derived(decisionModels[studio.book.decisionModel].name)
   let board = $state.raw<(Mark | null)[]>(Array(9).fill(null))
   let latest = $state.raw<GameMove | undefined>()
-  let waitingForGemini = $state(false)
+  let waitingForModel = $state(false)
+  let interrupted = $state(false)
   let lastMove = $state(-1)
   const line = $derived(winningLine(board))
   const winner = $derived(line ? board[line[0]] : null)
@@ -17,11 +20,19 @@
     board = Array(9).fill(null)
     latest = undefined
     lastMove = -1
-    waitingForGemini = false
+    waitingForModel = false
+    interrupted = false
     studio.book.error = ''
   }
 
   async function ask() {
+    if (studio.busy || studio.checking || studio.modal) return
+    if (!studio.origin) {
+      studio.modal = 'key'
+      return
+    }
+    studio.book.error = ''
+    interrupted = false
     const options = gridChoices(board)
     const payload = gameRequest(
       {
@@ -36,32 +47,37 @@
       },
       'Jogue três em linha como O. Complete uma linha, coluna ou diagonal para ganhar. Prefira vencer nesta jogada, depois bloquear vitória imediata de X, depois criar a melhor vantagem. Escolha somente uma casa livre.',
       options,
+      studio.book.decisionModel,
     )
     const output = await studio.playDecision(payload)
-    if (!output) return
+    if (!output) {
+      if (!studio.book.error && !studio.modal) interrupted = true
+      return
+    }
     try {
       const decision = readMove(payload, output, options)
       const index = Number(decision.choice.id) - 1
       board = board.map((mark, i) => (i === index ? 'O' : mark))
       lastMove = index
       latest = decision
-      waitingForGemini = false
+      waitingForModel = false
     } catch (error) {
       studio.book.error = (error as Error).message
     }
   }
 
   function place(index: number) {
-    if (studio.busy || studio.checking || waitingForGemini || board[index] || winner || draw) return
+    if (studio.busy || studio.checking || waitingForModel || board[index] || winner || draw) return
     if (!studio.origin) {
       studio.modal = 'key'
       return
     }
+    studio.book.error = ''
     const next = board.map((mark, i) => (i === index ? 'X' : mark))
     board = next
     lastMove = index
     if (winningLine(next) || next.every(Boolean)) return
-    waitingForGemini = true
+    waitingForModel = true
     void ask()
   }
 </script>
@@ -77,7 +93,7 @@
           class:winning={line?.includes(index)}
           class:last={lastMove === index}
           aria-label={'Casa ' + (index + 1) + (mark ? ' · ' + mark : ' · livre')}
-          disabled={studio.busy || waitingForGemini || !!mark || !!winner || draw}
+          disabled={studio.busy || waitingForModel || !!mark || !!winner || draw}
           onclick={() => place(index)}
         >
           {#if mark}{mark}{:else}<span aria-hidden="true">{index + 1}</span>{/if}
@@ -90,8 +106,10 @@
       </button>
       {#if studio.waiting}
         <button class="button end" onclick={() => studio.stop()}><Square size={14} />Parar decisão</button>
-      {:else if waitingForGemini}
-        <button class="primary end" onclick={ask}>Tentar decisão novamente</button>
+      {:else if waitingForModel}
+        <button class="primary end" onclick={ask} disabled={!!studio.modal || studio.checking}>
+          <RotateCcw size={15} />Tentar decisão novamente
+        </button>
       {/if}
     </div>
   </div>
@@ -101,16 +119,18 @@
         {winner === 'X'
           ? 'Você venceu!'
           : winner === 'O'
-            ? 'Gemini venceu.'
+            ? modelName + ' venceu.'
             : draw
               ? 'Empate.'
               : studio.waiting
                 ? studio.progress
-                : waitingForGemini
-                  ? 'Jogada do Gemini pendente'
+                : waitingForModel
+                  ? interrupted
+                    ? 'Jogada interrompida.'
+                    : 'Jogada do modelo pendente'
                   : 'Sua vez'}
       </strong>
-      <span>Você joga com X. Gemini joga com O.</span>
+      <span>Você joga com X. {modelName} joga com O.</span>
     </div>
     <MoveReport move={latest} />
   </aside>

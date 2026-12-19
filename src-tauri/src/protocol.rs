@@ -25,14 +25,99 @@ pub struct GoBody {
     pub questions: Map<String, Value>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DecisionModel {
+    GeminiDecision2,
+    GeminiDecision1,
+    Gpt6LunaDecision,
+    Jev116,
+    Jev114,
+}
+
+impl DecisionModel {
+    fn parse(id: &str) -> Option<Self> {
+        match id {
+            "gemini-decision-2" => Some(Self::GeminiDecision2),
+            "gemini-decision-1" => Some(Self::GeminiDecision1),
+            "gpt-6-luna-decision" => Some(Self::Gpt6LunaDecision),
+            "jev-1.16" => Some(Self::Jev116),
+            "jev-1.14" => Some(Self::Jev114),
+            _ => None,
+        }
+    }
+
+    fn id(self) -> &'static str {
+        match self {
+            Self::GeminiDecision2 => "gemini-decision-2",
+            Self::GeminiDecision1 => "gemini-decision-1",
+            Self::Gpt6LunaDecision => "gpt-6-luna-decision",
+            Self::Jev116 => "jev-1.16",
+            Self::Jev114 => "jev-1.14",
+        }
+    }
+
+    fn accepts(self, kind: &str, mime: &str) -> bool {
+        match self {
+            Self::GeminiDecision2 | Self::GeminiDecision1 => match kind {
+                "image" => matches!(
+                    mime,
+                    "image/png"
+                        | "image/jpeg"
+                        | "image/webp"
+                        | "image/gif"
+                        | "image/heic"
+                        | "image/heif"
+                        | "image/bmp"
+                        | "image/tiff"
+                ),
+                "audio" => matches!(
+                    mime,
+                    "audio/wav"
+                        | "audio/mp3"
+                        | "audio/mpeg"
+                        | "audio/aiff"
+                        | "audio/aac"
+                        | "audio/ogg"
+                        | "audio/flac"
+                        | "audio/m4a"
+                        | "audio/opus"
+                        | "audio/webm"
+                        | "audio/l16"
+                        | "audio/alaw"
+                        | "audio/mulaw"
+                ),
+                "video" => matches!(
+                    mime,
+                    "video/mp4"
+                        | "video/mpeg"
+                        | "video/mov"
+                        | "video/avi"
+                        | "video/webm"
+                        | "video/wmv"
+                        | "video/x-flv"
+                        | "video/3gpp"
+                ),
+                "document" => mime == "application/pdf",
+                _ => false,
+            },
+            Self::Gpt6LunaDecision => {
+                kind == "image"
+                    && matches!(
+                        mime,
+                        "image/png" | "image/jpeg" | "image/webp" | "image/gif"
+                    )
+            }
+            Self::Jev116 | Self::Jev114 => {
+                kind == "image" && matches!(mime, "image/png" | "image/jpeg")
+            }
+        }
+    }
+}
+
 impl Decision {
     pub fn for_go(self) -> Result<GoBody, &'static str> {
-        let model = match self.model.as_str() {
-            "gemini-decision-2" => "gemini-decision-2",
-            "jev-1.16" => "jev-1.16",
-            "gpt-6-luna-decision" => "gpt-6-luna-decision",
-            _ => return Err("Modelo de decisão não disponível no Limiar."),
-        };
+        let model = DecisionModel::parse(&self.model)
+            .ok_or("Modelo de decisão não disponível no Limiar.")?;
         if !(1..=1000).contains(&self.questions.len()) {
             return Err("Envie de 1 a 1.000 perguntas.");
         }
@@ -52,7 +137,7 @@ impl Decision {
             Value::Array(parts) if !parts.is_empty() => {
                 let mut items = parts
                     .into_iter()
-                    .map(|part| go_part(part, &mut attachment_bytes))
+                    .map(|part| go_part(part, &mut attachment_bytes, model))
                     .collect::<Result<Vec<_>, _>>()?;
                 if items.len() == 1 && items[0].is_string() {
                     items.remove(0)
@@ -61,7 +146,7 @@ impl Decision {
                 }
             }
             Value::Object(_) => {
-                let item = go_part(self.input, &mut attachment_bytes)?;
+                let item = go_part(self.input, &mut attachment_bytes, model)?;
                 if item.is_string() {
                     item
                 } else {
@@ -70,20 +155,8 @@ impl Decision {
             }
             _ => return Err("Informe o texto ou anexe um arquivo para avaliação."),
         };
-        if let Some(parts) = state.as_array() {
-            if model == "jev-1.16" && parts.iter().any(Value::is_object) {
-                return Err("Jev 1.16 aceita apenas texto.");
-            }
-            if model == "gpt-6-luna-decision"
-                && parts
-                    .iter()
-                    .any(|part| part.is_object() && part["type"] != "image_url")
-            {
-                return Err("GPT 6 Luna Decision aceita texto e imagens.");
-            }
-        }
         Ok(GoBody {
-            model,
+            model: model.id(),
             state,
             questions: self.questions,
         })
@@ -142,15 +215,34 @@ fn validate_question(q: &Value) -> Result<(), &'static str> {
                 return Err("Descreva de 2 a 255 níveis, do menor ao maior.");
             }
         }
-        _ => return Err("Use um dos tipos de pergunta do Gemini Decision 2."),
+        _ => return Err("Use escolha, sim ou não ou escala."),
     }
     Ok(())
 }
 
-fn go_part(mut part: Value, bytes: &mut usize) -> Result<Value, &'static str> {
-    if part["type"] == "text" && nonempty(&part["text"]) {
-        return Ok(part["text"].take());
+fn only_part_keys(part: &Value, allowed: &[&str]) -> Result<(), &'static str> {
+    if part
+        .as_object()
+        .is_some_and(|object| object.keys().any(|key| !allowed.contains(&key.as_str())))
+    {
+        return Err("Há campos não reconhecidos em uma parte da entrada.");
     }
+    Ok(())
+}
+
+fn go_part(
+    mut part: Value,
+    bytes: &mut usize,
+    model: DecisionModel,
+) -> Result<Value, &'static str> {
+    if part["type"] == "text" {
+        only_part_keys(&part, &["type", "text"])?;
+        if nonempty(&part["text"]) {
+            return Ok(part["text"].take());
+        }
+        return Err("O bloco de texto está vazio.");
+    }
+    only_part_keys(&part, &["type", "mime_type", "data"])?;
     let mime = part["mime_type"].as_str().unwrap_or("");
     let data = part["data"]
         .as_str()
@@ -170,50 +262,8 @@ fn go_part(mut part: Value, bytes: &mut usize) -> Result<Value, &'static str> {
     if *bytes > 8 * 1024 * 1024 {
         return Err("Use no máximo 8 MiB de anexos por cenário.");
     }
-    let allowed = match part["type"].as_str() {
-        Some("image") => matches!(
-            mime,
-            "image/png"
-                | "image/jpeg"
-                | "image/webp"
-                | "image/gif"
-                | "image/heic"
-                | "image/heif"
-                | "image/bmp"
-                | "image/tiff"
-        ),
-        Some("audio") => matches!(
-            mime,
-            "audio/wav"
-                | "audio/mp3"
-                | "audio/mpeg"
-                | "audio/aiff"
-                | "audio/aac"
-                | "audio/ogg"
-                | "audio/flac"
-                | "audio/m4a"
-                | "audio/opus"
-                | "audio/webm"
-                | "audio/l16"
-                | "audio/alaw"
-                | "audio/mulaw"
-        ),
-        Some("video") => matches!(
-            mime,
-            "video/mp4"
-                | "video/mpeg"
-                | "video/mov"
-                | "video/avi"
-                | "video/webm"
-                | "video/wmv"
-                | "video/x-flv"
-                | "video/3gpp"
-        ),
-        Some("document") => mime == "application/pdf",
-        _ => false,
-    };
-    if !allowed {
-        return Err("Confira o formato e o tipo de mídia do arquivo.");
+    if !model.accepts(part["type"].as_str().unwrap_or(""), mime) {
+        return Err("O modelo escolhido não aceita este tipo ou formato de arquivo.");
     }
     let url = || format!("data:{mime};base64,{data}");
     // As partes de mídia seguem a compatibilidade media_input=state do catálogo do Go.
@@ -233,6 +283,11 @@ fn probability(v: &Value) -> bool {
 
 // Preserva a resposta original (inclusive campos adicionais de uso) para o inspetor.
 pub fn valid_response(body: &GoBody, response: &Value) -> bool {
+    if let Some(model) = response.get("model")
+        && model.as_str() != Some(body.model)
+    {
+        return false;
+    }
     let Some(answers) = response["answers"].as_object() else {
         return false;
     };
@@ -244,7 +299,7 @@ pub fn valid_response(body: &GoBody, response: &Value) -> bool {
             return false;
         };
         if a["type"] == "refusal" {
-            return true;
+            return a.get("message").is_none_or(Value::is_string);
         }
         if a["type"] != q["type"] || a.get("confidence").is_some_and(|v| !probability(v)) {
             return false;

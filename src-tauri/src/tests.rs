@@ -1,6 +1,6 @@
 use crate::decisions::{Credential, Service};
 use crate::decisions::{extract_key, go_client};
-use crate::embeddings;
+use crate::embeddings::{self, EmbeddingModel};
 use crate::protocol::{Decision, GO_ENDPOINT, GO_USAGE, GoBody, MODEL, valid_response};
 use reqwest::{Client, redirect::Policy};
 use serde_json::{Value, json};
@@ -38,45 +38,168 @@ fn reads_only_the_explicit_go_key() {
     );
 }
 
+fn embedding_input() -> Vec<String> {
+    vec!["consulta".into(), "texto".into()]
+}
+
 #[test]
-fn embeddings_reorder_batch_and_reject_missing_vectors() {
-    let payload = embeddings::embedding_body(vec!["consulta".into(), "texto".into()], 768).unwrap();
-    assert_eq!(payload["model"], "gemini-embedding-2");
-    assert_eq!(payload["encoding_format"], "float");
-    assert_eq!(payload["input"][0], "consulta");
-    assert!(embeddings::embedding_body(vec!["consulta".into(), " ".into()], 768).is_err());
-    let mut response = json!({"data":[
+fn embeddings_validate_models_dimensions_and_vectors() {
+    assert_eq!(
+        EmbeddingModel::parse("gemini-embedding-2"),
+        Some(EmbeddingModel::GeminiEmbedding2)
+    );
+    assert_eq!(
+        EmbeddingModel::parse("qwen3-embedding-8b"),
+        Some(EmbeddingModel::Qwen3Embedding8b)
+    );
+    assert_eq!(
+        EmbeddingModel::parse("text-embedding-3-small"),
+        Some(EmbeddingModel::TextEmbedding3Small)
+    );
+    assert_eq!(EmbeddingModel::parse("outro"), None);
+
+    let gemini = embeddings::embedding_body(
+        EmbeddingModel::GeminiEmbedding2,
+        embedding_input(),
+        Some(768),
+    )
+    .unwrap();
+    assert_eq!(gemini["model"], "gemini-embedding-2");
+    assert_eq!(gemini["dimensions"], 768);
+    assert_eq!(gemini["encoding_format"], "float");
+    assert_eq!(gemini["input"][0], "consulta");
+    assert!(
+        embeddings::embedding_body(
+            EmbeddingModel::GeminiEmbedding2,
+            embedding_input(),
+            Some(2048)
+        )
+        .is_err()
+    );
+    assert!(
+        embeddings::embedding_body(EmbeddingModel::GeminiEmbedding2, embedding_input(), None)
+            .is_err()
+    );
+
+    let openai = embeddings::embedding_body(
+        EmbeddingModel::TextEmbedding3Small,
+        embedding_input(),
+        Some(512),
+    )
+    .unwrap();
+    assert_eq!(openai["model"], "text-embedding-3-small");
+    assert_eq!(openai["dimensions"], 512);
+    let openai1536 = embeddings::embedding_body(
+        EmbeddingModel::TextEmbedding3Small,
+        embedding_input(),
+        Some(1536),
+    )
+    .unwrap();
+    assert_eq!(openai1536["dimensions"], 1536);
+    assert!(
+        embeddings::embedding_body(
+            EmbeddingModel::TextEmbedding3Small,
+            embedding_input(),
+            Some(1537)
+        )
+        .is_err()
+    );
+
+    let qwen =
+        embeddings::embedding_body(EmbeddingModel::Qwen3Embedding8b, embedding_input(), None)
+            .unwrap();
+    assert_eq!(qwen["model"], "qwen3-embedding-8b");
+    assert!(qwen.get("dimensions").is_none());
+    assert!(
+        embeddings::embedding_body(
+            EmbeddingModel::Qwen3Embedding8b,
+            embedding_input(),
+            Some(1024)
+        )
+        .is_err()
+    );
+
+    assert!(
+        embeddings::embedding_body(
+            EmbeddingModel::GeminiEmbedding2,
+            vec!["consulta".into(), " ".into()],
+            Some(768)
+        )
+        .is_err()
+    );
+    assert!(
+        embeddings::embedding_body(
+            EmbeddingModel::GeminiEmbedding2,
+            vec!["a".repeat(8193), "texto".into()],
+            Some(768)
+        )
+        .is_err()
+    );
+    assert!(
+        embeddings::embedding_body(
+            EmbeddingModel::GeminiEmbedding2,
+            vec!["consulta".into()],
+            Some(768)
+        )
+        .is_err()
+    );
+
+    let response = json!({"data":[
         {"index":1,"embedding":[0.0,1.0]},
         {"index":0,"embedding":[1.0,0.0]}
     ]});
     assert_eq!(
-        embeddings::decode_vectors(&response, 2, 2).unwrap(),
-        vec![vec![1.0, 0.0], vec![0.0, 1.0]]
+        embeddings::decode_vectors(&response, 2, 3072).unwrap(),
+        (vec![vec![1.0, 0.0], vec![0.0, 1.0]], 2)
     );
-    response["data"][1]["index"] = json!(1);
-    assert!(embeddings::decode_vectors(&response, 2, 2).is_err());
-    response["data"][1] = json!({"index":0,"embedding":[0,0]});
-    assert!(embeddings::decode_vectors(&response, 2, 2).is_err());
+    let mut duplicate = response.clone();
+    duplicate["data"][1]["index"] = json!(1);
+    assert!(embeddings::decode_vectors(&duplicate, 2, 3072).is_err());
+    let mut zero = response.clone();
+    zero["data"][1] = json!({"index":1,"embedding":[0,0]});
+    assert!(embeddings::decode_vectors(&zero, 2, 3072).is_err());
+    let mut mixed = response.clone();
+    mixed["data"][1]["embedding"] = json!([1.0]);
+    assert!(embeddings::decode_vectors(&mixed, 2, 3072).is_err());
+    assert!(embeddings::decode_vectors(&response, 3, 3072).is_err());
+    let mut too_wide = response.clone();
+    too_wide["data"] = json!([
+        {"index":0,"embedding":[1.0,0.0,0.0]},
+        {"index":1,"embedding":[0.0,1.0,0.0]}
+    ]);
+    assert!(embeddings::decode_vectors(&too_wide, 2, 2).is_err());
+    let mut missing = response.clone();
+    missing["data"] = json!([{"index":1,"embedding":[0.0,1.0]}]);
+    assert!(embeddings::decode_vectors(&missing, 2, 2).is_err());
 }
 
 #[tokio::test]
 #[ignore = "Envia consultas e trechos sintéticos e usa a cota do Go"]
 async fn live_embeddings() {
     let service = Service::new(go_client(), Credential::local());
-    for dimensions in [768, 1536, 3072] {
+    for (model, dimensions) in [
+        (EmbeddingModel::GeminiEmbedding2, Some(768)),
+        (EmbeddingModel::GeminiEmbedding2, Some(1536)),
+        (EmbeddingModel::GeminiEmbedding2, Some(3072)),
+        (EmbeddingModel::TextEmbedding3Small, Some(512)),
+        (EmbeddingModel::TextEmbedding3Small, Some(1536)),
+        (EmbeddingModel::Qwen3Embedding8b, None),
+    ] {
         let reply = embeddings::embed(
             &service,
-            "embed".into(),
+            format!("embed-{}", system_time_suffix()),
             vec![
                 "How to get a refund for a duplicate payment?".into(),
                 "A duplicate credit card payment can be reversed by billing support.".into(),
                 "A blue square moves from left to right.".into(),
             ],
+            model,
             dimensions,
         )
         .await
         .unwrap();
         assert_eq!(reply.vectors.len(), 3);
+        assert_eq!(reply.vectors[0].len(), reply.dimensions);
         let query = &reply.vectors[0];
         let cosine = |item: &[f64]| {
             let length = |v: &[f64]| v.iter().map(|f| f * f).sum::<f64>().sqrt();
@@ -85,11 +208,20 @@ async fn live_embeddings() {
         let relevant = cosine(&reply.vectors[1]);
         let unrelated = cosine(&reply.vectors[2]);
         println!(
-            "Gemini Embedding 2 · {dimensions} dimensões · {} ms · cossenos {relevant:.4} / {unrelated:.4}",
+            "{} · {} dimensões · {} ms · cossenos {relevant:.4} / {unrelated:.4}",
+            model.id(),
+            reply.dimensions,
             reply.duration_ms
         );
         assert!(relevant > unrelated);
     }
+}
+
+fn system_time_suffix() -> u128 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_millis())
+        .unwrap_or(0)
 }
 
 #[tokio::test]
@@ -187,6 +319,8 @@ async fn live_text_chat() {
         ("glm-5.3-flash", ChatModel::Glm),
         ("mimo-v2.6-flash", ChatModel::Mimo),
         ("kimi-k3", ChatModel::Kimi),
+        ("kimi-k3.1-pro", ChatModel::KimiPro),
+        ("deepseek-v4.1-flash", ChatModel::DeepSeek),
     ] {
         let reply = generate(
             &service,
@@ -342,7 +476,7 @@ fn multimedia_matches_system_one_state() {
 #[test]
 fn validation_rejects_invalid_requests_before_io() {
     for (field, value) in [
-        ("model", json!("gemini-decision-1")),
+        ("model", json!("modelo-inexistente")),
         ("input", json!(" ")),
         (
             "input",
@@ -387,6 +521,101 @@ fn validation_rejects_invalid_requests_before_io() {
                 .is_err()
         );
     }
+}
+
+fn decision_request(model: &str, input: Value) -> Result<GoBody, &'static str> {
+    let value = json!({
+        "model": model,
+        "input": input,
+        "questions": sample()["questions"]
+    });
+    serde_json::from_value::<Decision>(value).unwrap().for_go()
+}
+
+fn media_input(parts: Vec<Value>) -> Value {
+    let mut input = vec![json!({"type":"text","text":"Entrada"})];
+    input.extend(parts);
+    Value::Array(input)
+}
+
+fn media_part(kind: &str, mime: &str) -> Value {
+    json!({"type":kind,"mime_type":mime,"data":"eA=="})
+}
+
+#[test]
+fn decision_models_and_media_capabilities() {
+    for model in ["gemini-decision-2", "gemini-decision-1"] {
+        let input = media_input(vec![
+            media_part("image", "image/heic"),
+            media_part("audio", "audio/wav"),
+            media_part("video", "video/mp4"),
+            media_part("document", "application/pdf"),
+        ]);
+        assert_eq!(decision_request(model, input).unwrap().model, model);
+    }
+    for model in ["jev-1.16", "jev-1.14"] {
+        for mime in ["image/png", "image/jpeg"] {
+            assert!(decision_request(model, media_input(vec![media_part("image", mime)])).is_ok());
+        }
+        for mime in ["image/webp", "image/gif", "image/heic"] {
+            assert!(decision_request(model, media_input(vec![media_part("image", mime)])).is_err());
+        }
+        assert!(
+            decision_request(model, media_input(vec![media_part("audio", "audio/wav")])).is_err()
+        );
+        assert_eq!(
+            decision_request(model, json!("Somente texto"))
+                .unwrap()
+                .state,
+            "Somente texto"
+        );
+    }
+    for mime in ["image/png", "image/jpeg", "image/webp", "image/gif"] {
+        assert!(
+            decision_request(
+                "gpt-6-luna-decision",
+                media_input(vec![media_part("image", mime)])
+            )
+            .is_ok()
+        );
+    }
+    for mime in ["image/heic", "image/bmp", "image/tiff"] {
+        assert!(
+            decision_request(
+                "gpt-6-luna-decision",
+                media_input(vec![media_part("image", mime)])
+            )
+            .is_err()
+        );
+    }
+    assert!(
+        decision_request(
+            "gpt-6-luna-decision",
+            media_input(vec![media_part("document", "application/pdf")])
+        )
+        .is_err()
+    );
+    assert!(decision_request("modelo-inexistente", json!("Texto")).is_err());
+    let extra = json!([
+        {"type":"text","text":"Entrada"},
+        {"type":"image","mime_type":"image/png","data":"eA==","uri":"https://example.org/x.png"}
+    ]);
+    assert!(decision_request("gemini-decision-2", extra).is_err());
+}
+
+#[test]
+fn validates_response_model_and_refusal_message() {
+    let body = decision_request("gemini-decision-1", json!("Entrada")).unwrap();
+    let mut answer = answer();
+    assert!(valid_response(&body, &answer));
+    answer["model"] = json!("gemini-decision-2");
+    assert!(!valid_response(&body, &answer));
+    answer["model"] = json!("gemini-decision-1");
+    assert!(valid_response(&body, &answer));
+    answer["answers"]["urgente"] = json!({"type":"refusal","message":42});
+    assert!(!valid_response(&body, &answer));
+    answer["answers"]["urgente"] = json!({"type":"refusal"});
+    assert!(valid_response(&body, &answer));
 }
 
 #[test]

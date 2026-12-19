@@ -20,7 +20,7 @@
   } from '../lib/assistant'
   import { readSuite, type BenchRun, type BenchSuite } from '../lib/bench'
   import { clone, payloadOf, shortError, type Payload, type Run } from '../lib/decision'
-  import type { EmbeddingRun } from '../lib/embedding'
+  import { embeddingModels, type EmbeddingRun } from '../lib/embedding'
   import { decisionModels, type DecisionModel } from '../lib/models'
   import type { Notebook, Studio } from '../lib/studio.svelte'
   import JsonBlock from './JsonBlock.svelte'
@@ -62,7 +62,7 @@
     if (studio.view === 'lab')
       return { editor: 'Laboratório', media: 'Multimodal', games: 'Jogos' }[studio.labMode]
     if (studio.view === 'chat') return studio.chatMode === 'text' ? 'Conversa LLM' : 'Conversa de decisões'
-    return { compare: 'Comparar', bench: 'Bancada', embeddings: 'Embeddings' }[studio.view]
+    return { compare: 'Comparar', bench: 'Bancada', embeddings: 'Embeddings', docs: 'Docs' }[studio.view]
   })
 
   const visibleResult = $derived.by(() => {
@@ -119,7 +119,9 @@
       ? decisionModels[plan.payload.model].name
       : plan?.target === 'bench'
         ? decisionModels[plan.model].name
-        : 'Gemini Embedding 2',
+        : plan?.target === 'embeddings'
+          ? embeddingModels[plan.draft.model].name
+          : '',
   )
 
   function benchStamp() {

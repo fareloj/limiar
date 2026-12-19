@@ -2,11 +2,8 @@
   background: var(--hover);
   color: var(--action);
 }
-.text-model select {
-  border: 0;
-  background: transparent;
-  padding: 0 3px;
-  font-weight: 620;
+.text-model {
+  gap: 8px;
 }
 .scenario-excerpt {
   max-height: 220px;

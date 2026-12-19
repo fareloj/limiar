@@ -9,10 +9,19 @@ import {
   type TextModel,
 } from './api'
 import { examples, exampleRun } from './examples'
-import { exampleEmbedding, type EmbeddingRun } from './embedding'
+import {
+  defaultEmbeddingDimensions,
+  embeddingDimensionOptions,
+  embeddingModels,
+  exampleEmbedding,
+  readEmbeddingDraft,
+  type EmbeddingDraft,
+  type EmbeddingModel,
+  type EmbeddingRun,
+} from './embedding'
 import { casePayload, caseScenario, type MediaCase } from './multimodal'
-import { DEFAULT_DECISION, type DecisionModel } from './models'
-import { ASSISTANT_MODEL, type EmbeddingDraft } from './assistant'
+import { decisionMediaError, decisionModels, DEFAULT_DECISION, type DecisionModel } from './models'
+import { ASSISTANT_MODEL } from './assistant'
 import { WorkspaceStore } from './workspace.svelte'
 import type { TextTurn, Workspace } from './workspace'
 import {
@@ -42,9 +51,18 @@ import {
   type Scenario,
 } from './decision'
 
-export type View = 'lab' | 'compare' | 'chat' | 'embeddings' | 'bench'
+export type View = 'lab' | 'compare' | 'chat' | 'embeddings' | 'bench' | 'docs'
 export type Dialog =
-  'key' | 'model' | 'text-models' | 'create' | 'rename' | 'remove' | 'clear-chat' | 'clear-history' | null
+  | 'key'
+  | 'model'
+  | 'text-models'
+  | 'embedding-models'
+  | 'create'
+  | 'rename'
+  | 'remove'
+  | 'clear-chat'
+  | 'clear-history'
+  | null
 
 export type MediaReport = { payload: Payload; output: Execution } | { error: string }
 
@@ -141,7 +159,13 @@ export class Notebook {
 
   selectDecision(model: DecisionModel) {
     if (!this.applyJson(false)) return false
+    const issue = decisionMediaError(model, this.draft.files)
+    if (issue) {
+      this.error = issue
+      return false
+    }
     this.decisionModel = model
+    this.error = ''
     if (this.inputMode === 'json') this.json = this.originalJson = pretty(editableBody(this.draft, model))
     return true
   }
@@ -216,6 +240,12 @@ export class Studio {
     return {
       active: this.active,
       bench: clone(this.bench),
+      embedding: {
+        model: this.embedding.model,
+        query: this.embedding.query,
+        items: [...this.embedding.items],
+        dimensions: this.embedding.dimensions,
+      },
       books: this.books.map((book) => ({
         draft: $state.snapshot(book.draft),
         decisionModel: book.decisionModel,
@@ -250,9 +280,20 @@ export class Studio {
     this.view = 'lab'
     this.labMode = 'editor'
     this.mediaReports = {}
-    this.embedding = exampleEmbedding()
+    this.embedding = state.embedding
+      ? { ...state.embedding, items: [...state.embedding.items] }
+      : exampleEmbedding()
     this.embeddingRun = undefined
     this.bench = state.bench ?? defaultBench()
+  }
+
+  selectEmbeddingModel(model: EmbeddingModel) {
+    if (!Object.hasOwn(embeddingModels, model)) return
+    const options = embeddingDimensionOptions(model)
+    this.embedding.model = model
+    if (!options.length) this.embedding.dimensions = null
+    else if (this.embedding.dimensions === null || !options.includes(this.embedding.dimensions))
+      this.embedding.dimensions = defaultEmbeddingDimensions(model)
   }
 
   async refreshKey() {
@@ -330,7 +371,7 @@ export class Studio {
 
   async run(times = 1) {
     if (this.busy || this.checking || this.modal) return
-    if (this.view === 'bench') return
+    if (this.view === 'bench' || this.view === 'docs') return
     if (this.view === 'lab' && this.labMode !== 'editor') return
     if (this.view === 'embeddings') {
       await this.runEmbeddings()
@@ -463,13 +504,18 @@ export class Studio {
   }
 
   playDecision(payload: Payload) {
-    return this.request('Gemini está escolhendo…', (id) => decide(id, payload))
+    return this.request(decisionModels[payload.model].name + ' está escolhendo…', (id) =>
+      decide(id, payload),
+    )
   }
 
   useBenchQuestions() {
     if (this.busy) return
     try {
-      const { questions } = payloadOf({ ...this.book.draft, text: 'Validação das perguntas', files: [] })
+      const { questions } = payloadOf(
+        { ...this.book.draft, text: 'Validação das perguntas', files: [] },
+        this.book.decisionModel,
+      )
       const cases = this.bench.suite.cases.map((item) => ({
         ...item,
         expected: Object.fromEntries(
@@ -549,19 +595,28 @@ export class Studio {
   }
 
   async runEmbeddingSnapshot(draft: EmbeddingDraft, onError?: (message: string) => void) {
-    const { query, items, dimensions } = draft
-    const input = [query, ...items].map((value) => value.trim())
-    if (input.some((value) => !value)) {
-      this.book.error = 'Preencha a consulta e todos os textos de comparação.'
+    let valid: EmbeddingDraft
+    try {
+      valid = readEmbeddingDraft(draft)
+    } catch (error) {
+      const message = shortError(error)
+      if (onError) onError(message)
+      else this.book.error = message
       return
     }
+    const input = [valid.query, ...valid.items]
     const result = await this.request(
       'Gerando vetores…',
-      (id) => generateEmbeddings(id, input, dimensions),
+      (id) => generateEmbeddings(id, input, valid.model, valid.dimensions),
       onError,
     )
     if (!result) return
-    const run = { ...result, input, dimensions }
+    const run: EmbeddingRun = {
+      ...result,
+      model: valid.model,
+      input,
+      requestedDimensions: valid.dimensions,
+    }
     this.embeddingRun = run
     return run
   }

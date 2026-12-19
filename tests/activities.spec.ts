@@ -10,7 +10,10 @@ test('LLM usa a chave existente, preserva o histórico por cenário e troca de m
   await input.fill('Olá')
   await input.press('Enter')
   await expect(log).toContainText('glm-5.3-flash recebeu 1 mensagens. Olá')
-  await page.getByLabel('Modelo da conversa').selectOption('kimi-k3')
+  await button(page, /GLM 5.3 Flash via OpenCode Go · Modelos de conversa/).click()
+  await expect(page.getByRole('dialog')).toContainText('Modelos de conversa')
+  await page.getByRole('dialog').locator('[data-model="kimi-k3"]').click()
+  await expect(button(page, /Kimi K3 via OpenCode Go · Modelos de conversa/)).toBeVisible()
   await page.getByLabel('Incluir texto do cenário').check()
   await input.fill('Resuma')
   await button(page, 'Enviar mensagem').click()
@@ -34,7 +37,7 @@ test('LLM usa a chave existente, preserva o histórico por cenário e troca de m
   if (process.env.LIMIAR_REVIEW === '1') await page.screenshot({ path: '.impeccable/review/llm-test.png' })
 })
 
-test('Fuga usa WASD e mostra a rota escolhida pelo Gemini', async ({ page }) => {
+test('Fuga usa WASD e mostra a rota escolhida pelo modelo', async ({ page }) => {
   await openDesktop(page)
   await button(page, 'Jogos').click()
   await button(page, 'Iniciar fuga').click()
@@ -50,7 +53,7 @@ test('Fuga usa WASD e mostra a rota escolhida pelo Gemini', async ({ page }) => 
       ),
     )
     .toBe(start + 1)
-  await expect(page.getByRole('region', { name: 'Última decisão do Gemini' })).toContainText('Perseguir')
+  await expect(page.getByRole('region', { name: 'Última decisão do modelo' })).toContainText('Perseguir')
   await button(page, 'Pausar').click()
   await expect(page.getByText('Fuga pausada')).toBeVisible()
   if (process.env.LIMIAR_REVIEW === '1') await page.screenshot({ path: '.impeccable/review/fuga-test.png' })
@@ -60,7 +63,7 @@ test('Fuga usa WASD e mostra a rota escolhida pelo Gemini', async ({ page }) => 
   )
 })
 
-test('Gemini joga somente casas livres no Três em linha e o tabuleiro reconhece vitória', async ({
+test('o modelo joga somente casas livres no Três em linha e o tabuleiro reconhece vitória', async ({
   page,
 }) => {
   await openDesktop(page)
@@ -83,4 +86,22 @@ test('Gemini joga somente casas livres no Três em linha e o tabuleiro reconhece
   await expect(board.getByRole('button', { name: /livre/ })).toHaveCount(9)
   await button(page, 'Voltar ao editor').click()
   await expect(page.getByLabel('Entrada compartilhada')).toBeVisible()
+})
+
+test('Jogos usam o modelo de decisão selecionado sem textos fixos de Gemini', async ({ page }) => {
+  await openDesktop(page)
+  await button(page, /Gemini Decision 2 via OpenCode Go · Modelos de decisão/).click()
+  await button(page, /Jev 1.14/).click()
+  await button(page, 'Jogos').click()
+  await expect(page.getByText(/Jev 1\.14 escolhe a rota de perseguição/)).toBeVisible()
+  await button(page, 'Iniciar fuga').click()
+  const report = page.getByRole('region', { name: 'Última decisão do modelo' })
+  await expect(report).toContainText('Jev 1.14')
+  await page.getByText('Inspecionar jogada').click()
+  await expect(page.getByRole('region', { name: 'Requisição da jogada' })).toContainText('"model": "jev-1.14"')
+  await button(page, 'Pausar').click()
+  await button(page, 'Três em linha').click()
+  await button(page, 'Casa 7 · livre').click()
+  await expect(page.getByText('Você joga com X. Jev 1.14 joga com O.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Última decisão do modelo' })).toContainText('Jev 1.14')
 })

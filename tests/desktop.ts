@@ -1,12 +1,20 @@
 import { expect, type Page } from '@playwright/test'
 import type { Payload } from '../src/lib/decision'
-import type { Message, TextModel } from '../src/lib/api'
+import type { Message } from '../src/lib/api'
+
+export type EmbeddingCall = {
+  model: string
+  input: string[]
+  dimensions: number | null
+  returned: number
+}
 
 export type AssistantBridge = {
   reply: string
   prompts: Message[][]
   decisions: Payload[]
   embeddings: string[][]
+  embeddingCalls: EmbeddingCall[]
   pauseAfter: number | null
 }
 
@@ -29,6 +37,7 @@ export async function openDesktop(
       prompts: [],
       decisions: [],
       embeddings: [],
+      embeddingCalls: [],
       pauseAfter: null,
     }
     Object.assign(window, {
@@ -44,9 +53,9 @@ export async function openDesktop(
             sessionId: string
             key: string | null
             messages: Message[]
-            model: TextModel
+            model: string
             input: string[]
-            dimensions: number
+            dimensions: number | null
             document: string
           },
         ) {
@@ -105,12 +114,26 @@ export async function openDesktop(
           }
           if (cmd === 'generate_embeddings') {
             assistant.embeddings.push(args.input)
+            const returned =
+              args.dimensions ??
+              (args.model === 'qwen3-embedding-8b'
+                ? 4096
+                : args.model === 'text-embedding-3-small'
+                  ? 1536
+                  : 3072)
+            assistant.embeddingCalls.push({
+              model: args.model,
+              input: args.input,
+              dimensions: args.dimensions,
+              returned,
+            })
             return {
               vectors: args.input.map((_, i) =>
-                Array.from({ length: args.dimensions }, (_, j) =>
+                Array.from({ length: returned }, (_, j) =>
                   j === 0 ? (i === 2 ? 0 : 1) : j === 1 ? (i === 2 ? 1 : i === 3 ? 0.5 : 0) : 0,
                 ),
               ),
+              dimensions: returned,
               usage: { prompt_tokens: 43 },
               durationMs: 310,
             }

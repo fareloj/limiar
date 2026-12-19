@@ -62,8 +62,16 @@ pub(crate) async fn generate(
     }
     if messages.is_empty()
         || messages.len() > 61
+        || messages.first().is_none_or(|m| m.role != Role::User)
         || messages.last().is_none_or(|m| m.role != Role::User)
-        || messages.iter().any(|m| m.content.trim().is_empty())
+        || messages.windows(2).any(|pair| pair[0].role == pair[1].role)
+    {
+        return Err(
+            "Alterne mensagens do usuário e do assistente, começando e terminando pelo usuário."
+                .into(),
+        );
+    }
+    if messages.iter().any(|m| m.content.trim().is_empty())
         || messages.iter().map(|m| m.content.len()).sum::<usize>() > 256 * 1024
     {
         return Err("Use até 30 interações anteriores e 256 KiB de texto no total.".into());

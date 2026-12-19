@@ -1,4 +1,4 @@
-import { DEFAULT_DECISION, isDecisionModel, type DecisionModel } from './models'
+import { decisionMediaError, DEFAULT_DECISION, isDecisionModel, type DecisionModel } from './models'
 
 export const MODEL = DEFAULT_DECISION
 export const ENDPOINT = 'https://opencode.ai/inference/go/systemone/v1/systemone'
@@ -184,6 +184,8 @@ export function editableBody(scenario: Scenario, model: DecisionModel = MODEL): 
     if (p.type === 'choice' && new Set(p.options.map((o) => o.label)).size !== p.options.length)
       throw Error('Dê nomes distintos às alternativas antes de abrir o JSON.')
   }
+  const mediaIssue = decisionMediaError(model, scenario.files)
+  if (mediaIssue) throw Error(mediaIssue)
   return {
     model,
     input: inputOf(scenario.text, scenario.files),
@@ -202,12 +204,8 @@ export function payloadOf(scenario: Scenario, model: DecisionModel = MODEL): Pay
     ids.add(p.id)
     return [p.id, questionOf(p)]
   })
-  if (files.length && model === 'jev-1.16')
-    throw Error('Jev 1.16 aceita apenas texto. Remova os anexos ou troque de modelo.')
-  if (model === 'gpt-6-luna-decision' && files.some((file) => file.type !== 'image'))
-    throw Error(
-      'GPT 6 Luna Decision aceita texto e imagens. Para áudio, vídeo e PDF, selecione Gemini Decision 2.',
-    )
+  const mediaIssue = decisionMediaError(model, files)
+  if (mediaIssue) throw Error(mediaIssue)
   return { model, input: inputOf(text, files), questions: Object.fromEntries(entries) }
 }
 

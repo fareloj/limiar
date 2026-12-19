@@ -3,17 +3,19 @@
   import { duration } from '../lib/decision'
   import {
     cosine,
-    dimensions,
     EMBEDDING_ENDPOINT,
-    EMBEDDING_MODEL,
+    embeddingDimensionOptions,
+    embeddingModels,
     exampleEmbedding,
   } from '../lib/embedding'
   import type { Studio } from '../lib/studio.svelte'
   import JsonBlock from './JsonBlock.svelte'
+  import Select from './Select.svelte'
 
   let { studio }: { studio: Studio } = $props()
   const draft = $derived(studio.embedding)
   const run = $derived(studio.embeddingRun)
+  const dimensionOptions = $derived(embeddingDimensionOptions(draft.model))
   const ranked = $derived(
     run?.vectors
       .slice(1)
@@ -26,9 +28,21 @@
   )
   const changed = $derived(
     run &&
-      (draft.dimensions !== run.dimensions ||
+      (draft.model !== run.model ||
+        draft.dimensions !== run.requestedDimensions ||
         JSON.stringify([draft.query, ...draft.items].map((text) => text.trim())) !==
           JSON.stringify(run.input)),
+  )
+  const mismatch = $derived(
+    run && run.requestedDimensions !== null && run.requestedDimensions !== run.dimensions,
+  )
+  const requestPreview = $derived(
+    run && {
+      model: run.model,
+      input: run.input,
+      ...(run.requestedDimensions !== null && { dimensions: run.requestedDimensions }),
+      encoding_format: 'float',
+    },
   )
   let showJson = $state(false)
   let inspected = $state(0)
@@ -86,14 +100,26 @@
       {/each}
     </fieldset>
     <div class="row embedding-actions">
-      <label class="row">
-        Dimensões
-        <select bind:value={draft.dimensions} disabled={studio.busy}>
-          {#each dimensions as dimension}<option value={dimension}>
-              {dimension.toLocaleString('pt-BR')}
-            </option>{/each}
-        </select>
-      </label>
+      {#if dimensionOptions.length}
+        <div class="row dimension-control">
+          <span>Dimensões</span>
+          <Select
+            label="Dimensões"
+            value={draft.dimensions === null ? '' : String(draft.dimensions)}
+            options={dimensionOptions.map((size) => ({
+              value: String(size),
+              label: size.toLocaleString('pt-BR'),
+            }))}
+            disabled={studio.busy}
+            onchange={(value) => (draft.dimensions = Number(value))}
+          />
+        </div>
+      {:else}
+        <div class="row dimension-control">
+          <span>Dimensões</span>
+          <span class="dimension-note">Nativa do modelo</span>
+        </div>
+      {/if}
       {#if studio.waiting}
         <button class="button end" onclick={() => studio.stop()}><Square size={15} />Parar</button>
       {:else}
@@ -106,6 +132,9 @@
         </button>
       {/if}
     </div>
+    <p class="hint embedding-context">
+      {embeddingModels[draft.model].name} · até 8 textos · 8 KiB por texto · uma chamada por vez.
+    </p>
   </section>
   <section class="pane embedding-results" aria-label="Resultados de embeddings" aria-busy={studio.waiting}>
     <div class="row pane-head">
@@ -126,9 +155,8 @@
       </div>
     {:else if run}
       <div class="row embedding-metrics">
-        <span>{run.vectors.length} vetores</span><span>
-          {run.dimensions.toLocaleString('pt-BR')} dimensões
-        </span>
+        <span>{run.vectors.length} vetores</span>
+        <span>{run.dimensions.toLocaleString('pt-BR')} dimensões</span>
         <span class="row end"><Clock3 size={15} />{duration(run.durationMs)}</span>
         {#if run.usage?.prompt_tokens ?? run.usage?.total_tokens}
           <span>
@@ -137,29 +165,26 @@
         {/if}
       </div>
       {#if changed}<p class="stale">
-          Os textos ou as dimensões mudaram. Estes resultados são da última execução.
+          Os textos, o modelo ou as dimensões mudaram. Estes resultados são da última execução.
         </p>{/if}
-      {#if showJson}
-        <JsonBlock
-          value={{
-            model: EMBEDDING_MODEL,
-            input: run.input,
-            dimensions: run.dimensions,
-            encoding_format: 'float',
-          }}
-          label="Requisição de embeddings"
-        />
-        <label class="row inspect-vector">
-          Vetor
-          <select
-            value={inspectedIndex}
-            onchange={(event) => (inspected = Number(event.currentTarget.value))}
-          >
-            {#each run.vectors as _, i}<option value={i}>
-                {i === 0 ? 'Consulta' : 'Texto ' + i}
-              </option>{/each}
-          </select>
-        </label>
+      {#if mismatch}<p class="stale">
+          Foram solicitadas {run.requestedDimensions?.toLocaleString('pt-BR')} dimensões; o provedor
+          devolveu {run.dimensions.toLocaleString('pt-BR')}. Os resultados usam o tamanho real.
+        </p>{/if}
+      {#if showJson && requestPreview}
+        <JsonBlock value={requestPreview} label="Requisição de embeddings" />
+        <div class="row inspect-vector">
+          <span>Vetor</span>
+          <Select
+            label="Vetor"
+            value={String(inspectedIndex)}
+            options={run.vectors.map((_, i) => ({
+              value: String(i),
+              label: i === 0 ? 'Consulta' : 'Texto ' + i,
+            }))}
+            onchange={(value) => (inspected = Number(value))}
+          />
+        </div>
         <JsonBlock value={run.vectors[inspectedIndex]} label="Vetor completo" />
       {:else}
         <p class="hint cosine-caption">
@@ -200,6 +225,9 @@
         <p>Gere os vetores em uma chamada para ver quais trechos ficaram mais próximos da consulta.</p>
       </div>
     {/if}
-    <code class="embedding-endpoint" title={EMBEDDING_ENDPOINT}>{EMBEDDING_MODEL}</code>
+    <div class="embedding-endpoint-row">
+      <code class="embedding-endpoint" title="Modelo de embedding">{run?.model ?? draft.model}</code>
+      <span class="hint">{EMBEDDING_ENDPOINT}</span>
+    </div>
   </section>
 </div>

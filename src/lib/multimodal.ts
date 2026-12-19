@@ -53,5 +53,5 @@ export async function caseScenario(item: MediaCase): Promise<Scenario> {
 }
 
 export async function casePayload(item: MediaCase) {
-  return payloadOf(await caseScenario(item))
+  return payloadOf(await caseScenario(item), 'gemini-decision-2')
 }

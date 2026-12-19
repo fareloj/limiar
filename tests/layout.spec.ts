@@ -76,7 +76,8 @@ test('contraste, rótulos e navegação acessível', async ({ page }) => {
     'Enviar pergunta',
   ]) {
     if (action) await button(page, action).click()
-    if (action === 'Executar 2 vezes') await expect(page.getByLabel('Execução A')).toBeVisible()
+    if (action === 'Executar 2 vezes')
+      await expect(page.getByRole('combobox', { name: 'Execução A' })).toBeVisible()
     if (action === 'Enviar pergunta') await expect(page.locator('.chat-result')).toBeVisible()
     if (
       process.env.LIMIAR_REVIEW === '1' &&
@@ -115,7 +116,7 @@ test('nomes compridos, resultados, conversa e histórico em largura reduzida', a
   }
   await button(page, 'Comparar').click()
   await button(page, 'Executar novamente').click()
-  await expect(page.getByLabel('Execução A')).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Execução A' })).toBeVisible()
   for (const width of [390, 720, 850, 1280]) {
     await page.setViewportSize({ width, height: 720 })
     await checkOverflow(page)

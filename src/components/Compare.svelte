@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowUpRight, ChevronDown, Columns2, Play, Trash2 } from '@lucide/svelte'
+  import { ArrowUpRight, Columns2, Play, Trash2 } from '@lucide/svelte'
   import {
     decimal,
     duration,
@@ -15,6 +15,7 @@
   import type { Studio } from '../lib/studio.svelte'
   import { decisionModels } from '../lib/models'
   import AnswerGraphic from './AnswerGraphic.svelte'
+  import Select from './Select.svelte'
 
   let { studio }: { studio: Studio } = $props()
   const book = $derived(studio.book)
@@ -38,8 +39,8 @@
     book.inspected = seq
     studio.navigate('lab')
   }
-  function changeColumn(event: Event, first: boolean) {
-    const value = Number((event.target as HTMLSelectElement).value)
+  function changeColumn(selected: string, first: boolean) {
+    const value = Number(selected)
     if (first) {
       if (value === right) right = left
       left = value
@@ -62,20 +63,18 @@
 
 {#snippet header(r: Run, first: boolean)}
   <div>
-    <label class="compare-select">
+    <div class="compare-select">
       <span>{first ? 'A' : 'B'}</span>
-      <select
-        aria-label={'Execução ' + (first ? 'A' : 'B')}
-        value={r.seq}
+      <Select
+        label={'Execução ' + (first ? 'A' : 'B')}
+        value={String(r.seq)}
+        options={[...history]
+          .reverse()
+          .map((item) => ({ value: String(item.seq), label: `Execução ${item.seq} · ${time(item.at)}` }))}
         disabled={studio.busy}
-        onchange={(e) => changeColumn(e, first)}
-      >
-        {#each [...history].reverse() as item}
-          <option value={item.seq}>Execução {item.seq} · {time(item.at)}</option>
-        {/each}
-      </select>
-      <ChevronDown size={16} />
-    </label>
+        onchange={(value) => changeColumn(value, first)}
+      />
+    </div>
     <div class="row compare-meta">
       <strong>{decisionModels[r.payload.model].name}</strong><span>·</span>
       <span>{duration(r.durationMs)}</span>

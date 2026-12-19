@@ -11,6 +11,7 @@
     RotateCcw,
   } from '@lucide/svelte'
   import { onMount, tick } from 'svelte'
+  import { decisionModels } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
   import {
     arena,
@@ -31,6 +32,7 @@
   import MoveReport from './MoveReport.svelte'
 
   let { studio }: { studio: Studio } = $props()
+  const modelName = $derived(decisionModels[studio.book.decisionModel].name)
   const limit = 12
   const keys: Record<string, Direction> = {
     w: 'up',
@@ -61,22 +63,23 @@
   let nextWalk = 0
   let nextEnemy = 0
   let nextRequest = 0
-  const captions = {
+  const captions = $derived({
     ready: 'Pronto para a fuga',
     playing: 'Em jogo',
     paused: 'Fuga pausada',
     escaped: 'Você escapou!',
-    caught: 'O Gemini alcançou você.',
+    caught: modelName + ' alcançou você.',
     ended: 'O limite de decisões foi atingido.',
     error: 'Aguardando nova tentativa',
-  }
+  })
 
   function start() {
-    if (studio.busy || studio.checking) return
+    if (studio.busy || studio.checking || studio.modal) return
     if (!studio.origin) {
       studio.modal = 'key'
       return
     }
+    studio.book.error = ''
     player = playerStart
     enemy = geminiStart
     beaconsLeft = [...beacons]
@@ -88,6 +91,12 @@
   }
 
   function resume() {
+    if (studio.busy || studio.checking || studio.modal) return
+    if (!studio.origin) {
+      studio.modal = 'key'
+      return
+    }
+    studio.book.error = ''
     const now = performance.now()
     nextRequest = now
     nextWalk = now
@@ -114,6 +123,7 @@
   }
 
   async function ask() {
+    if (studio.busy || studio.checking || studio.modal || !studio.origin) return
     const options = pursuitRoutes(enemy, player, heading, beaconsLeft)
     const payload = gameRequest(
       {
@@ -128,12 +138,18 @@
       },
       'Você controla o perseguidor. Escolha o caminho legal com maior chance de alcançar o jogador ou bloquear sua futura rota até os sinais e a saída. P e G no mapa marcam apenas as posições iniciais.',
       options,
+      studio.book.decisionModel,
     )
     const output = await studio.playDecision(payload)
     if (phase !== 'playing') return
     if (!output) {
-      phase = 'error'
-      held = undefined
+      // Cancelamento, modal aberto ou falta de chave não viram erro permanente da partida.
+      if (studio.book.error) {
+        phase = 'error'
+        held = undefined
+      } else {
+        nextRequest = performance.now() + 300
+      }
       return
     }
     try {
@@ -165,7 +181,15 @@
         nextEnemy = now + 210
         if (enemy === player) finish('caught')
       }
-      if (phase === 'playing' && !route.length && !studio.busy && now >= nextRequest) {
+      if (
+        phase === 'playing' &&
+        !route.length &&
+        !studio.busy &&
+        !studio.modal &&
+        !studio.checking &&
+        studio.origin &&
+        now >= nextRequest
+      ) {
         if (total >= limit) finish('ended')
         else void ask()
       }
@@ -211,7 +235,7 @@
     <div class="arena" style:--columns={columns}>
       <button
         class="arena-controls"
-        aria-label="Controles do mapa"
+        aria-label="Controles do mapa — use WASD ou as setas"
         aria-describedby="pursuit-help"
         disabled={phase !== 'playing'}
         bind:this={board}
@@ -277,7 +301,7 @@
     </div>
     <div class="game-legend" aria-label="Legenda">
       <span><i class="player-piece"></i>Você</span>
-      <span><i class="enemy-piece"></i>Gemini</span>
+      <span><i class="enemy-piece"></i>{modelName}</span>
       <span><i class="beacon"></i>Sinal</span>
     </div>
     <MoveReport move={latest} />

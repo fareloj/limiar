@@ -11,6 +11,7 @@
     Square,
   } from '@lucide/svelte'
   import { clone, duration, kinds, percent, type Prompt } from '../lib/decision'
+  import { decisionModels } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
   import QuestionKind from './QuestionKind.svelte'
   import Criteria from './Criteria.svelte'
@@ -107,8 +108,8 @@
           <MessagesSquare size={40} strokeWidth={1.4} />
           <h3>Pergunte sobre a entrada</h3>
           <p>
-            O Gemini Decision 2 responde com sim ou não, uma escolha ou uma nota. Selecione uma pergunta do
-            cenário ou escreva a sua.
+            {decisionModels[book.decisionModel].name} responde com sim ou não, uma escolha ou uma escala.
+            Selecione uma pergunta do cenário ou escreva a sua.
           </p>
         </div>
       {/if}

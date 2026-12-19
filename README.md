@@ -1,184 +1,188 @@
 # Limiar
 
-Laboratório desktop em português para testar modelos de decisão, embeddings e LLMs pelo **OpenCode Go**. O Tauri 2 abre uma janela própria do Windows. O Rust valida a requisição e faz a chamada HTTPS. A interface em Svelte 5 e TypeScript usa a WebView2 do sistema.
+**Languages:** **English** · [Português (Brasil)](README.pt-BR.md)
 
-O catálogo inclui **Gemini Decision 2**, **Gemini Decision 1**, **GPT-6 Luna Decision**, **Jev 1.16** e **Jev 1.14**; **Gemini Embedding 2**, **Qwen3 Embedding 8B** e **text-embedding-3-small**; e os LLMs **GLM 5.3 Flash**, **MiMo V2.6 Flash**, **Kimi K3**, **Kimi K3.1 Pro**, **DeepSeek V4.1 Flash** e **Qwen 3.8 Flash**. A aba **Docs** reúne os cards e rankings de todos eles.
+A Windows desktop lab for testing decision models, embeddings, and LLMs through **OpenCode Go**. Tauri 2 opens a native window, Rust validates requests and makes HTTPS calls, and the Svelte 5 + TypeScript interface uses the system WebView2. The interface itself is in Brazilian Portuguese; the UI labels quoted below match what you see in the app.
 
-## Baixar e executar
+The catalog includes **Gemini Decision 2**, **Gemini Decision 1**, **GPT-6 Luna Decision**, **Jev 1.16**, and **Jev 1.14**; **Gemini Embedding 2**, **Qwen3 Embedding 8B**, and **text-embedding-3-small**; and the LLMs **GLM 5.3 Flash**, **MiMo V2.6 Flash**, **Kimi K3**, **Kimi K3.1 Pro**, **DeepSeek V4.1 Flash**, and **Qwen 3.8 Flash**. The **Docs** tab gathers model cards and rankings for all of them.
 
-Baixe o `Limiar-assistente.exe` na página de [Releases](https://github.com/fareloj/limiar/releases/latest) — executável portátil para Windows x64, usando a WebView2 do sistema. Para compilar a partir do código, use `scripts/build-windows.ps1`.
+## Download and run
 
-O executável não traz chave. Mantenha `limiar.local.json` ao lado dele para carregar a chave local, ou informe a chave em **Chave da API** na janela.
+Download `Limiar-assistente.exe` from the [Releases](https://github.com/fareloj/limiar/releases/latest) page — a portable executable for Windows x64 that uses the system WebView2. To build from source, use `scripts/build-windows.ps1`.
 
-### Primeiro teste
+The executable ships without an API key. Keep `limiar.local.json` next to it to load your local key, or enter a session key in the **Chave da API** dialog.
 
-1. O ponto verde em **Chave da API** informa que a chave foi carregada. Para confirmar o acesso sem avaliar o cenário, use **Verificar acesso**.
-2. Abra **Triagem de chamados**. O selo **Demo · dados simulados** identifica um exemplo estático, inclusive o tempo e os tokens. Abrir o app não consome a cota do Go.
-3. Clique em **Executar** ou pressione **Ctrl+Enter**. A execução substitui a demonstração pelas respostas, probabilidades, tempo de rede e tokens informados pelo provedor. Cada execução envia a entrada, os anexos e todas as perguntas do cenário em uma chamada.
-4. Abra **JSON** em Resultados para alternar entre a resposta da API, o formato do Google e o corpo enviado ao Go. Os cabeçalhos de autenticação ficam fora do inspetor.
+### First run
 
-## Fluxos de trabalho
+1. The green dot on **Chave da API** means the key is loaded. To confirm access without evaluating the scenario, click **Verificar acesso**.
+2. Open **Triagem de chamados**. The **Demo · dados simulados** badge marks a static example, including latency and token counts. Opening the app does not consume Go quota.
+3. Click **Executar** or press **Ctrl+Enter**. Running replaces the demo with the responses, probabilities, round-trip time, and token counts reported by the provider. Each run sends the input, attachments, and all scenario questions in one call.
+4. Open **JSON** under **Resultados** to switch between the API response, the Google format, and the request body sent to Go. Authentication headers stay out of the inspector.
 
-| Modo | Como usar |
+## Workflows
+
+| Mode | How to use |
 | --- | --- |
-| Laboratório | Edite o texto, os IDs, as instruções e os critérios. Clique no nome do cenário para criar, renomear, duplicar, excluir ou abrir outro cenário. No menu de cada pergunta, mude sua posição, duplique-a ou remova-a. Em **Jogos**, enfrente o modelo de decisão selecionado no cenário. |
-| Comparar | Na seta ao lado de **Executar**, escolha 2, 3 ou 5 chamadas sequenciais. Também é possível selecionar duas execuções anteriores do mesmo cenário. O comparador indica mudanças de entrada, pergunta, critérios e modelo. Cada chamada conta separadamente no Go. |
-| Conversa | Em **Decisões**, reutilize uma pergunta do cenário ou escreva outra. Em **LLM**, abra **Modelos de conversa** para ver os cards. O Go atende GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash e Qwen 3.8 Flash. **Enter** envia e **Shift+Enter** quebra a linha. |
-| Embeddings | Compare uma consulta com até oito textos usando Gemini Embedding 2, Qwen3 Embedding 8B ou text-embedding-3-small. Escolha o modelo no botão de modelo, selecione as dimensões suportadas, ordene pelo cosseno e inspecione o vetor completo de qualquer entrada. |
-| Bancada | Monte uma suíte de texto, defina o gabarito, escolha o modelo de decisão e compare a execução com um baseline do mesmo conjunto. |
-| Docs | Veja cards de todos os modelos com rankings: LLMs pelo Artificial Analysis Intelligence Index v5.1, embeddings do melhor ao pior e decisões por qualidade e por latência (amostra via OpenCode Go). |
+| **Laboratório** | Edit the text, IDs, instructions, and criteria. Click the scenario name to create, rename, duplicate, delete, or switch scenarios. In each question's menu, move, duplicate, or remove it. Under **Jogos**, play against the decision model selected for the scenario. |
+| **Comparar** | Use the arrow next to **Executar** to run 2, 3, or 5 sequential calls. You can also select any two previous runs of the same scenario. The comparator highlights changes in input, question, criteria, and model. Each call is billed separately by Go. |
+| **Conversa** | In **Decisões**, reuse a scenario question or write a new one. In **LLM**, open **Modelos de conversa** to pick a model card. Go serves GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash, and Qwen 3.8 Flash. **Enter** sends and **Shift+Enter** inserts a line break. |
+| **Embeddings** | Compare one query with up to eight texts using Gemini Embedding 2, Qwen3 Embedding 8B, or text-embedding-3-small. Pick the model from the model button, choose supported dimensions, rank by cosine similarity, and inspect the full vector of any input. |
+| **Bancada** | Build a text suite, define expected answers, choose the decision model, and compare a run against a baseline of the same suite. |
+| **Docs** | Browse model cards with rankings: LLMs by the Artificial Analysis Intelligence Index v5.1, embeddings from best to worst, and decision models by quality and latency (sampled through OpenCode Go). |
 
-O botão com o modelo de decisão no Laboratório abre os cards de **Gemini Decision 2**, **Gemini Decision 1**, **GPT-6 Luna Decision**, **Jev 1.16** e **Jev 1.14**. O modelo selecionado vai no JSON e acompanha o histórico. Os **Jogos** usam o modelo de decisão selecionado no cenário; os casos multimodais fixos continuam usando Gemini Decision 2. Cada modelo aceita um subconjunto de mídias: Gemini Decision 2/1 aceitam texto, imagem, áudio, vídeo e PDF; GPT-6 Luna Decision aceita texto e imagens PNG, JPEG, WebP ou GIF; Jev 1.16/1.14 aceitam texto e imagens PNG ou JPEG. [Catálogo do OpenCode Go](https://opencode.ai/inference/go/v1/models).
+The decision-model button in **Laboratório** opens cards for **Gemini Decision 2**, **Gemini Decision 1**, **GPT-6 Luna Decision**, **Jev 1.16**, and **Jev 1.14**. The selected model is written into the JSON payload and travels with the history. **Jogos** use the decision model selected for the current scenario; the fixed multimodal cases remain on Gemini Decision 2. Each model accepts a subset of media: Gemini Decision 2/1 accept text, image, audio, video, and PDF; GPT-6 Luna Decision accepts text and PNG, JPEG, WebP, or GIF images; Jev 1.16/1.14 accept text and PNG or JPEG images. [OpenCode Go catalog](https://opencode.ai/inference/go/v1/models).
 
-### Ajuda com IA
+### AI assistance
 
-Abra **Ajuda com IA**, ao lado de **Arquivo**. O GLM 5.3 Flash orienta sobre o Limiar e propõe cenários de texto, suítes da Bancada com gabarito e comparações por embeddings. Cada mensagem enviada ao assistente usa uma chamada do OpenCode Go.
+Open **Ajuda com IA**, next to **Arquivo**. GLM 5.3 Flash explains how to use Limiar and proposes text scenarios, Bancada suites with expected answers, and embedding comparisons. Every assistant message uses one OpenCode Go call.
 
-Em uma proposta, abra **Prévia dos dados** para conferir o conteúdo. O cartão mostra o modelo e a quantidade de chamadas. **Só aplicar** altera o rascunho local. **Aplicar e executar** ou **Executar teste** confirma as chamadas do teste. **Parar** interrompe a espera e preserva os casos da Bancada já registrados. **Abrir resultado** leva à tela com os detalhes da execução.
+In a proposal, expand **Prévia dos dados** to inspect the content. The card shows the model and the number of calls. **Só aplicar** changes only the local draft. **Aplicar e executar** or **Executar teste** confirms the test calls. **Parar** stops waiting and keeps Bancada cases already recorded. **Abrir resultado** opens the screen with the run details.
 
-Em **Dados enviados à ajuda**, você pode incluir o texto e as perguntas do cenário, o resumo do resultado ou até três interações recentes do popup. As opções vêm desmarcadas e exibem uma prévia antes de enviar. A conversa da ajuda fica na sessão atual.
+Under **Dados enviados à ajuda**, you can optionally include the scenario text and questions, a result summary, or up to three recent popup turns. Options start unchecked and show a preview before sending. The assistant conversation belongs to the current session.
 
-### Workspace local
+### Local workspace
 
-Em **Arquivo → Salvar workspace**, escolha onde guardar o JSON versionado. O arquivo contém os cenários, anexos, rascunhos, históricos de decisões e conversas, a suíte e o baseline da Bancada e o rascunho de embeddings (modelo, consulta, textos e dimensões). **Arquivo → Abrir workspace** carrega uma cópia e pede confirmação antes de substituir a sessão atual. O limite por arquivo é 64 MiB. A configuração da API e a credencial ficam fora do workspace.
+Use **Arquivo → Salvar workspace** and choose where to store the versioned JSON file. It contains scenarios, attachments, drafts, decision and chat history, the Bancada suite and baseline, and the embedding draft (model, query, texts, and dimensions). **Arquivo → Abrir workspace** loads a copy and asks for confirmation before replacing the current session. The per-file limit is 64 MiB. API configuration and credentials stay outside the workspace.
 
-**Ativar autosave** guarda uma cópia da sessão no diretório de dados do aplicativo no Windows e a restaura ao abrir o Limiar. O arquivo de autosave é JSON em disco. A opção **Desativar autosave** remove essa cópia automática. Arquivos salvos manualmente podem ser reabertos pelo menu Arquivo.
+**Ativar autosave** stores a copy of the session in the Windows app data directory and restores it when Limiar starts. The autosave file is JSON on disk. **Desativar autosave** removes that automatic copy. Manually saved files can be reopened from the File menu.
 
 ### Bancada
 
-Altere a suíte de exemplo, adicione casos ou importe um JSON com `format: "limiar.bench/1"`, `name`, `questions` no formato de decisão e `cases`. Cada caso tem `id`, `input` de texto e `expected` com as respostas esperadas por ID da pergunta. **Usar perguntas do cenário** copia as perguntas do cenário atual. Gabaritos compatíveis são preservados.
+Edit the example suite, add cases, or import JSON with `format: "limiar.bench/1"`, `name`, `questions` in decision format, and `cases`. Each case has an `id`, a text `input`, and `expected` answers keyed by question ID. **Usar perguntas do cenário** copies the current scenario's questions. Compatible answer keys are preserved.
 
 ```json
 {
   "format": "limiar.bench/1",
-  "name": "Triagem",
+  "name": "Triage",
   "questions": {
-    "urgente": { "type": "noul", "instructions": "O pedido exige atendimento hoje?" }
+    "urgent": { "type": "noul", "instructions": "Does the request require same-day support?" }
   },
   "cases": [
-    { "id": "pedido-hoje", "input": "Preciso do estorno hoje.", "expected": { "urgente": true } }
+    { "id": "today", "input": "I need the refund today.", "expected": { "urgent": true } }
   ]
 }
 ```
 
-Antes de rodar, o Limiar informa o modelo e a quantidade de chamadas. **Parar Bancada** preserva os resultados já concluídos. **Salvar como baseline** registra a execução completa. Para medir outro modelo, troque o seletor e rode a mesma suíte. O comparador exige casos, perguntas e gabaritos idênticos. Os indicadores mostram acertos, recusas de perguntas com gabarito, casos com erro e percentil 50 da latência das respostas recebidas.
+Before running, Limiar shows the model and the number of calls. **Parar Bancada** keeps results already completed. **Salvar como baseline** records the complete run. To compare models, switch the model selector and run the same suite; comparison requires identical cases, questions, and expected answers. Summary metrics show matches, refusals on graded questions, case errors, and the 50th percentile latency of received responses.
 
-**Parar** cancela a espera e interrompe as próximas chamadas do lote. Uma requisição já recebida pelo Go pode ser contabilizada.
+**Parar** cancels waiting and stops further calls in the batch. A request already received by Go may still be billed.
 
-Em **Decisões**, cada turno envia uma pergunta com o contexto atual. Quando o histórico está habilitado, as perguntas e decisões anteriores seguem como texto. Os anexos do contexto acompanham cada turno. Para trocar de contexto, inicie uma nova conversa de decisões.
+In **Decisões**, each turn sends one question with the current context. When history is enabled, previous questions and decisions are included as text. Context attachments go with every turn. To change the context, start a new decision conversation.
 
-Em **LLM**, o app usa a mesma chave no Go. GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro e DeepSeek V4.1 Flash usam Chat Completions; Qwen 3.8 Flash usa Messages. Cada cenário tem um histórico de texto próprio e um identificador de sessão válido até você iniciar uma nova conversa de texto. O app pode incluir o texto do cenário quando a opção estiver marcada. A resposta aparece inteira quando a chamada termina. [Requisitos do OpenCode Go](https://opencode.ai/docs/console/go/#where-can-i-use-it).
+In **LLM**, the app uses the same key through Go. GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, and DeepSeek V4.1 Flash use Chat Completions; Qwen 3.8 Flash uses Messages. Each scenario has its own text history and a session ID valid until you start a new text conversation. The app can include the scenario text when that option is checked. The full response appears when the call finishes. [OpenCode Go requirements](https://opencode.ai/docs/console/go/#where-can-i-use-it).
 
-### Jogos do laboratório
+### Lab games
 
-- **Fuga do modelo**. Clique em **Iniciar fuga**. Use **WASD**, as setas ou os botões abaixo do tabuleiro para pegar três sinais e abrir a saída. O perseguidor executa a rota escolhida pelo modelo de decisão selecionado no cenário. A partida termina ao escapar, ao ser alcançado ou após 12 decisões. **Pausar** suspende os movimentos e as chamadas do jogo.
-- **Três em linha**. Você joga com X. O modelo de decisão selecionado analisa o tabuleiro e escolhe uma casa livre para O. Ganhe com três marcas em sequência na horizontal, vertical ou diagonal.
+- **Fuga do modelo**. Click **Iniciar fuga**. Use **WASD**, the arrow keys, or the on-screen buttons to collect three beacons and open the exit. The pursuer follows the route chosen by the decision model selected for the scenario. The match ends when you escape, are caught, or reach 12 decisions. **Pausar** suspends movement and game calls.
+- **Três em linha**. You play as X. The selected decision model looks at the board and picks a free cell for O. Win with three marks in a row horizontally, vertically, or diagonally.
 
-Em ambos, **Inspecionar jogada** mostra o estado enviado e a resposta original da última escolha. Cada jogada usa uma chamada ao Go com o modelo de decisão selecionado. Quando uma decisão falha, você pode tentar novamente.
+In both games, **Inspecionar jogada** shows the submitted state and the raw response for the latest move. Each move makes one Go call with the selected decision model. When a decision fails, you can try again.
 
 ### Embeddings
 
-Em **Embeddings**, edite uma consulta e os textos e escolha o modelo no botão de modelo do topo. O app envia um lote de strings ao endpoint `POST https://opencode.ai/inference/go/openai/v1/embeddings` com a chave já configurada. O primeiro vetor corresponde à consulta. O Rust ordena os vetores pelo índice devolvido pelo provedor, confere o tamanho real e a interface calcula o cosseno de cada trecho com a consulta. [Endpoint de embeddings do Go](https://opencode.ai/docs/console/go/#embedding-models).
+In **Embeddings**, edit a query and texts, then choose the model from the top model button. The app sends a batch of strings to `POST https://opencode.ai/inference/go/openai/v1/embeddings` using the configured key. The first vector corresponds to the query. Rust reorders vectors using the provider's index, checks the actual size, and the UI computes cosine similarity for each text against the query. [Go embeddings endpoint](https://opencode.ai/docs/console/go/#embedding-models).
 
-| Modelo | Dimensões no app | Observação |
+| Model | Dimensions in the app | Notes |
 | --- | --- | --- |
-| `gemini-embedding-2` | 768, 1.536 ou 3.072 | padrão inicial do laboratório |
-| `qwen3-embedding-8b` | 4.096 nativas | não envia `dimensions`; o tamanho real devolvido é exibido |
-| `text-embedding-3-small` | 512 ou 1.536 | o campo `dimensions` encurta o vetor |
+| `gemini-embedding-2` | 768, 1,536, or 3,072 | initial lab default |
+| `qwen3-embedding-8b` | native 4,096 | does not send `dimensions`; the returned actual size is displayed |
+| `text-embedding-3-small` | 512 or 1,536 | the `dimensions` field shortens the vector |
 
-O cosseno varia de −1 a 1. Ele descreve proximidade entre vetores e deve ser interpretado junto com o conteúdo e o objetivo da busca. Em **JSON**, confira a requisição (modelo, textos e dimensões solicitadas) e selecione um vetor para copiar seus valores. Se o provedor devolver um tamanho diferente do solicitado, o resultado usa o tamanho real e a tela avisa. Vetores de modelos diferentes não devem ser comparados; trocar o modelo marca o resultado como desatualizado. O painel atual recebe textos.
+Cosine similarity ranges from −1 to 1. It describes how close vectors are and should be interpreted alongside the content and the goal of the search. In **JSON**, inspect the request (model, texts, and requested dimensions) and select a vector to copy its values. If the provider returns a different size than requested, the result uses the actual size and the UI warns. Vectors from different models should not be compared; changing the model marks the result as stale. The panel currently accepts text inputs.
 
-### Docs e rankings
+### Docs and rankings
 
-A aba **Docs** mostra cards de todos os modelos suportados. Os LLMs são ordenados pelo **Artificial Analysis Intelligence Index v5.1**; modelos sem nota no leaderboard consultado aparecem separados. Os embeddings aparecem do melhor ao pior em ordem qualitativa recomendada pelo Limiar. Os modelos de decisão podem ser ordenados por qualidade (ordem qualitativa do Limiar) ou por latência (mais rápido → mais lento). A latência é uma amostra local de aquecimento + mediana de 3 chamadas via OpenCode Go em 18/12/2026; não é um SLA oficial. O OpenCode Go não publica benchmark de qualidade para embeddings ou decisões.
+The **Docs** tab shows cards for every supported model. LLMs are sorted by the **Artificial Analysis Intelligence Index v5.1**; models without a score on the consulted leaderboard are grouped separately. Embeddings are listed from best to worst in a qualitative order recommended by Limiar. Decision models can be sorted by quality (Limiar's qualitative order) or by latency (fastest to slowest). Latency is a local sample: one warm-up plus the median of 3 calls through OpenCode Go on 2026-12-18; it is not an official SLA. OpenCode Go does not publish quality benchmarks for embeddings or decision models.
 
-### Testes multimodais
+### Multimodal tests
 
-Abra **Laboratório → Multimodal**. Os cinco casos usam arquivos sintéticos incluídos no executável. Rode um caso ou os cinco em sequência. Cada caso faz uma chamada ao Go.
+Open **Laboratório → Multimodal**. The five cases use synthetic files bundled with the executable. Run one case or all five in sequence. Each case makes one Go call.
 
-| Caso | Entrada | Verificação |
+| Case | Input | Check |
 | --- | --- | --- |
-| Forma e cor | PNG | Reconhecimento de forma e cor |
-| Código no áudio | WAV | Dígitos falados e presença de música |
-| Direção no vídeo | MP4 | Deslocamento e cor do objeto |
-| Laudo em PDF | PDF | Lote e resultado de inspeção |
-| Imagem e laudo | PNG + PDF | Decisão que depende dos dois anexos |
+| Shape and color | PNG | Shape and color recognition |
+| Code in audio | WAV | Spoken digits and presence of music |
+| Direction in video | MP4 | Object movement and color |
+| Report in PDF | PDF | Batch and inspection result |
+| Image and report | PNG + PDF | Decision that depends on both attachments |
 
-O painel mostra a resposta esperada, a resposta do modelo e o tempo. Em Sim ou não, um empate conta como divergência. Na escala, a conferência usa o nível de maior probabilidade e sinaliza o empate. **Inspecionar execução** abre os JSONs, e **Abrir no editor** cria um cenário com os arquivos e as perguntas para você mudar os critérios.
+The panel shows the expected answer, the model's answer, and elapsed time. For yes/no, a tie counts as a mismatch. For a scale, checking uses the highest-probability level and flags ties. **Inspecionar execução** opens the JSON payloads, and **Abrir no editor** creates a scenario with the files and questions so you can change the criteria.
 
-As perguntas e valores esperados estão em `fixtures/decisions.json`. O script `node scripts/create-media-fixtures.mjs` recria os arquivos de teste com Chrome e a voz sintetizada do Windows. Os arquivos já estão no projeto e o app não precisa do script em tempo de uso.
+Questions and expected values live in `fixtures/decisions.json`. The `node scripts/create-media-fixtures.mjs` script recreates the test files using Chrome and the Windows synthesized voice. The files are already in the project and the app does not need the script at runtime.
 
-## Como interpretar as respostas
+## How to read the answers
 
-- **Escolha** (`choice`) exibe a alternativa selecionada e a distribuição de probabilidades. Aponte para uma linha ou dê foco com o teclado para ver sua parcela na matriz de cem pontos.
-- **Sim ou não** (`noul`) traz a probabilidade de **Sim**. A faixa mostra essa probabilidade em verde. O número em destaque acompanha o lado mais provável. Em 50% a interface indica empate.
-- **Escala** (`score`) numera os níveis a partir de zero. O título mostra o nível mais provável. O valor numérico mostra a média ponderada devolvida pelo modelo.
+- **Escolha** (`choice`) shows the selected option and the probability distribution. Hover a row or focus it with the keyboard to see its share in the hundred-dot matrix.
+- **Sim ou não** (`noul`) shows the probability of **Sim**. The track displays that probability in green. The highlighted number matches the more likely side. At 50% the UI shows a tie.
+- **Escala** (`score`) numbers levels from zero. The title shows the most likely level. The numeric value shows the weighted average returned by the model.
 
-Cada ponto representa aproximadamente um ponto percentual. O painel arredonda percentuais para até duas casas e médias para até três. O JSON preserva os valores do provedor. A confiança só aparece quando a API a fornece.
+Each dot represents roughly one percentage point. The panel rounds percentages to at most two decimals and averages to at most three decimals. JSON preserves the provider's values. Confidence appears only when the API supplies it.
 
-## Reutilizar um cenário
+## Reusing a scenario
 
-O aplicativo mantém as últimas 30 execuções por cenário e as últimas 30 interações por conversa. Salve o workspace ou ative o autosave para recuperá-las. Para compartilhar um cenário isolado, copie **Entrada → JSON**. No outro workspace, crie um cenário, cole o JSON e clique em **Aplicar no editor**. Anexos integram o JSON em base64.
+The app keeps the last 30 runs per scenario and the last 30 turns per conversation. Save the workspace or enable autosave to recover them. To share an isolated scenario, copy **Entrada → JSON**. In another workspace, create a scenario, paste the JSON, and click **Aplicar no editor**. Attachments are embedded as base64 in the JSON.
 
-O editor segue a [API de decisões do Google](https://aistudio.google.com/docs/decisions-api). Este exemplo reúne as três perguntas em uma entrada.
+The editor follows the [Google Decisions API](https://aistudio.google.com/docs/decisions-api). This example puts three questions on one input.
 
 ```json
 {
   "model": "gemini-decision-2",
-  "input": "O pagamento aparece duas vezes. Preciso de estorno hoje.",
+  "input": "The payment appears twice. I need a refund today.",
   "questions": {
-    "urgente": {
+    "urgent": {
       "type": "noul",
-      "instructions": "O cliente pede atendimento para hoje?"
+      "instructions": "Is the customer asking for same-day support?"
     },
-    "equipe": {
+    "team": {
       "type": "choice",
-      "instructions": "Qual equipe deve atender?",
+      "instructions": "Which team should handle this?",
       "criteria": {
-        "Financeiro": "Cobranças, pagamentos e estornos",
-        "Suporte": "Acesso e problemas técnicos"
+        "Finance": "Charges, payments, and refunds",
+        "Support": "Access and technical issues"
       }
     },
-    "impacto": {
+    "impact": {
       "type": "score",
-      "instructions": "Qual é o impacto para o cliente?",
-      "criteria": ["Baixo", "Médio", "Alto"]
+      "instructions": "What is the impact on the customer?",
+      "criteria": ["Low", "Medium", "High"]
     }
   }
 }
 ```
 
-O adaptador em `src-tauri/src/protocol.rs` converte `input` para `state` e as partes de mídia para o formato System One. Preserva `model` e `questions`. O [endpoint de decisões do OpenCode Go](https://opencode.ai/docs/console/go/#decision-models) está fixado no Rust.
+The adapter in `src-tauri/src/protocol.rs` converts `input` to `state` and media parts to the System One format. It preserves `model` and `questions`. The [OpenCode Go decisions endpoint](https://opencode.ai/docs/console/go/#decision-models) is hardcoded in Rust.
 
 ```text
 POST https://opencode.ai/inference/go/systemone/v1/systemone
 ```
 
-**Verificar acesso** consulta `GET https://opencode.ai/inference/go/v1/usage`. Gemini Decision 2 é o modelo inicial. O Limiar envia o ID escolhido no card do cenário, no seletor da Bancada ou no modelo selecionado para os Jogos. [Catálogo do Go](https://opencode.ai/inference/go/v1/models).
+**Verificar acesso** calls `GET https://opencode.ai/inference/go/v1/usage`. Gemini Decision 2 is the starting model. Limiar sends the ID selected in the scenario card, in the Bancada selector, or as the model chosen for Games. [Go catalog](https://opencode.ai/inference/go/v1/models).
 
-## Chave e dados locais
+## Key and local data
 
-O arquivo opcional `limiar.local.json` informa exclusivamente o caminho absoluto do arquivo `.env`. Cada máquina pode apontar para seu próprio arquivo.
+The optional `limiar.local.json` file specifies only the absolute path to your `.env` file. Each machine can point to its own file.
 
 ```json
 {
-  "key_file": "C:\\projetos\\configuracao\\.env"
+  "key_file": "C:\\projects\\config\\.env"
 }
 ```
 
-- O Rust extrai somente `OPENCODE_GO_KEY`. O conteúdo das outras variáveis é ignorado. O arquivo de origem permanece intacto. O modelo, o provedor e as URLs são definidos no código.
-- Com a configuração local presente, falhas de leitura deixam a chave desconectada. Sem esse arquivo, o Rust procura `OPENCODE_GO_KEY` no ambiente do processo. Também é possível informar uma chave de sessão na janela.
-- **Desconectar** remove a chave da memória da sessão. **Recarregar chave local** lê a origem novamente. Uma chave digitada pela interface não é gravada em disco pelo app.
-- O frontend recebe apenas a origem da chave importada. O Rust rejeita redirecionamentos e não exibe o corpo de erros HTTP. Ao executar, o conteúdo do cenário é transmitido ao OpenCode Go e processado pelo provedor do modelo.
-- Não inclua chaves em cenários ou anexos. `.env` e `limiar.local.json` são ignorados pelo Git. Para compartilhar só o programa, distribua o executável sem sua configuração local.
+- Rust extracts only `OPENCODE_GO_KEY`. Other variables in the source file are ignored, and the source file is left untouched. Models, provider, and URLs are defined in code.
+- When local configuration is present, read failures leave the key disconnected. Without that file, Rust looks for `OPENCODE_GO_KEY` in the process environment. You can also enter a session key in the window.
+- **Desconectar** removes the key from session memory. **Recarregar chave local** reads the source again. A key typed into the UI is never written to disk by the app.
+- The frontend receives only the origin of the imported key. Rust rejects redirects and does not display HTTP error bodies. When you run a test, scenario content is sent to OpenCode Go and processed by the model provider.
+- Do not put keys in scenarios or attachments. `.env` and `limiar.local.json` are ignored by Git. To share only the program, distribute the executable without your local configuration.
 
-## Limites deste MVP
+## MVP limits
 
-O editor aceita de 1 a 1.000 perguntas. Os IDs têm de 1 a 64 caracteres e podem conter letras ASCII, números, hífen e sublinhado. Escolhas e escalas aceitam de 2 a 255 opções ou níveis. Um cenário pode incluir texto e até 8 MiB de imagens, PDFs, áudios ou vídeos locais, respeitando o tipo de mídia aceito pelo modelo de decisão escolhido. No modo JSON, use no máximo um bloco de texto inicial e depois os blocos de mídia. O Rust limita o corpo da requisição e da resposta a 16 MiB cada. A chamada de decisão tem tempo limite de 75 segundos.<br>Nos embeddings, cada texto tem até 8 KiB (8.192 bytes UTF-8), com uma consulta e 1 a 8 textos por chamada. O Rust aceita vetores de até 3.072 dimensões para Gemini Embedding 2, 1.536 para text-embedding-3-small e 4.096 para Qwen3 Embedding 8B; o tamanho real devolvido é registrado no resultado. A latência de decisão exibida em Docs é uma amostra local de 3 chamadas por modelo após aquecimento, sujeita à rede e ao provedor; não é um SLA. As ordens de qualidade de embeddings e decisões são qualitativas do Limiar, não benchmarks oficiais do OpenCode Go.
+The editor accepts 1 to 1,000 questions. IDs are 1 to 64 characters using ASCII letters, digits, hyphens, and underscores. Choice and score questions accept 2 to 255 options or levels. A scenario may include text and up to 8 MiB of local images, PDFs, audio, or video, respecting the media types accepted by the selected decision model. In JSON mode, use at most one leading text block followed by media blocks. Rust limits both request and response bodies to 16 MiB each, and decision calls time out at 75 seconds.
 
-## Desenvolvimento no Windows x64
+For embeddings, each text is limited to 8 KiB (8,192 UTF-8 bytes), with one query and 1 to 8 comparison texts per call. Rust accepts vectors up to 3,072 dimensions for Gemini Embedding 2, 1,536 for text-embedding-3-small, and 4,096 for Qwen3 Embedding 8B; the actual returned size is recorded in the result. Decision latency shown in Docs is a local sample of 3 calls per model after warm-up, subject to network and provider conditions; it is not an SLA. Quality orders for embeddings and decision models are Limiar's qualitative recommendations, not official OpenCode Go benchmarks.
 
-O executável portátil usa a WebView2 instalada no Windows. Para compilar em outra máquina, prepare Node.js, Rust estável com alvo MSVC x64, ferramentas de C++ do Visual Studio, Windows SDK e WebView2. Esta pasta já inclui uma instalação local de desenvolvimento em `.local`. O script de ambiente ativa o Rust e o SDK locais somente na sessão atual do PowerShell, quando disponíveis.
+## Windows x64 development
+
+The portable executable uses the WebView2 runtime installed on Windows. To build on another machine, install Node.js, stable Rust with the x64 MSVC target, Visual Studio C++ build tools, the Windows SDK, and WebView2. A local development toolchain lives in `.local`; the environment script activates local Rust and SDK tools only for the current PowerShell session when available.
 
 ```powershell
 . .\scripts\windows-env.ps1
@@ -186,15 +190,15 @@ npm.cmd ci
 npm.cmd run desktop
 ```
 
-Em uma cópia já preparada, pule `npm.cmd ci`. Para recompilar o portátil, feche a janela do Limiar antes de executar o script.
+In a prepared copy, skip `npm.cmd ci`. To rebuild the portable executable, close the Limiar window first.
 
 ```powershell
 .\scripts\build-windows.ps1
 ```
 
-O script chama `npm.cmd run release` e copia `src-tauri\target\release\limiar.exe` para a raiz. A prévia web, iniciada por `npm.cmd run dev`, é limitada à interface. O backend só atende aos comandos da janela Tauri.
+The script runs `npm.cmd run release` and copies the built executable to `Limiar-assistente.exe` at the project root. The web preview started by `npm.cmd run dev` is limited to the interface; the backend only serves Tauri window commands.
 
-### Verificação
+### Verification
 
 ```powershell
 . .\scripts\windows-env.ps1
@@ -206,9 +210,9 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
 ```
 
-O Playwright usa Chrome local por padrão. Defina `$env:PW_CHANNEL = 'msedge'` para usar Edge. Os testes de interface substituem a ponte nativa por respostas de teste e bloqueiam tráfego externo. Os testes de Rust verificam o transporte com um servidor HTTP temporário em loopback.
+Playwright uses local Chrome by default. Set `$env:PW_CHANNEL = 'msedge'` to use Edge instead. UI tests replace the native bridge with deterministic test replies and block external traffic. Rust tests verify transport behavior against a temporary loopback HTTP server.
 
-Os testes de integração reais são opcionais e **consomem a cota do Go**. Eles enviam uma cobrança fictícia, o ícone do app com uma pergunta sobre formas geométricas e uma pergunta curta de Rust para cada LLM.
+Optional live integration tests **consume Go quota**. They send a fictional charge, the app icon with a geometry question, and a short Rust question for each LLM.
 
 ```powershell
 cargo test --manifest-path src-tauri/Cargo.toml --locked live_go -- --ignored --nocapture
@@ -218,27 +222,27 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked live_embeddings -- --ig
 cargo test --manifest-path src-tauri/Cargo.toml --locked live_multimodal_cases -- --ignored --nocapture
 ```
 
-### Organização do código
+### Code organization
 
-| Arquivo | Responsabilidade |
+| File | Responsibility |
 | --- | --- |
-| `src/App.svelte` e `src/components/` | Janela, controles, gráficos e inspetor |
-| `src/lib/decision.ts` | Formato de autoria, validação e leitura de resultados |
-| `src/lib/models.ts` | Catálogo dos 5 modelos de decisão, entradas aceitas e validação de mídia |
-| `src/lib/embedding.ts` | Catálogo dos 3 modelos de embedding, dimensões e validação do rascunho |
-| `src/lib/model-docs.ts` | Dados da página Docs: notas do AA Index v5.1, rankings e amostra de latência |
-| `src/lib/studio.svelte.ts` | Cenários, histórico, conversa, embeddings, cancelamento e repetição |
-| `src/lib/api.ts` | Comandos enviados ao Tauri |
-| `src/components/Select.svelte` | Controle de seleção acessível usado no lugar de `<select>` nativos |
-| `src/components/Docs.svelte` | Página Docs com cards e rankings dos modelos |
-| `src-tauri/src/protocol.rs` | Adaptação do formato do Google para o Go e validação de respostas e mídia por modelo |
-| `src-tauri/src/decisions.rs` | Credencial, cliente HTTPS e comandos nativos |
-| `src-tauri/src/chat.rs` | Conversa de texto com LLM pelo OpenCode Go (Chat Completions e Messages) |
-| `src-tauri/src/embeddings.rs` | Geração e validação de vetores dos 3 modelos de embedding |
-| `src/lib/games.ts` | Regras dos tabuleiros e contratos para as jogadas do modelo selecionado |
+| `src/App.svelte` and `src/components/` | Window, controls, graphics, and inspector |
+| `src/lib/decision.ts` | Authoring format, validation, and result reading |
+| `src/lib/models.ts` | Catalog of the 5 decision models, accepted inputs, and media validation |
+| `src/lib/embedding.ts` | Catalog of the 3 embedding models, dimensions, and draft validation |
+| `src/lib/model-docs.ts` | Docs page data: AA Index v5.1 scores, rankings, and latency sample |
+| `src/lib/studio.svelte.ts` | Scenarios, history, conversations, embeddings, cancellation, and repeats |
+| `src/lib/api.ts` | Commands sent to Tauri |
+| `src/components/Select.svelte` | Accessible select control used instead of native `<select>` elements |
+| `src/components/Docs.svelte` | Docs page with model cards and rankings |
+| `src-tauri/src/protocol.rs` | Google format adapter to Go plus per-model response and media validation |
+| `src-tauri/src/decisions.rs` | Credential, HTTPS client, and native commands |
+| `src-tauri/src/chat.rs` | Text chat with LLMs through OpenCode Go (Chat Completions and Messages) |
+| `src-tauri/src/embeddings.rs` | Vector generation and validation for the 3 embedding models |
+| `src/lib/games.ts` | Board rules and contracts for moves made by the selected model |
 
-Para preservar o contexto visual do Impeccable, mantenha `PRODUCT.md`, `DESIGN.md`, `.impeccable/surfaces/` e `.impeccable/design.json` junto com o código e os arquivos de lock. O ícone parte de `app-icon.svg` e foi convertido com o Tauri CLI.
+To preserve the Impeccable visual context, keep `PRODUCT.md`, `DESIGN.md`, `.impeccable/surfaces/`, and `.impeccable/design.json` alongside the code and lock files. The icon starts from `app-icon.svg` and is converted with the Tauri CLI.
 
-## Licença
+## License
 
-O Limiar é distribuído sob a [licença MIT](LICENSE). As licenças das fontes e bibliotecas distribuídas com a interface estão em [public/licenses/](public/licenses/).
+Limiar is released under the [MIT License](LICENSE). Licenses for fonts and libraries bundled with the interface are in [public/licenses/](public/licenses/).

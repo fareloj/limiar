@@ -1,5 +1,6 @@
 import { decisionMediaError, DEFAULT_DECISION, isDecisionModel, type DecisionModel } from './models'
 import { formatNumber, intlLocale, t } from './i18n'
+import type { RawUsage } from './usage'
 
 export const MODEL = DEFAULT_DECISION
 export const ENDPOINT = 'https://opencode.ai/inference/go/systemone/v1/systemone'
@@ -66,13 +67,7 @@ export type Answer =
 export type Reply = {
   model?: string
   answers: Record<string, Answer>
-  usage?: {
-    input_tokens?: number
-    total_input_tokens?: number
-    output_tokens?: number
-    cost?: number
-    opencode?: { billing_source?: string }
-  }
+  usage?: RawUsage
 }
 export type Execution = { response: Reply; durationMs: number }
 export type Run = Execution & {

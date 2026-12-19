@@ -1593,6 +1593,82 @@ dialog .field-label {
   font-size: 0.87rem;
   min-height: 36px;
 }
+.verify:has(+ .usage-panel) {
+  margin-bottom: 12px;
+}
+.usage-panel {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  background: var(--paper);
+}
+.usage-head {
+  margin-bottom: 8px;
+}
+.usage-head strong {
+  font-size: 0.88rem;
+}
+.usage-head button,
+.usage-error button {
+  font-size: 0.8rem;
+  min-height: 28px;
+  padding: 2px 6px;
+}
+.usage-list {
+  display: grid;
+  gap: 10px;
+}
+.usage-meter-head {
+  font-size: 0.84rem;
+  gap: 8px;
+}
+.usage-value {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--secondary);
+}
+.usage-value.limited {
+  color: var(--danger);
+  font-weight: 600;
+}
+.usage-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  margin-top: 4px;
+}
+.usage-fill {
+  height: 100%;
+  background: var(--action);
+  border-radius: inherit;
+  transition: width 0.2s var(--ease);
+}
+.usage-fill.high {
+  background: var(--amber);
+}
+.usage-fill.limited {
+  background: var(--danger);
+}
+dialog .usage-reset,
+dialog .usage-hint {
+  margin-top: 3px;
+  font-size: 0.76rem;
+}
+dialog .usage-hint {
+  margin-top: 10px;
+}
+.usage-error {
+  color: var(--danger);
+  font-size: 0.82rem;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.billing {
+  font-variant-numeric: tabular-nums;
+}
 .success-icon,
 .success {
   color: var(--green);

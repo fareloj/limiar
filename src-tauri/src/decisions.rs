@@ -94,6 +94,81 @@ impl Credential {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct UsageMeter {
+    pub status: String,
+    pub percent: f64,
+    pub resets_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GoUsage {
+    pub rolling: UsageMeter,
+    pub weekly: UsageMeter,
+    pub monthly: UsageMeter,
+}
+
+fn parse_usage_meter(usage: &Value, key: &str) -> ApiResult<UsageMeter> {
+    let meter = usage.get(key).and_then(Value::as_object).ok_or_else(|| {
+        tr(
+            "O Go retornou um formato de uso inesperado.",
+            "Go returned an unexpected usage format.",
+        )
+    })?;
+    let status = meter
+        .get("status")
+        .and_then(Value::as_str)
+        .filter(|s| matches!(*s, "ok" | "rate-limited"))
+        .ok_or_else(|| {
+            tr(
+                "O Go retornou um formato de uso inesperado.",
+                "Go returned an unexpected usage format.",
+            )
+        })?;
+    let percent = meter
+        .get("percent")
+        .and_then(Value::as_f64)
+        .filter(|v| v.is_finite() && (0.0..=100.0).contains(v))
+        .ok_or_else(|| {
+            tr(
+                "O Go retornou um formato de uso inesperado.",
+                "Go returned an unexpected usage format.",
+            )
+        })?;
+    let resets_at = meter
+        .get("resetsAt")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| {
+            tr(
+                "O Go retornou um formato de uso inesperado.",
+                "Go returned an unexpected usage format.",
+            )
+        })?;
+    Ok(UsageMeter {
+        status: status.to_owned(),
+        percent,
+        resets_at: resets_at.to_owned(),
+    })
+}
+
+pub(crate) fn parse_go_usage(body: &Value) -> ApiResult<GoUsage> {
+    let usage = body.get("usage").filter(|v| v.is_object()).ok_or_else(|| {
+        tr(
+            "O Go não confirmou o acesso desta chave.",
+            "Go did not confirm access with this key.",
+        )
+    })?;
+    Ok(GoUsage {
+        rolling: parse_usage_meter(usage, "rolling")?,
+        weekly: parse_usage_meter(usage, "weekly")?,
+        monthly: parse_usage_meter(usage, "monthly")?,
+    })
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Execution {
@@ -302,6 +377,18 @@ impl Service {
         result
     }
 
+    pub(crate) async fn fetch_usage(&self, url: &str) -> ApiResult<GoUsage> {
+        let response = self
+            .http
+            .get(url)
+            .header(AUTHORIZATION, self.header().await?)
+            .timeout(Duration::from_secs(12))
+            .send()
+            .await
+            .map_err(network_error)?;
+        parse_go_usage(&read_json(response).await?)
+    }
+
     pub(crate) async fn cancel(&self, id: &str) {
         let mut slot = self.running.lock().await;
         if let Some((active, sender)) = slot.as_mut()
@@ -343,23 +430,8 @@ async fn reload_key(service: State<'_, Service>) -> ApiResult<()> {
 }
 
 #[tauri::command]
-async fn check_key(service: State<'_, Service>) -> ApiResult<()> {
-    let response = service
-        .http
-        .get(GO_USAGE)
-        .header(AUTHORIZATION, service.header().await?)
-        .timeout(Duration::from_secs(12))
-        .send()
-        .await
-        .map_err(network_error)?;
-    if !read_json(response).await?["usage"].is_object() {
-        return Err(tr(
-            "O Go não confirmou o acesso desta chave.",
-            "Go did not confirm access with this key.",
-        )
-        .into());
-    }
-    Ok(())
+async fn check_key(service: State<'_, Service>) -> ApiResult<GoUsage> {
+    service.fetch_usage(GO_USAGE).await
 }
 
 #[tauri::command]

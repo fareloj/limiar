@@ -2,6 +2,7 @@
   import { Braces, Clock3, Layers3, Play, Plus, RotateCcw, Square, X } from '@lucide/svelte'
   import { duration } from '../lib/decision'
   import { formatNumber, t } from '../lib/i18n'
+  import { billingSummary } from '../lib/usage'
   import {
     cosine,
     EMBEDDING_ENDPOINT,
@@ -16,6 +17,7 @@
   let { studio }: { studio: Studio } = $props()
   const draft = $derived(studio.embedding)
   const run = $derived(studio.embeddingRun)
+  const billing = $derived(run ? billingSummary(run.usage) : undefined)
   const dimensionOptions = $derived(embeddingDimensionOptions(draft.model))
   const ranked = $derived(
     run?.vectors
@@ -171,6 +173,7 @@
             {formatNumber(run.usage?.prompt_tokens ?? run.usage?.total_tokens ?? 0)} tokens
           </span>
         {/if}
+        {#if billing}<span class="billing">{billing}</span>{/if}
       </div>
       {#if changed}<p class="stale">
           {t('embeddings.changed')}

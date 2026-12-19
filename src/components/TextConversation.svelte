@@ -4,6 +4,7 @@
   import { textModels } from '../lib/api'
   import { duration } from '../lib/decision'
   import { formatNumber, t } from '../lib/i18n'
+  import { billingSummary } from '../lib/usage'
   import type { Studio } from '../lib/studio.svelte'
   import Dialog from './Dialog.svelte'
 
@@ -83,6 +84,7 @@
         </div>
       {/if}
       {#each book.textTurns as turn}
+        {@const billing = billingSummary(turn.usage)}
         <p class="sent">{turn.question}</p>
         <article class="llm-reply">
           <div class="row llm-metadata">
@@ -93,6 +95,7 @@
                   count: formatNumber(turn.usage.completion_tokens),
                 })}
               </span>{/if}
+            {#if billing}<span class="billing">{billing}</span>{/if}
           </div>
           <p class="llm-text">{turn.text}</p>
           {#if turn.finishReason === 'length'}<p class="hint">

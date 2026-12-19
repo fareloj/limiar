@@ -13,6 +13,7 @@
     type Answer,
   } from '../lib/decision'
   import { formatNumber, t } from '../lib/i18n'
+  import { billingSummary } from '../lib/usage'
   import type { Studio } from '../lib/studio.svelte'
   import { decisionModels } from '../lib/models'
   import AnswerGraphic from './AnswerGraphic.svelte'
@@ -67,6 +68,7 @@
 </script>
 
 {#snippet header(r: Run, first: boolean)}
+  {@const billing = billingSummary(r.response.usage)}
   <div>
     <div class="compare-select">
       <span>{first ? 'A' : 'B'}</span>
@@ -89,6 +91,7 @@
       {#if tokens(r) !== undefined}<span>·</span><span>
           {formatNumber(tokens(r)!)} tokens
         </span>{/if}
+      {#if billing}<span>·</span><span class="billing">{billing}</span>{/if}
       <button class="plain end" disabled={studio.busy} onclick={() => inspect(r.seq)}>
         {t('compare.inspect')}<ArrowUpRight size={15} />
       </button>

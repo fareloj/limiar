@@ -11,6 +11,7 @@
   } from '../lib/bench'
   import { clone, duration, kinds, percent, shortError, verdict, type Expected } from '../lib/decision'
   import { intlLocale, t } from '../lib/i18n'
+  import { aggregateBillingSummary } from '../lib/usage'
   import { decisionModels, type DecisionModel } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
   import Dialog from './Dialog.svelte'
@@ -26,6 +27,22 @@
   )
   const currentStats = $derived(run ? measure(run) : undefined)
   const baseStats = $derived(baseline ? measure(baseline) : undefined)
+  const currentBilling = $derived(
+    run
+      ? aggregateBillingSummary(
+          run.results.filter((entry) => 'output' in entry).map((entry) => entry.output.response.usage),
+        )
+      : undefined,
+  )
+  const baseBilling = $derived(
+    baseline
+      ? aggregateBillingSummary(
+          baseline.results
+            .filter((entry) => 'output' in entry)
+            .map((entry) => entry.output.response.usage),
+        )
+      : undefined,
+  )
   const matchesDraft = $derived(run && sameSuite(run.suite, suite))
   let active = $state('')
   const item = $derived(suite.cases.find((test) => test.id === active) ?? suite.cases[0])
@@ -272,6 +289,7 @@
               p50: currentStats.p50 === undefined ? '—' : duration(currentStats.p50),
             })}
           </p>
+          {#if currentBilling}<p class="hint billing">{currentBilling}</p>{/if}
           {#if compare && baseStats}
             {@const delta = currentStats.matches - baseStats.matches}
             <p class="bench-delta" class:lower={delta < 0} class:tied={delta === 0}>
@@ -293,6 +311,7 @@
                 p50: baseStats.p50 === undefined ? '—' : duration(baseStats.p50),
               })}
             </p>
+            {#if baseBilling}<p class="hint billing">{baseBilling}</p>{/if}
           </section>
         {/if}
       </div>

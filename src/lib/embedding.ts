@@ -1,4 +1,5 @@
 import { formatNumber, getLocale, t, tFor, type Locale } from './i18n'
+import type { RawUsage } from './usage'
 
 export type EmbeddingModelInfo = {
   readonly name: string
@@ -58,7 +59,7 @@ export type EmbeddingReply = {
   vectors: number[][]
   dimensions: number
   durationMs: number
-  usage?: { prompt_tokens?: number; total_tokens?: number }
+  usage?: RawUsage
 }
 
 export type EmbeddingRun = EmbeddingReply & {

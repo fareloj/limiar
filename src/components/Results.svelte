@@ -2,6 +2,7 @@
   import { Braces, ChartNoAxesColumn, ChevronDown, Clock3, History, ScanText } from '@lucide/svelte'
   import { duration, kinds, percent, time, tokens } from '../lib/decision'
   import { formatNumber, t } from '../lib/i18n'
+  import { billingSummary } from '../lib/usage'
   import type { Studio } from '../lib/studio.svelte'
   import { decisionModels } from '../lib/models'
   import AnswerGraphic from './AnswerGraphic.svelte'
@@ -10,6 +11,7 @@
   let { studio }: { studio: Studio } = $props()
   const book = $derived(studio.book)
   const run = $derived(book.selected)
+  const billing = $derived(run ? billingSummary(run.response.usage) : undefined)
   let mode = $state<'visual' | 'json'>('visual')
   let container: HTMLElement
   let previous: number | undefined
@@ -92,6 +94,7 @@
             >
               {formatNumber(tokens(run)!)} tokens
             </span>{/if}
+          {#if billing}<span class="separator">·</span><span class="billing">{billing}</span>{/if}
         </div>
       </div>
       {#if book.changed}

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import type { Payload } from '../src/lib/decision'
 import type { Message } from '../src/lib/api'
+import type { GoUsage } from '../src/lib/usage'
 
 export type EmbeddingCall = {
   model: string
@@ -34,6 +35,17 @@ export async function openDesktop(
     let locale = 'pt-BR'
     const textSessions: string[] = []
     const localeCalls: string[] = []
+    const defaultUsage: GoUsage = {
+      rolling: { status: 'ok', percent: 30, resetsAt: '2026-12-19T15:00:00.000Z' },
+      weekly: { status: 'ok', percent: 55, resetsAt: '2026-12-21T00:00:00.000Z' },
+      monthly: { status: 'ok', percent: 42, resetsAt: '2027-01-01T00:00:00.000Z' },
+    }
+    const usageState = {
+      calls: 0,
+      reply: defaultUsage as GoUsage,
+      error: '' as string,
+      billing: null as { cost?: number; list_cost?: number; allowance?: number; billing_source?: string } | null,
+    }
     const assistant: AssistantBridge = {
       reply: '',
       prompts: [],
@@ -47,6 +59,7 @@ export async function openDesktop(
       testTextSessions: textSessions,
       testLocaleCalls: localeCalls,
       testAssistant: assistant,
+      testUsage: usageState,
       __TAURI_INTERNALS__: {
         async invoke(
           cmd: string,
@@ -77,7 +90,11 @@ export async function openDesktop(
             source = '.env'
             return
           }
-          if (cmd === 'check_key') return
+          if (cmd === 'check_key') {
+            usageState.calls++
+            if (usageState.error) throw Error(usageState.error)
+            return structuredClone(usageState.reply)
+          }
           if (cmd === 'load_autosave') return localStorage.getItem('test-autosave')
           if (cmd === 'write_autosave') {
             localStorage.setItem('test-autosave', args.document)
@@ -206,7 +223,19 @@ export async function openDesktop(
             response: {
               model,
               answers,
-              usage: { total_input_tokens: 193, opencode: { billing_source: 'go' } },
+              usage: {
+                total_input_tokens: 193,
+                ...(usageState.billing?.cost !== undefined && { cost: usageState.billing.cost }),
+                opencode: {
+                  billing_source: usageState.billing?.billing_source ?? 'go',
+                  ...(usageState.billing?.list_cost !== undefined && {
+                    list_cost: usageState.billing.list_cost,
+                  }),
+                  ...(usageState.billing?.allowance !== undefined && {
+                    allowance: usageState.billing.allowance,
+                  }),
+                },
+              },
             },
             durationMs: 180 + sequence,
           }

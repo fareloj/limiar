@@ -47,6 +47,48 @@ pub(crate) struct TextReply {
     pub finish_reason: Option<String>,
 }
 
+pub(crate) fn normalize_messages_usage(raw: Option<Value>) -> Option<Value> {
+    let Value::Object(mut map) = raw? else {
+        return None;
+    };
+    if !map.contains_key("prompt_tokens")
+        && let Some(input) = map.get("input_tokens").cloned()
+    {
+        map.insert("prompt_tokens".into(), input);
+    }
+    if !map.contains_key("completion_tokens")
+        && let Some(output) = map.get("output_tokens").cloned()
+    {
+        map.insert("completion_tokens".into(), output);
+    }
+    Some(Value::Object(map))
+}
+
+pub(crate) fn decode_messages_reply(
+    mut response: Value,
+) -> (String, Option<Value>, Option<String>) {
+    let text = response["content"]
+        .as_array()
+        .map(|blocks| {
+            blocks
+                .iter()
+                .filter(|block| block["type"] == "text")
+                .filter_map(|block| block["text"].as_str())
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_default();
+    let usage = normalize_messages_usage(response.get_mut("usage").map(Value::take));
+    let stop = response["stop_reason"].as_str().map(|reason| {
+        if reason == "max_tokens" {
+            "length"
+        } else {
+            reason
+        }
+    });
+    (text, usage, stop.map(str::to_owned))
+}
+
 pub(crate) async fn generate(
     service: &Service,
     request_id: String,
@@ -105,29 +147,7 @@ pub(crate) async fn generate(
         .await?;
     let mut response = output.response;
     let (text, usage, finish_reason) = if matches!(model, ChatModel::Qwen) {
-        let text = response["content"]
-            .as_array()
-            .map(|blocks| {
-                blocks
-                    .iter()
-                    .filter(|block| block["type"] == "text")
-                    .filter_map(|block| block["text"].as_str())
-                    .collect::<Vec<_>>()
-                    .join("\n")
-            })
-            .unwrap_or_default();
-        let usage = serde_json::json!({
-            "prompt_tokens": response["usage"]["input_tokens"],
-            "completion_tokens": response["usage"]["output_tokens"],
-        });
-        let stop = response["stop_reason"].as_str().map(|reason| {
-            if reason == "max_tokens" {
-                "length"
-            } else {
-                reason
-            }
-        });
-        (text, Some(usage), stop.map(str::to_owned))
+        decode_messages_reply(response)
     } else {
         (
             response

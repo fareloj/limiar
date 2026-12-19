@@ -159,7 +159,7 @@ O adaptador em `src-tauri/src/protocol.rs` converte `input` para `state` e as pa
 POST https://opencode.ai/inference/go/systemone/v1/systemone
 ```
 
-**Verificar acesso** consulta `GET https://opencode.ai/inference/go/v1/usage`. Gemini Decision 2 é o modelo inicial. O Limiar envia o ID escolhido no card do cenário, no seletor da Bancada ou no modelo selecionado para os Jogos. [Catálogo do Go](https://opencode.ai/inference/go/v1/models).
+**Verificar acesso** consulta `GET https://opencode.ai/inference/go/v1/usage`. Quando há uma chave carregada, o diálogo **Chave da API** exibe os três medidores de uso do OpenCode Go (**Limite de 5 horas**, **Limite semanal** e **Limite mensal**) com status, percentual e horário de reinício, atualizados sob demanda em **Atualizar uso** ou **Verificar acesso**. Os resultados também exibem os valores de cobrança informados pelo provedor (franquia Go, preço de tabela ou custo) sempre que a resposta os inclui. Gemini Decision 2 é o modelo inicial. O Limiar envia o ID escolhido no card do cenário, no seletor da Bancada ou no modelo selecionado para os Jogos. [Catálogo do Go](https://opencode.ai/inference/go/v1/models).
 
 ## Chave e dados locais
 

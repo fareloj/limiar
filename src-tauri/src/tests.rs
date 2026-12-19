@@ -1,5 +1,5 @@
-use crate::decisions::{Credential, Service};
-use crate::decisions::{extract_key, go_client};
+use crate::chat;
+use crate::decisions::{self, Credential, Service, extract_key, go_client};
 use crate::embeddings::{self, EmbeddingModel};
 use crate::protocol::{Decision, GO_ENDPOINT, GO_USAGE, GoBody, MODEL, valid_response};
 use reqwest::{Client, redirect::Policy};
@@ -697,6 +697,142 @@ async fn http_sends_authenticated_request_and_preserves_response() {
         .unwrap();
     server.join().unwrap();
     assert_eq!(result.response, answer());
+}
+
+fn get_endpoint(status: u16, reply: Value) -> (String, thread::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/usage", listener.local_addr().unwrap());
+    let handle = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(4)))
+            .unwrap();
+        let mut reader = BufReader::new(&mut stream);
+        let mut headers = String::new();
+        loop {
+            let mut line = String::new();
+            assert!(reader.read_line(&mut line).unwrap() > 0);
+            if line == "\r\n" {
+                break;
+            }
+            headers.push_str(&line.to_lowercase());
+        }
+        assert!(headers.starts_with("get /usage "));
+        assert!(headers.contains("authorization: bearer local-test-only\r\n"));
+        let out = reply.to_string();
+        write!(
+            stream,
+            "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}",
+            out.len()
+        )
+        .unwrap();
+    });
+    (url, handle)
+}
+
+fn usage_sample() -> Value {
+    json!({
+        "usage": {
+            "rolling": { "status": "ok", "percent": 30, "resetsAt": "2026-11-21T15:00:00.000Z" },
+            "weekly": { "status": "rate-limited", "percent": 100, "resetsAt": "2026-11-23T00:00:00.000Z" },
+            "monthly": { "status": "ok", "percent": 50.5, "resetsAt": "2026-12-01T00:00:00.000Z" }
+        }
+    })
+}
+
+#[tokio::test]
+async fn go_usage_parses_valid_meters_and_sends_auth() {
+    let (url, server) = get_endpoint(200, usage_sample());
+    let usage = client().fetch_usage(&url).await.unwrap();
+    server.join().unwrap();
+    assert_eq!(usage.rolling.status, "ok");
+    assert_eq!(usage.rolling.percent, 30.0);
+    assert_eq!(usage.rolling.resets_at, "2026-11-21T15:00:00.000Z");
+    assert_eq!(usage.weekly.status, "rate-limited");
+    assert_eq!(usage.weekly.percent, 100.0);
+    assert_eq!(usage.monthly.percent, 50.5);
+}
+
+#[test]
+fn go_usage_rejects_invalid_payloads() {
+    assert!(decisions::parse_go_usage(&json!({})).is_err());
+    assert!(decisions::parse_go_usage(&json!({"usage": {}})).is_err());
+
+    let mut missing_meter = usage_sample();
+    missing_meter["usage"]
+        .as_object_mut()
+        .unwrap()
+        .remove("monthly");
+    assert!(decisions::parse_go_usage(&missing_meter).is_err());
+
+    let mut bad_status = usage_sample();
+    bad_status["usage"]["rolling"]["status"] = json!("paused");
+    assert!(decisions::parse_go_usage(&bad_status).is_err());
+
+    let mut over_hundred = usage_sample();
+    over_hundred["usage"]["weekly"]["percent"] = json!(101);
+    assert!(decisions::parse_go_usage(&over_hundred).is_err());
+
+    let mut negative = usage_sample();
+    negative["usage"]["rolling"]["percent"] = json!(-1);
+    assert!(decisions::parse_go_usage(&negative).is_err());
+
+    let mut string_percent = usage_sample();
+    string_percent["usage"]["rolling"]["percent"] = json!("30");
+    assert!(decisions::parse_go_usage(&string_percent).is_err());
+
+    let mut empty_reset = usage_sample();
+    empty_reset["usage"]["monthly"]["resetsAt"] = json!("  ");
+    assert!(decisions::parse_go_usage(&empty_reset).is_err());
+}
+
+#[tokio::test]
+async fn go_usage_maps_http_errors_without_leaking_body() {
+    let service = client();
+    for code in [401, 403, 429] {
+        let (url, server) = get_endpoint(code, json!({"error":{"message":"local-test-only"}}));
+        let error = service.fetch_usage(&url).await.unwrap_err();
+        server.join().unwrap();
+        assert!(error.contains(&code.to_string()));
+        assert!(!error.contains("local-test-only"));
+    }
+}
+
+#[test]
+fn qwen_messages_usage_preserves_billing_fields() {
+    let response = json!({
+        "content": [{ "type": "text", "text": "Olá" }],
+        "stop_reason": "max_tokens",
+        "usage": {
+            "input_tokens": 120,
+            "output_tokens": 45,
+            "cache_read_input_tokens": 80,
+            "cost": 0.0,
+            "opencode": {
+                "billing_source": "go",
+                "list_cost": 0.00042,
+                "allowance": 0.00042,
+                "tokens": { "input": 120, "output": 45, "cache_read": 80 }
+            }
+        }
+    });
+    let (text, usage, stop) = chat::decode_messages_reply(response);
+    assert_eq!(text, "Olá");
+    assert_eq!(stop.as_deref(), Some("length"));
+    let usage = usage.unwrap();
+    assert_eq!(usage["prompt_tokens"], 120);
+    assert_eq!(usage["completion_tokens"], 45);
+    assert_eq!(usage["input_tokens"], 120);
+    assert_eq!(usage["output_tokens"], 45);
+    assert_eq!(usage["cache_read_input_tokens"], 80);
+    assert_eq!(usage["cost"], 0.0);
+    assert_eq!(usage["opencode"]["billing_source"], "go");
+    assert_eq!(usage["opencode"]["list_cost"], 0.00042);
+    assert_eq!(usage["opencode"]["allowance"], 0.00042);
+
+    let (_, missing_usage, _) =
+        chat::decode_messages_reply(json!({ "content": [{ "type": "text", "text": "ok" }] }));
+    assert!(missing_usage.is_none());
 }
 
 #[tokio::test]

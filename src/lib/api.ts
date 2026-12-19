@@ -1,6 +1,9 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { Execution, Payload } from './decision'
 import type { EmbeddingModel, EmbeddingReply } from './embedding'
+import type { GoUsage, RawUsage } from './usage'
+
+export type { GoUsage, RawUsage, UsageMeter, UsageMeterStatus } from './usage'
 
 export const desktop = isTauri()
 
@@ -9,7 +12,7 @@ export const credentialStatus = () =>
   desktop ? invoke<string | null>('credential_status') : Promise.resolve(null)
 export const setKey = (key: string | null) => invoke<void>('set_key', { key })
 export const reloadKey = () => invoke<void>('reload_key')
-export const checkKey = () => invoke<void>('check_key')
+export const checkKey = () => invoke<GoUsage>('check_key')
 export const decide = (requestId: string, payload: Payload) =>
   invoke<Execution>('decide', { requestId, payload })
 export const cancel = (requestId: string) => invoke<void>('cancel_decision', { requestId })
@@ -29,7 +32,7 @@ export type Message = { role: 'user' | 'assistant'; content: string }
 export type TextReply = {
   text: string
   durationMs: number
-  usage?: { prompt_tokens?: number; completion_tokens?: number }
+  usage?: RawUsage
   finishReason?: string
 }
 export const generateText = (requestId: string, sessionId: string, model: TextModel, messages: Message[]) =>

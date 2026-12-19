@@ -16,3 +16,11 @@
 *.log
 *.tsbuildinfo
 /var/
+# Local agent instructions (never versioned)
+/AGENTS.md
+/CLAUDE.md
+/GEMINI.md
+/.cursorrules
+/.clinerules
+/.windsurfrules
+/.opencode/

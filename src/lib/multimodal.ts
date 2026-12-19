@@ -1,5 +1,7 @@
-import fixtures from '../../fixtures/decisions.json'
+import fixturesPt from '../../fixtures/decisions.json'
+import fixturesEn from '../../fixtures/decisions.en.json'
 import { draftOf, payloadOf, readFiles, type Expected, type Scenario } from './decision'
+import { getLocale, t, type Locale } from './i18n'
 export { matchesExpected, type Expected } from './decision'
 
 const assets = import.meta.glob<string>('../../fixtures/media/*', {
@@ -25,22 +27,44 @@ export type MediaCase = {
   expected: Record<string, Expected>
 }
 
-export const mediaCases: MediaCase[] = fixtures.map((item) => ({
-  ...item,
-  expected: Object.fromEntries(Object.entries(item.expected).filter(([, value]) => value !== undefined)),
-  files: item.files.map((name) => ({
-    name,
-    url: assets['../../fixtures/media/' + name],
-    ...types[name.split('.').at(-1)!],
-  })),
-}))
+type RawMediaCase = {
+  id: string
+  title: string
+  note: string
+  text: string
+  files: string[]
+  questions: Record<string, unknown>
+  expected: Record<string, Expected | undefined>
+}
+
+function rawCases(locale: Locale): RawMediaCase[] {
+  return (locale === 'en' ? fixturesEn : fixturesPt) as unknown as RawMediaCase[]
+}
+
+export function mediaCasesFor(locale: Locale): MediaCase[] {
+  return rawCases(locale).map((item) => ({
+    ...item,
+    expected: Object.fromEntries(
+      Object.entries(item.expected).filter((entry): entry is [string, Expected] => entry[1] !== undefined),
+    ),
+    files: item.files.map((name) => ({
+      name,
+      url: assets['../../fixtures/media/' + name],
+      ...types[name.split('.').at(-1)!],
+    })),
+  }))
+}
+
+export function mediaCases(): MediaCase[] {
+  return mediaCasesFor(getLocale())
+}
 
 export async function caseScenario(item: MediaCase): Promise<Scenario> {
   const files = await Promise.all(
     item.files.map(async ({ name, url, mime }) => {
-      if (!url) throw Error('Arquivo de teste ausente na compilação.')
+      if (!url) throw Error(t('multimodalLib.missingAsset'))
       const response = await fetch(url)
-      if (!response.ok) throw Error('Não foi possível abrir o arquivo de teste.')
+      if (!response.ok) throw Error(t('multimodalLib.openAsset'))
       return new File([await response.blob()], name, { type: mime })
     }),
   )

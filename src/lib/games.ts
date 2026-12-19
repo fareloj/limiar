@@ -1,4 +1,5 @@
 import type { Answer, Execution, Payload } from './decision'
+import { t } from './i18n'
 import { DEFAULT_DECISION, type DecisionModel } from './models'
 
 export type GameChoice = { id: string; label: string; description: string }
@@ -32,9 +33,9 @@ export type GameMove = {
 
 export function readMove(request: Payload, output: Execution, options: GameChoice[]): GameMove {
   const answer: Answer = output.response.answers.jogada
-  if (answer?.type !== 'choice') throw Error('O modelo ficou sem decisão. Tente novamente.')
+  if (answer?.type !== 'choice') throw Error(t('gamesLib.error.noDecision'))
   const choice = options.find((option) => option.id === answer.choice)
-  if (!choice) throw Error('O modelo devolveu uma jogada indisponível. Tente novamente.')
+  if (!choice) throw Error(t('gamesLib.error.unavailableMove'))
   return {
     choice,
     alternatives: options
@@ -116,12 +117,12 @@ export function pursuitRoutes(
   let ahead = player
   if (heading) for (let i = 0; i < 4; i++) ahead = step(ahead, heading)
   const targets = [
-    { id: 'seguir', label: 'Perseguir', target: player },
-    { id: 'interceptar', label: 'Interceptar', target: ahead },
-    { id: 'guardar', label: 'Guardar a saída', target: exit },
+    { id: 'seguir', label: t('gamesLib.follow'), target: player },
+    { id: 'interceptar', label: t('gamesLib.intercept'), target: ahead },
+    { id: 'guardar', label: t('gamesLib.guardExit'), target: exit },
     ...remaining.map((target, i) => ({
       id: 'sinal_' + i,
-      label: 'Interceptar sinal ' + (beacons.indexOf(target) + 1),
+      label: t('gamesLib.interceptSignal', { index: beacons.indexOf(target) + 1 }),
       target,
     })),
   ]
@@ -133,22 +134,20 @@ export function pursuitRoutes(
       id: plan.id,
       label: plan.label,
       path: route,
-      description:
-        plan.label +
-        '. Alvo [x,y] ' +
-        coordinates(plan.target) +
-        '. Caminho legal ' +
-        JSON.stringify(route.map(coordinates)) +
-        '.',
+      description: t('gamesLib.routeDescription', {
+        label: plan.label,
+        target: coordinates(plan.target).join(','),
+        path: JSON.stringify(route.map(coordinates)),
+      }),
     })
   }
   // Choice requer pelo menos duas alternativas, inclusive em um beco sem saída.
   if (plans.size < 2)
     plans.set('esperar', {
       id: 'esperar',
-      label: 'Aguardar',
+      label: t('gamesLib.wait'),
       path: [],
-      description: 'Permaneça na casa atual.',
+      description: t('gamesLib.waitDescription'),
     })
   return [...plans.values()]
 }
@@ -176,15 +175,12 @@ export function gridChoices(board: (Mark | null)[]): GameChoice[] {
       : [
           {
             id: String(index + 1),
-            label: 'Casa ' + (index + 1),
-            description:
-              'Jogar O na casa ' +
-              (index + 1) +
-              ' (linha ' +
-              (Math.floor(index / 3) + 1) +
-              ', coluna ' +
-              ((index % 3) + 1) +
-              ').',
+            label: t('gamesLib.cellLabel', { index: index + 1 }),
+            description: t('gamesLib.cellDescription', {
+              index: index + 1,
+              row: Math.floor(index / 3) + 1,
+              column: (index % 3) + 1,
+            }),
           },
         ],
   )

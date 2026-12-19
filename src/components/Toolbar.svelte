@@ -21,6 +21,9 @@
     ListChecks,
   } from '@lucide/svelte'
   import type { Studio, View } from '../lib/studio.svelte'
+  import { t } from '../lib/i18n'
+  import type { TranslationKey } from '../lib/locales/en'
+  import LanguageMenu from './LanguageMenu.svelte'
   import Menu from './Menu.svelte'
   import WorkspaceMenu from './WorkspaceMenu.svelte'
   import { textModels } from '../lib/api'
@@ -29,13 +32,13 @@
   let { studio }: { studio: Studio } = $props()
   const fixedGemini = $derived(studio.view === 'lab' && studio.labMode === 'media')
   const model = $derived(decisionModels[fixedGemini ? DEFAULT_DECISION : studio.book.decisionModel])
-  const links = [
-    { id: 'lab', name: 'Laboratório', icon: FlaskConical },
-    { id: 'compare', name: 'Comparar', icon: ChartColumn },
-    { id: 'chat', name: 'Conversa', icon: MessageSquare },
-    { id: 'embeddings', name: 'Embeddings', icon: Layers3 },
-    { id: 'bench', name: 'Bancada', icon: ListChecks },
-    { id: 'docs', name: 'Docs', icon: BookOpen },
+  const links: { id: View; labelKey: TranslationKey; icon: typeof FlaskConical }[] = [
+    { id: 'lab', labelKey: 'toolbar.navLab', icon: FlaskConical },
+    { id: 'compare', labelKey: 'toolbar.navCompare', icon: ChartColumn },
+    { id: 'chat', labelKey: 'toolbar.navChat', icon: MessageSquare },
+    { id: 'embeddings', labelKey: 'toolbar.navEmbeddings', icon: Layers3 },
+    { id: 'bench', labelKey: 'toolbar.navBench', icon: ListChecks },
+    { id: 'docs', labelKey: 'toolbar.navDocs', icon: BookOpen },
   ] as const
   function go(view: View) {
     studio.navigate(view)
@@ -57,7 +60,7 @@
       </svg>
       Limiar
     </div>
-    <nav aria-label="Modos de teste">
+    <nav aria-label={t('toolbar.navLabel')}>
       {#each links as link}
         {@const Icon = link.icon}
         <button
@@ -65,7 +68,7 @@
           disabled={studio.busy}
           onclick={() => go(link.id)}
         >
-          <Icon size={18} />{link.name}
+          <Icon size={18} />{t(link.labelKey)}
         </button>
       {/each}
     </nav>
@@ -74,47 +77,48 @@
       <button
         id="assistant-trigger"
         class="button assistant-trigger"
-        aria-label="Ajuda com IA"
+        aria-label={t('toolbar.assistant')}
         aria-expanded={studio.assistantOpen}
         aria-controls={studio.assistantOpen ? 'assistant-panel' : undefined}
-        title="Ajuda com IA"
+        title={t('toolbar.assistant')}
         onclick={() => (studio.assistantOpen = !studio.assistantOpen)}
       >
-        <CircleHelp size={17} /><span>Ajuda com IA</span>
+        <CircleHelp size={17} /><span>{t('toolbar.assistant')}</span>
       </button>
+      <LanguageMenu disabled={studio.busy} />
       <button
         class="button key"
         disabled={studio.busy || studio.checking}
-        title={studio.origin ? 'Chave carregada · Configurar API' : 'Configurar chave do OpenCode Go'}
+        title={studio.origin ? t('toolbar.keyLoadedTitle') : t('toolbar.keyUnloadedTitle')}
         onclick={() => (studio.modal = 'key')}
       >
-        <KeyRound size={17} /><span>Chave da API</span>
-        {#if studio.origin}<span class="dot" aria-label="Chave carregada"></span>{/if}
+        <KeyRound size={17} /><span>{t('toolbar.key')}</span>
+        {#if studio.origin}<span class="dot" aria-label={t('toolbar.keyLoaded')}></span>{/if}
       </button>
     </div>
   </div>
 </header>
 <div class="toolbar row shell">
   {#if studio.view === 'lab' && studio.labMode === 'games'}
-    <h1>Jogos do laboratório</h1>
+    <h1>{t('toolbar.gamesHeading')}</h1>
   {:else if studio.view === 'lab' && studio.labMode === 'media'}
-    <h1>Testes multimodais</h1>
+    <h1>{t('toolbar.multimodalHeading')}</h1>
   {:else if studio.view === 'embeddings'}
-    <h1>Embeddings</h1>
+    <h1>{t('toolbar.navEmbeddings')}</h1>
   {:else if studio.view === 'bench'}
-    <h1>Bancada</h1>
+    <h1>{t('toolbar.navBench')}</h1>
   {:else if studio.view === 'docs'}
-    <h1>Docs</h1>
+    <h1>{t('toolbar.navDocs')}</h1>
   {:else}
     <h1>
       <Menu
-        label={'Cenários · ' + studio.book.draft.name}
+        label={t('toolbar.scenarioMenuLabel', { name: studio.book.draft.name })}
         styleClass="scenario-switch"
         disabled={studio.busy}
       >
         {#snippet trigger()}<span>{studio.book.draft.name}</span><ChevronDown size={19} />{/snippet}
         {#snippet children(close)}
-          <span class="menu-description">Cenários desta sessão</span>
+          <span class="menu-description">{t('toolbar.scenariosDescription')}</span>
           {#each studio.books as item, i}
             <button
               class:chosen={studio.active === i}
@@ -136,7 +140,7 @@
               studio.modal = 'create'
             }}
           >
-            <FilePlus2 size={16} />Novo cenário
+            <FilePlus2 size={16} />{t('toolbar.newScenario')}
           </button>
           <button
             onclick={() => {
@@ -144,7 +148,7 @@
               studio.modal = 'rename'
             }}
           >
-            <Pencil size={16} />Renomear
+            <Pencil size={16} />{t('toolbar.rename')}
           </button>
           <button
             onclick={() => {
@@ -152,7 +156,7 @@
               studio.duplicate()
             }}
           >
-            <Copy size={16} />Duplicar
+            <Copy size={16} />{t('common.duplicate')}
           </button>
           <button
             class="danger"
@@ -161,27 +165,27 @@
               studio.modal = 'remove'
             }}
           >
-            <Trash2 size={16} />Excluir cenário
+            <Trash2 size={16} />{t('toolbar.deleteScenario')}
           </button>
         {/snippet}
       </Menu>
     </h1>
   {/if}
   {#if studio.view === 'chat'}
-    <div class="segmented end" role="group" aria-label="Modo da conversa">
+    <div class="segmented end" role="group" aria-label={t('toolbar.chatModeLabel')}>
       <button
         disabled={studio.busy}
         aria-pressed={studio.chatMode === 'decisions'}
         onclick={() => (studio.chatMode = 'decisions')}
       >
-        Decisões
+        {t('toolbar.chatDecisions')}
       </button>
       <button
         disabled={studio.busy}
         aria-pressed={studio.chatMode === 'text'}
         onclick={() => (studio.chatMode = 'text')}
       >
-        <TextCursorInput size={15} />LLM
+        <TextCursorInput size={15} />{t('toolbar.chatLLM')}
       </button>
     </div>
   {/if}
@@ -189,14 +193,14 @@
     <div class="row end lab-actions">
       {#if studio.labMode === 'editor'}
         <button class="button games-link" disabled={studio.busy} onclick={() => studio.showLab('games')}>
-          <Gamepad2 size={18} />Jogos
+          <Gamepad2 size={18} />{t('toolbar.games')}
         </button>
         <button class="button games-link" disabled={studio.busy} onclick={() => studio.showLab('media')}>
-          <ScanLine size={18} />Multimodal
+          <ScanLine size={18} />{t('toolbar.multimodal')}
         </button>
       {:else}
         <button class="button games-link" disabled={studio.busy} onclick={() => studio.showLab('editor')}>
-          Voltar ao editor
+          {t('toolbar.backToEditor')}
         </button>
       {/if}
     </div>
@@ -206,8 +210,10 @@
       class="button model end embedding-model"
       disabled={studio.busy}
       onclick={() => (studio.modal = 'embedding-models')}
-      aria-label={embeddingModels[studio.embedding.model].name + ' via OpenCode Go · Modelos de embedding'}
-      title="Modelos de embedding"
+      aria-label={t('toolbar.embeddingModelsAria', {
+        model: embeddingModels[studio.embedding.model].name,
+      })}
+      title={t('toolbar.embeddingModelsTitle')}
     >
       <Layers3 size={17} />{embeddingModels[studio.embedding.model].name} <span class="provider"
         >via OpenCode Go</span
@@ -218,8 +224,8 @@
       class="button model text-model"
       disabled={studio.busy}
       onclick={() => (studio.modal = 'text-models')}
-      aria-label={textModels[studio.book.textModel] + ' via OpenCode Go · Modelos de conversa'}
-      title="Modelos de conversa"
+      aria-label={t('toolbar.textModelsAria', { model: textModels[studio.book.textModel] })}
+      title={t('toolbar.textModelsTitle')}
     >
       <TextCursorInput size={17} />{textModels[studio.book.textModel]} <span class="provider"
         >via OpenCode Go</span
@@ -231,7 +237,7 @@
       class:end={studio.view === 'compare'}
       disabled={studio.busy || fixedGemini}
       onclick={() => (studio.modal = 'model')}
-      aria-label={model.name + ' via OpenCode Go · Modelos de decisão'}
+      aria-label={t('toolbar.decisionModelsAria', { model: model.name })}
     >
       <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
         <path
@@ -243,8 +249,10 @@
   {/if}
   {#if studio.view === 'compare' || (studio.view === 'lab' && studio.labMode === 'editor')}
     {#if studio.waiting}
-      <button class="primary" onclick={() => studio.stop()} title="Interromper execução">
-        <Square size={14} fill="currentColor" />Parar <span class="shortcut">{studio.progress}</span>
+      <button class="primary" onclick={() => studio.stop()} title={t('toolbar.stopTitle')}>
+        <Square size={14} fill="currentColor" />{t('common.stop')} <span class="shortcut"
+          >{studio.progress}</span
+        >
       </button>
     {:else}
       <div class="split">
@@ -253,20 +261,20 @@
           onclick={() => studio.run()}
           disabled={studio.busy || studio.checking}
           aria-keyshortcuts="Control+Enter"
-          title="Executar uma vez (Ctrl+Enter)"
+          title={t('toolbar.runTitle')}
         >
-          <Play size={16} strokeWidth={2.1} />Executar
+          <Play size={16} strokeWidth={2.1} />{t('common.run')}
           <kbd aria-hidden="true" class="shortcut">Ctrl + Enter</kbd>
         </button>
         <Menu
-          label="Repetir e comparar"
+          label={t('toolbar.repeatLabel')}
           align="end"
           styleClass="primary repeat"
           disabled={studio.busy || studio.checking}
         >
           {#snippet trigger()}<ChevronDown size={16} />{/snippet}
           {#snippet children(close)}
-            <span class="menu-description">Repetir o mesmo cenário</span>
+            <span class="menu-description">{t('toolbar.repeatDescription')}</span>
             {#each [2, 3, 5] as n}
               <button
                 onclick={() => {
@@ -274,11 +282,11 @@
                   studio.run(n)
                 }}
               >
-                Executar {n} vezes e comparar
+                {t('toolbar.runTimes', { count: n })}
               </button>
             {/each}
             <hr />
-            <p class="menu-note">Cada execução usa uma chamada do seu plano Go.</p>
+            <p class="menu-note">{t('toolbar.repeatNote')}</p>
           {/snippet}
         </Menu>
       </div>

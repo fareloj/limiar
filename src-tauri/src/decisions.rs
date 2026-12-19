@@ -1,3 +1,4 @@
+use crate::i18n::tr;
 use crate::protocol::{Decision, GO_ENDPOINT, GO_USAGE, GoBody, MAX_BYTES, valid_response};
 use reqwest::{
     Client, Response,
@@ -57,10 +58,18 @@ impl Credential {
     pub(crate) fn new(key: &str, origin: &'static str) -> ApiResult<Self> {
         let key = key.trim();
         if key.is_empty() || key.len() > 4096 || !key.bytes().all(|b| b.is_ascii_graphic()) {
-            return Err("Cole somente a chave, sem espaços ou o prefixo Bearer.".into());
+            return Err(tr(
+                "Cole somente a chave, sem espaços ou o prefixo Bearer.",
+                "Paste only the key, with no spaces or the Bearer prefix.",
+            )
+            .into());
         }
-        let mut header = HeaderValue::from_str(&format!("Bearer {key}"))
-            .map_err(|_| "A chave tem caracteres inválidos.")?;
+        let mut header = HeaderValue::from_str(&format!("Bearer {key}")).map_err(|_| {
+            tr(
+                "A chave tem caracteres inválidos.",
+                "The key contains invalid characters.",
+            )
+        })?;
         header.set_sensitive(true);
         Ok(Self { header, origin })
     }
@@ -94,10 +103,17 @@ pub(crate) struct Execution {
 
 fn network_error(e: reqwest::Error) -> String {
     if e.is_timeout() {
-        "O OpenCode Go demorou para responder. Confira a conexão antes de repetir."
+        tr(
+            "O OpenCode Go demorou para responder. Confira a conexão antes de repetir.",
+            "OpenCode Go took too long to respond. Check your connection before trying again.",
+        )
     } else {
-        "Não foi possível completar a conexão com o OpenCode Go. Verifique sua rede e tente novamente."
-    }.to_owned()
+        tr(
+            "Não foi possível completar a conexão com o OpenCode Go. Verifique sua rede e tente novamente.",
+            "Could not complete the connection to OpenCode Go. Check your network and try again.",
+        )
+    }
+    .to_owned()
 }
 
 pub(crate) async fn read_json(mut response: Response) -> ApiResult<Value> {
@@ -105,26 +121,63 @@ pub(crate) async fn read_json(mut response: Response) -> ApiResult<Value> {
     if !status.is_success() {
         // O corpo de um erro pode repetir dados fornecidos pelo usuário.
         let message = match status.as_u16() {
-            400 | 422 => "O Go rejeitou a requisição. Confira a entrada e tente novamente.",
-            401 => "Chave inválida ou expirada. Atualize a chave do OpenCode Go.",
-            402 => "O Go informou saldo ou cota insuficiente. Confira seu plano.",
-            403 => "Acesso negado. Confira sua assinatura Go e as permissões da chave.",
-            404 => "O endpoint ou modelo não está disponível no OpenCode Go.",
-            413 => "Entrada muito grande. Reduza o texto ou os anexos.",
-            429 => "Limite do OpenCode Go atingido. Aguarde antes de executar novamente.",
-            500..=599 => "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
-            _ => "O OpenCode Go não aceitou a requisição.",
+            400 | 422 => tr(
+                "O Go rejeitou a requisição. Confira a entrada e tente novamente.",
+                "Go rejected the request. Check the input and try again.",
+            ),
+            401 => tr(
+                "Chave inválida ou expirada. Atualize a chave do OpenCode Go.",
+                "Invalid or expired key. Update your OpenCode Go key.",
+            ),
+            402 => tr(
+                "O Go informou saldo ou cota insuficiente. Confira seu plano.",
+                "Go reported insufficient balance or quota. Check your plan.",
+            ),
+            403 => tr(
+                "Acesso negado. Confira sua assinatura Go e as permissões da chave.",
+                "Access denied. Check your Go subscription and key permissions.",
+            ),
+            404 => tr(
+                "O endpoint ou modelo não está disponível no OpenCode Go.",
+                "The endpoint or model is not available on OpenCode Go.",
+            ),
+            413 => tr(
+                "Entrada muito grande. Reduza o texto ou os anexos.",
+                "Input too large. Reduce the text or attachments.",
+            ),
+            429 => tr(
+                "Limite do OpenCode Go atingido. Aguarde antes de executar novamente.",
+                "OpenCode Go rate limit reached. Wait before running again.",
+            ),
+            500..=599 => tr(
+                "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
+                "The service is temporarily unavailable. Try again later.",
+            ),
+            _ => tr(
+                "O OpenCode Go não aceitou a requisição.",
+                "OpenCode Go did not accept the request.",
+            ),
         };
         return Err(format!("HTTP {} · {message}", status.as_u16()));
     }
     let mut bytes = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(network_error)? {
         if bytes.len() + chunk.len() > MAX_BYTES {
-            return Err("A resposta excedeu o limite local de 16 MiB.".into());
+            return Err(tr(
+                "A resposta excedeu o limite local de 16 MiB.",
+                "The response exceeded the local 16 MiB limit.",
+            )
+            .into());
         }
         bytes.extend_from_slice(&chunk);
     }
-    serde_json::from_slice(&bytes).map_err(|_| "O Go retornou uma resposta que não é JSON.".into())
+    serde_json::from_slice(&bytes).map_err(|_| {
+        tr(
+            "O Go retornou uma resposta que não é JSON.",
+            "Go returned a response that is not JSON.",
+        )
+        .to_owned()
+    })
 }
 
 impl Service {
@@ -142,7 +195,13 @@ impl Service {
             .await
             .as_ref()
             .map(|key| key.header.clone())
-            .ok_or_else(|| "Configure a chave do OpenCode Go para continuar.".to_owned())
+            .ok_or_else(|| {
+                tr(
+                    "Configure a chave do OpenCode Go para continuar.",
+                    "Configure your OpenCode Go key to continue.",
+                )
+                .to_owned()
+            })
     }
 
     pub(crate) async fn post_json(
@@ -159,16 +218,22 @@ impl Service {
         if let Some(session) = session {
             request = request.header("x-opencode-session", session);
         }
-        let request = request
-            .json(body)
-            .build()
-            .map_err(|_| "Não foi possível montar a requisição.")?;
+        let request = request.json(body).build().map_err(|_| {
+            tr(
+                "Não foi possível montar a requisição.",
+                "Could not build the request.",
+            )
+        })?;
         let size = request
             .body()
             .and_then(reqwest::Body::as_bytes)
             .map_or(0, <[u8]>::len);
         if size > MAX_BYTES {
-            return Err("A requisição excedeu 16 MiB. Reduza a entrada ou remova anexos.".into());
+            return Err(tr(
+                "A requisição excedeu 16 MiB. Reduza a entrada ou remova anexos.",
+                "The request exceeded 16 MiB. Reduce the input or remove attachments.",
+            )
+            .into());
         }
         let start = Instant::now();
         let response = read_json(self.http.execute(request).await.map_err(network_error)?).await?;
@@ -186,12 +251,18 @@ impl Service {
             .pointer("/prompt_feedback/block_reason")
             .is_some_and(|v| !v.is_null())
         {
-            return Err(
-                "O provedor bloqueou a entrada. Revise o conteúdo antes de repetir.".into(),
-            );
+            return Err(tr(
+                "O provedor bloqueou a entrada. Revise o conteúdo antes de repetir.",
+                "The provider blocked the input. Review the content before trying again.",
+            )
+            .into());
         }
         if !valid_response(&body, response) {
-            return Err("O Go não retornou uma decisão válida para cada pergunta.".into());
+            return Err(tr(
+                "O Go não retornou uma decisão válida para cada pergunta.",
+                "Go did not return a valid decision for every question.",
+            )
+            .into());
         }
         Ok(output)
     }
@@ -214,13 +285,17 @@ impl Service {
         {
             let mut slot = self.running.lock().await;
             if slot.is_some() {
-                return Err("Já há uma execução em andamento.".into());
+                return Err(tr(
+                    "Já há uma execução em andamento.",
+                    "A run is already in progress.",
+                )
+                .into());
             }
             *slot = Some((id, stop));
         }
         let result = tokio::select! {
             biased;
-            _ = cancel => Err("Execução interrompida.".to_owned()),
+            _ = cancel => Err(tr("Execução interrompida.", "Run interrupted.").to_owned()),
             output = work => output,
         };
         self.running.lock().await.take();
@@ -256,8 +331,13 @@ async fn set_key(key: Option<String>, service: State<'_, Service>) -> ApiResult<
 
 #[tauri::command]
 async fn reload_key(service: State<'_, Service>) -> ApiResult<()> {
-    let auth = Credential::local()
-        .ok_or("A chave OPENCODE_GO_KEY não foi encontrada. Confira a configuração local.")?;
+    let auth = Credential::local().ok_or_else(|| {
+        tr(
+            "A chave OPENCODE_GO_KEY não foi encontrada. Confira a configuração local.",
+            "The OPENCODE_GO_KEY key was not found. Check the local configuration.",
+        )
+        .to_owned()
+    })?;
     *service.auth.lock().await = Some(auth);
     Ok(())
 }
@@ -273,8 +353,20 @@ async fn check_key(service: State<'_, Service>) -> ApiResult<()> {
         .await
         .map_err(network_error)?;
     if !read_json(response).await?["usage"].is_object() {
-        return Err("O Go não confirmou o acesso desta chave.".into());
+        return Err(tr(
+            "O Go não confirmou o acesso desta chave.",
+            "Go did not confirm access with this key.",
+        )
+        .into());
     }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_locale(locale: String) -> Result<(), String> {
+    let next = crate::i18n::Locale::parse(&locale)
+        .ok_or_else(|| tr("Idioma não suportado.", "Unsupported language.").to_owned())?;
+    crate::i18n::set(next);
     Ok(())
 }
 
@@ -308,7 +400,15 @@ pub(crate) fn go_client() -> Client {
         .timeout(Duration::from_secs(75))
         .user_agent(concat!("Limiar/", env!("CARGO_PKG_VERSION")))
         .build()
-        .expect("Falha ao iniciar o cliente HTTPS")
+        .unwrap_or_else(|_| {
+            panic!(
+                "{}",
+                tr(
+                    "Falha ao iniciar o cliente HTTPS",
+                    "Failed to start the HTTPS client",
+                )
+            )
+        })
 }
 
 pub fn run() {
@@ -320,6 +420,7 @@ pub fn run() {
             set_key,
             reload_key,
             check_key,
+            set_locale,
             preview_go,
             decide,
             cancel_decision,
@@ -348,5 +449,10 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("Falha ao iniciar o Limiar");
+        .unwrap_or_else(|_| {
+            panic!(
+                "{}",
+                tr("Falha ao iniciar o Limiar", "Failed to start Limiar")
+            )
+        });
 }

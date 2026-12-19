@@ -1,4 +1,5 @@
 use crate::decisions::{ApiResult, Service};
+use crate::i18n::tr;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
@@ -58,7 +59,11 @@ pub(crate) async fn generate(
             .bytes()
             .all(|b| b.is_ascii_hexdigit() || b == b'-')
     {
-        return Err("Identificador de conversa inválido.".into());
+        return Err(tr(
+            "Identificador de conversa inválido.",
+            "Invalid conversation ID.",
+        )
+        .into());
     }
     if messages.is_empty()
         || messages.len() > 61
@@ -66,15 +71,20 @@ pub(crate) async fn generate(
         || messages.last().is_none_or(|m| m.role != Role::User)
         || messages.windows(2).any(|pair| pair[0].role == pair[1].role)
     {
-        return Err(
-            "Alterne mensagens do usuário e do assistente, começando e terminando pelo usuário."
-                .into(),
-        );
+        return Err(tr(
+            "Alterne mensagens do usuário e do assistente, começando e terminando pelo usuário.",
+            "Alternate user and assistant messages, starting and ending with the user.",
+        )
+        .into());
     }
     if messages.iter().any(|m| m.content.trim().is_empty())
         || messages.iter().map(|m| m.content.len()).sum::<usize>() > 256 * 1024
     {
-        return Err("Use até 30 interações anteriores e 256 KiB de texto no total.".into());
+        return Err(tr(
+            "Use até 30 interações anteriores e 256 KiB de texto no total.",
+            "Use up to 30 previous turns and 256 KiB of text in total.",
+        )
+        .into());
     }
     let body = serde_json::json!({
         "model":model,
@@ -133,9 +143,11 @@ pub(crate) async fn generate(
         )
     };
     if text.trim().is_empty() {
-        return Err(
-            "O modelo não devolveu texto. Tente uma pergunta mais curta ou outro modelo.".into(),
-        );
+        return Err(tr(
+            "O modelo não devolveu texto. Tente uma pergunta mais curta ou outro modelo.",
+            "The model did not return text. Try a shorter question or another model.",
+        )
+        .into());
     }
     Ok(TextReply {
         text,

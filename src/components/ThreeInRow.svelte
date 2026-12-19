@@ -1,5 +1,6 @@
 <script lang="ts">
   import { RotateCcw, Square } from '@lucide/svelte'
+  import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
   import { gameRequest, gridChoices, readMove, winningLine, type GameMove, type Mark } from '../lib/games'
@@ -36,16 +37,16 @@
     const options = gridChoices(board)
     const payload = gameRequest(
       {
-        tabuleiro: [board.slice(0, 3), board.slice(3, 6), board.slice(6, 9)],
-        casas: [
+        [t('gamesLib.state.board')]: [board.slice(0, 3), board.slice(3, 6), board.slice(6, 9)],
+        [t('gamesLib.state.squares')]: [
           [1, 2, 3],
           [4, 5, 6],
           [7, 8, 9],
         ],
-        adversario: 'X',
-        voce: 'O',
+        [t('gamesLib.state.opponent')]: 'X',
+        [t('gamesLib.state.you')]: 'O',
       },
-      'Jogue três em linha como O. Complete uma linha, coluna ou diagonal para ganhar. Prefira vencer nesta jogada, depois bloquear vitória imediata de X, depois criar a melhor vantagem. Escolha somente uma casa livre.',
+      t('gamesLib.threeInstructions'),
       options,
       studio.book.decisionModel,
     )
@@ -84,7 +85,7 @@
 
 <div class="game-layout">
   <div class="game-main tile-main">
-    <div class="tile-board" role="group" aria-label="Tabuleiro de três em linha">
+    <div class="tile-board" role="group" aria-label={t('three.boardAria')}>
       {#each board as mark, index}
         <button
           class="grid-tile"
@@ -92,7 +93,9 @@
           class:opponent={mark === 'O'}
           class:winning={line?.includes(index)}
           class:last={lastMove === index}
-          aria-label={'Casa ' + (index + 1) + (mark ? ' · ' + mark : ' · livre')}
+          aria-label={mark
+            ? t('three.cellMark', { index: index + 1, mark })
+            : t('three.cellFree', { index: index + 1 })}
           disabled={studio.busy || waitingForModel || !!mark || !!winner || draw}
           onclick={() => place(index)}
         >
@@ -102,13 +105,15 @@
     </div>
     <div class="game-actions row">
       <button class="button" onclick={reset} disabled={studio.busy || !board.some(Boolean)}>
-        <RotateCcw size={16} />Novo jogo
+        <RotateCcw size={16} />{t('three.newGame')}
       </button>
       {#if studio.waiting}
-        <button class="button end" onclick={() => studio.stop()}><Square size={14} />Parar decisão</button>
+        <button class="button end" onclick={() => studio.stop()}
+          ><Square size={14} />{t('three.stopDecision')}</button
+        >
       {:else if waitingForModel}
         <button class="primary end" onclick={ask} disabled={!!studio.modal || studio.checking}>
-          <RotateCcw size={15} />Tentar decisão novamente
+          <RotateCcw size={15} />{t('three.retryDecision')}
         </button>
       {/if}
     </div>
@@ -117,20 +122,20 @@
     <div class="game-status" role="status">
       <strong>
         {winner === 'X'
-          ? 'Você venceu!'
+          ? t('three.youWon')
           : winner === 'O'
-            ? modelName + ' venceu.'
+            ? t('three.modelWon', { model: modelName })
             : draw
-              ? 'Empate.'
+              ? t('three.draw')
               : studio.waiting
                 ? studio.progress
                 : waitingForModel
                   ? interrupted
-                    ? 'Jogada interrompida.'
-                    : 'Jogada do modelo pendente'
-                  : 'Sua vez'}
+                    ? t('three.interrupted')
+                    : t('three.pending')
+                  : t('three.yourTurn')}
       </strong>
-      <span>Você joga com X. {modelName} joga com O.</span>
+      <span>{t('three.roles', { model: modelName })}</span>
     </div>
     <MoveReport move={latest} />
   </aside>

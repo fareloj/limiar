@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Plus, X } from '@lucide/svelte'
   import { emptyOption, type Prompt } from '../lib/decision'
+  import { t } from '../lib/i18n'
   let { prompt }: { prompt: Prompt } = $props()
 </script>
 
@@ -9,23 +10,23 @@
     {#each prompt.options as option, i}
       <div class="criteria-row">
         <input
-          aria-label={'Alternativa ' + (i + 1)}
+          aria-label={t('criteria.optionAria', { index: i + 1 })}
           class="option-name"
-          placeholder={'Opção ' + (i + 1)}
+          placeholder={t('criteria.optionPlaceholder', { index: i + 1 })}
           bind:value={option.label}
         />
         <input
-          aria-label={'Descrição da alternativa ' + (i + 1)}
+          aria-label={t('criteria.descriptionAria', { index: i + 1 })}
           class="option-description"
-          placeholder="Descrição opcional"
+          placeholder={t('criteria.descriptionPlaceholder')}
           bind:value={option.description}
         />
         {#if prompt.options.length > 2}
           <button
             class="icon mini danger-hover"
-            aria-label={'Remover alternativa ' + (i + 1)}
+            aria-label={t('criteria.removeAria', { index: i + 1 })}
             onclick={() => prompt.options.splice(i, 1)}
-            title="Remover alternativa"
+            title={t('criteria.removeTitle')}
           >
             <X size={14} />
           </button>
@@ -34,21 +35,21 @@
     {/each}
     {#if prompt.options.length < 255}
       <button class="plain add-option" onclick={() => prompt.options.push(emptyOption())}>
-        <Plus size={14} />Adicionar alternativa
+        <Plus size={14} />{t('criteria.add')}
       </button>
     {/if}
   {:else if prompt.type === 'noul'}
     <div class="criteria-row">
-      <span class="option-level">Sim</span><input
-        aria-label="Critério para sim"
-        placeholder="O que conta como sim?"
+      <span class="option-level">{t('common.yes')}</span><input
+        aria-label={t('criteria.yesAria')}
+        placeholder={t('criteria.yesPlaceholder')}
         bind:value={prompt.yes}
       />
     </div>
     <div class="criteria-row">
-      <span class="option-level">Não</span><input
-        aria-label="Critério para não"
-        placeholder="O que conta como não?"
+      <span class="option-level">{t('common.no')}</span><input
+        aria-label={t('criteria.noAria')}
+        placeholder={t('criteria.noPlaceholder')}
         bind:value={prompt.no}
       />
     </div>
@@ -57,15 +58,15 @@
       <div class="criteria-row">
         <span class="option-level">{i}</span>
         <input
-          aria-label={'Nível ' + i}
-          placeholder={'Descrição do nível ' + i}
+          aria-label={t('criteria.levelAria', { index: i })}
+          placeholder={t('criteria.levelPlaceholder', { index: i })}
           bind:value={prompt.levels[i]}
         />
         {#if prompt.levels.length > 2}
           <button
             class="icon mini danger-hover"
-            aria-label={'Remover nível ' + i}
-            title="Remover nível"
+            aria-label={t('criteria.removeLevelAria', { index: i })}
+            title={t('criteria.removeLevelTitle')}
             onclick={() => prompt.levels.splice(i, 1)}
           >
             <X size={14} />
@@ -75,7 +76,7 @@
     {/each}
     {#if prompt.levels.length < 255}
       <button class="plain add-option" onclick={() => prompt.levels.push('')}>
-        <Plus size={14} />Adicionar nível
+        <Plus size={14} />{t('criteria.addLevel')}
       </button>
     {/if}
   {/if}

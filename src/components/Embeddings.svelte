@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Braces, Clock3, Layers3, Play, Plus, RotateCcw, Square, X } from '@lucide/svelte'
   import { duration } from '../lib/decision'
+  import { formatNumber, t } from '../lib/i18n'
   import {
     cosine,
     EMBEDDING_ENDPOINT,
@@ -47,50 +48,51 @@
   let showJson = $state(false)
   let inspected = $state(0)
   const inspectedIndex = $derived(inspected < (run?.vectors.length ?? 0) ? inspected : 0)
-  const scoreFormat = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+  const scoreText = (value: number) =>
+    formatNumber(value, { minimumFractionDigits: 3, maximumFractionDigits: 3 })
 </script>
 
 <div class="workspace embeddings-workspace">
-  <section class="pane embedding-edit" aria-label="Entradas de embeddings">
+  <section class="pane embedding-edit" aria-label={t('embeddings.inputsAria')}>
     <div class="row pane-head">
-      <h2>Consulta e textos</h2>
+      <h2>{t('embeddings.title')}</h2>
       <button
         class="plain end"
         disabled={studio.busy}
         onclick={() => (studio.embedding = exampleEmbedding())}
       >
-        <RotateCcw size={15} />Carregar exemplo
+        <RotateCcw size={15} />{t('embeddings.loadExample')}
       </button>
     </div>
     <fieldset disabled={studio.busy}>
       <label class="embedding-field">
-        <span>Consulta</span>
+        <span>{t('embeddings.query')}</span>
         <textarea
           bind:value={draft.query}
           rows="2"
           maxlength="8192"
-          placeholder="O que você quer encontrar?"></textarea>
+          placeholder={t('embeddings.queryPlaceholder')}></textarea>
       </label>
       <div class="row corpus-heading">
-        <h3>Textos de comparação</h3>
+        <h3>{t('embeddings.itemsHeading')}</h3>
         <button class="plain end" disabled={draft.items.length >= 8} onclick={() => draft.items.push('')}>
-          <Plus size={16} />Adicionar texto
+          <Plus size={16} />{t('embeddings.addText')}
         </button>
       </div>
       {#each draft.items as _, i}
         <div class="corpus-item">
           <label class="embedding-field">
-            <span>Texto {i + 1}</span>
+            <span>{t('embeddings.textLabel', { index: i + 1 })}</span>
             <textarea
               rows="2"
               maxlength="8192"
               bind:value={draft.items[i]}
-              placeholder="Digite ou cole um trecho."></textarea>
+              placeholder={t('embeddings.textPlaceholder')}></textarea>
           </label>
           {#if draft.items.length > 1}
             <button
               class="icon mini danger-hover"
-              aria-label={'Remover texto ' + (i + 1)}
+              aria-label={t('embeddings.removeTextAria', { index: i + 1 })}
               onclick={() => draft.items.splice(i, 1)}
             >
               <X size={16} />
@@ -102,13 +104,13 @@
     <div class="row embedding-actions">
       {#if dimensionOptions.length}
         <div class="row dimension-control">
-          <span>Dimensões</span>
+          <span>{t('embeddings.dimensions')}</span>
           <Select
-            label="Dimensões"
+            label={t('embeddings.dimensions')}
             value={draft.dimensions === null ? '' : String(draft.dimensions)}
             options={dimensionOptions.map((size) => ({
               value: String(size),
-              label: size.toLocaleString('pt-BR'),
+              label: formatNumber(size),
             }))}
             disabled={studio.busy}
             onchange={(value) => (draft.dimensions = Number(value))}
@@ -116,32 +118,36 @@
         </div>
       {:else}
         <div class="row dimension-control">
-          <span>Dimensões</span>
-          <span class="dimension-note">Nativa do modelo</span>
+          <span>{t('embeddings.dimensions')}</span>
+          <span class="dimension-note">{t('embeddings.nativeDimensions')}</span>
         </div>
       {/if}
       {#if studio.waiting}
-        <button class="button end" onclick={() => studio.stop()}><Square size={15} />Parar</button>
+        <button class="button end" onclick={() => studio.stop()}
+          ><Square size={15} />{t('common.stop')}</button
+        >
       {:else}
         <button
           class="primary end"
           onclick={() => studio.runEmbeddings()}
           disabled={studio.busy || studio.checking}
         >
-          <Play size={16} />Gerar embeddings
+          <Play size={16} />{t('embeddings.generate')}
         </button>
       {/if}
     </div>
     <p class="hint embedding-context">
-      {embeddingModels[draft.model].name} · até 8 textos · 8 KiB por texto · uma chamada por vez.
+      {t('embeddings.contextHint', { model: embeddingModels[draft.model].name })}
     </p>
   </section>
-  <section class="pane embedding-results" aria-label="Resultados de embeddings" aria-busy={studio.waiting}>
+  <section class="pane embedding-results" aria-label={t('embeddings.resultsAria')} aria-busy={studio.waiting}>
     <div class="row pane-head">
-      <h2>Resultados</h2>
+      <h2>{t('embeddings.results')}</h2>
       {#if run}
-        <div class="segmented end" role="group" aria-label="Formato dos embeddings">
-          <button aria-pressed={!showJson} onclick={() => (showJson = false)}>Ranking</button>
+        <div class="segmented end" role="group" aria-label={t('embeddings.formatAria')}>
+          <button aria-pressed={!showJson} onclick={() => (showJson = false)}
+            >{t('embeddings.ranking')}</button
+          >
           <button aria-pressed={showJson} onclick={() => (showJson = true)}>
             <Braces size={14} />JSON
           </button>
@@ -155,57 +161,61 @@
       </div>
     {:else if run}
       <div class="row embedding-metrics">
-        <span>{run.vectors.length} vetores</span>
-        <span>{run.dimensions.toLocaleString('pt-BR')} dimensões</span>
+        <span>{t('embeddings.vectors', { count: formatNumber(run.vectors.length) })}</span>
+        <span
+          >{t('embeddings.dimensionsCount', { count: formatNumber(run.dimensions) })}</span
+        >
         <span class="row end"><Clock3 size={15} />{duration(run.durationMs)}</span>
         {#if run.usage?.prompt_tokens ?? run.usage?.total_tokens}
           <span>
-            {(run.usage?.prompt_tokens ?? run.usage?.total_tokens)?.toLocaleString('pt-BR')} tokens
+            {formatNumber(run.usage?.prompt_tokens ?? run.usage?.total_tokens ?? 0)} tokens
           </span>
         {/if}
       </div>
       {#if changed}<p class="stale">
-          Os textos, o modelo ou as dimensões mudaram. Estes resultados são da última execução.
+          {t('embeddings.changed')}
         </p>{/if}
       {#if mismatch}<p class="stale">
-          Foram solicitadas {run.requestedDimensions?.toLocaleString('pt-BR')} dimensões; o provedor
-          devolveu {run.dimensions.toLocaleString('pt-BR')}. Os resultados usam o tamanho real.
+          {t('embeddings.mismatch', {
+            requested: formatNumber(run.requestedDimensions ?? 0),
+            returned: formatNumber(run.dimensions),
+          })}
         </p>{/if}
       {#if showJson && requestPreview}
-        <JsonBlock value={requestPreview} label="Requisição de embeddings" />
+        <JsonBlock value={requestPreview} label={t('embeddings.requestPreview')} />
         <div class="row inspect-vector">
-          <span>Vetor</span>
+          <span>{t('embeddings.vector')}</span>
           <Select
-            label="Vetor"
+            label={t('embeddings.vector')}
             value={String(inspectedIndex)}
             options={run.vectors.map((_, i) => ({
               value: String(i),
-              label: i === 0 ? 'Consulta' : 'Texto ' + i,
+              label: i === 0 ? t('embeddings.queryOption') : t('embeddings.textOption', { index: i }),
             }))}
             onchange={(value) => (inspected = Number(value))}
           />
         </div>
-        <JsonBlock value={run.vectors[inspectedIndex]} label="Vetor completo" />
+        <JsonBlock value={run.vectors[inspectedIndex]} label={t('embeddings.fullVector')} />
       {:else}
         <p class="hint cosine-caption">
-          Similaridade de cosseno de −1 a 1. Quanto maior, mais próximas as representações.
+          {t('embeddings.cosineCaption')}
         </p>
         <ol class="embedding-rank">
           {#each ranked as item (item.index)}
             <li>
               <div class="row">
-                <strong>Texto {item.index}</strong>
+                <strong>{t('embeddings.textLabel', { index: item.index })}</strong>
                 <button
                   class="plain end"
-                  aria-label={'Inspecionar vetor do texto ' + item.index}
+                  aria-label={t('embeddings.inspectVectorAria', { index: item.index })}
                   onclick={() => {
                     inspected = item.index
                     showJson = true
                   }}
                 >
-                  <Braces size={15} />Vetor
+                  <Braces size={15} />{t('embeddings.vector')}
                 </button>
-                <strong class="cosine-value">{scoreFormat.format(item.score)}</strong>
+                <strong class="cosine-value">{scoreText(item.score)}</strong>
               </div>
               <p>{item.text}</p>
               <div class="cosine-axis" aria-hidden="true">
@@ -221,12 +231,14 @@
     {:else}
       <div class="blank">
         <Layers3 size={36} />
-        <h3>Compare a consulta com seus textos</h3>
-        <p>Gere os vetores em uma chamada para ver quais trechos ficaram mais próximos da consulta.</p>
+        <h3>{t('embeddings.emptyTitle')}</h3>
+        <p>{t('embeddings.emptyBody')}</p>
       </div>
     {/if}
     <div class="embedding-endpoint-row">
-      <code class="embedding-endpoint" title="Modelo de embedding">{run?.model ?? draft.model}</code>
+      <code class="embedding-endpoint" title={t('embeddings.endpointTitle')}
+        >{run?.model ?? draft.model}</code
+      >
       <span class="hint">{EMBEDDING_ENDPOINT}</span>
     </div>
   </section>

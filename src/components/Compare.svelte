@@ -12,6 +12,7 @@
     type Run,
     type Answer,
   } from '../lib/decision'
+  import { formatNumber, t } from '../lib/i18n'
   import type { Studio } from '../lib/studio.svelte'
   import { decisionModels } from '../lib/models'
   import AnswerGraphic from './AnswerGraphic.svelte'
@@ -51,12 +52,16 @@
   }
   function delta(x: Answer, y: Answer): string {
     if (x.type === 'noul' && y.type === 'noul') {
-      return (y.noul > x.noul ? '+' : '') + decimal(100 * (y.noul - x.noul)) + ' p.p. em Sim'
+      return t('compare.deltaYes', {
+        value: (y.noul > x.noul ? '+' : '') + decimal(100 * (y.noul - x.noul)),
+      })
     }
     if (x.type === 'score' && y.type === 'score')
-      return (y.score > x.score ? '+' : '') + decimal(y.score - x.score) + ' na média'
+      return t('compare.deltaScore', {
+        value: (y.score > x.score ? '+' : '') + decimal(y.score - x.score),
+      })
     if (x.type === 'choice' && y.type === 'choice')
-      return x.choice === y.choice ? 'Mesma escolha' : 'Escolha diferente'
+      return x.choice === y.choice ? t('compare.sameChoice') : t('compare.differentChoice')
     return ''
   }
 </script>
@@ -66,11 +71,14 @@
     <div class="compare-select">
       <span>{first ? 'A' : 'B'}</span>
       <Select
-        label={'Execução ' + (first ? 'A' : 'B')}
+        label={first ? t('compare.runA') : t('compare.runB')}
         value={String(r.seq)}
         options={[...history]
           .reverse()
-          .map((item) => ({ value: String(item.seq), label: `Execução ${item.seq} · ${time(item.at)}` }))}
+          .map((item) => ({
+            value: String(item.seq),
+            label: t('compare.option', { seq: item.seq, time: time(item.at) }),
+          }))}
         disabled={studio.busy}
         onchange={(value) => changeColumn(value, first)}
       />
@@ -79,36 +87,36 @@
       <strong>{decisionModels[r.payload.model].name}</strong><span>·</span>
       <span>{duration(r.durationMs)}</span>
       {#if tokens(r) !== undefined}<span>·</span><span>
-          {tokens(r)?.toLocaleString('pt-BR')} tokens
+          {formatNumber(tokens(r)!)} tokens
         </span>{/if}
       <button class="plain end" disabled={studio.busy} onclick={() => inspect(r.seq)}>
-        Inspecionar<ArrowUpRight size={15} />
+        {t('compare.inspect')}<ArrowUpRight size={15} />
       </button>
     </div>
   </div>
 {/snippet}
 
-<section class="single-pane compare" aria-label="Comparar execuções">
+<section class="single-pane compare" aria-label={t('compare.aria')}>
   <div class="row compare-title">
-    <h2>Comparar execuções</h2>
+    <h2>{t('compare.title')}</h2>
     <span class="count">{history.length}</span>
     {#if history.length}<button
         class="plain danger end"
         disabled={studio.busy}
         onclick={() => (studio.modal = 'clear-history')}
       >
-        <Trash2 size={15} />Limpar histórico
+        <Trash2 size={15} />{t('settings.clearHistoryButton')}
       </button>{/if}
   </div>
   {#if studio.waiting}<p role="status" class="hint">{studio.progress}</p>{/if}
   {#if a && b}
     <div class="compare-grid compare-head">
       <div>
-        <strong>Entrada compartilhada</strong>
+        <strong>{t('compare.sharedInput')}</strong>
         <p class="hint">
           {sameInput(a.payload.input, b.payload.input)
-            ? 'Idêntica nos dois testes'
-            : 'O conteúdo mudou entre os testes'}
+            ? t('compare.sameInput')
+            : t('compare.changedInput')}
         </p>
       </div>
       {@render header(a, true)}
@@ -125,25 +133,28 @@
           {#if q1 && q2}
             {#if same}
               <span class="comparison-info">{delta(a.response.answers[id], b.response.answers[id])}</span>
-            {:else}<span class="comparison-info changed">Pergunta ou critérios alterados</span>{/if}
+            {:else}<span class="comparison-info changed">{t('compare.questionChanged')}</span>{/if}
           {/if}
         </div>
         {#each [a, b] as r, i}
           {@const q = i === 0 ? q1 : q2}
           {@const answer = r.response.answers[id]}
-          <div class={'compare-answer ' + q?.type}>
+          <div
+            class={'compare-answer ' + q?.type}
+            data-run={i === 0 ? t('compare.runA') : t('compare.runB')}
+          >
             {#if q && answer}
               <div class="row result-title">
                 <span class={'kind ' + q.type}>{kinds[q.type]}</span>
                 {#if answer.type !== 'refusal' && answer.confidence !== undefined}<span
                     class="end confidence"
                   >
-                    Confiança de {percent(answer.confidence)}
+                    {t('results.confidence', { value: percent(answer.confidence) })}
                   </span>{/if}
               </div>
               {#if !same}<p class="hint">{q.instructions}</p>{/if}
               <AnswerGraphic {answer} question={q} />
-            {:else}<span class="hint">Pergunta ausente</span>{/if}
+            {:else}<span class="hint">{t('compare.missingQuestion')}</span>{/if}
           </div>
         {/each}
       </div>
@@ -151,28 +162,30 @@
   {:else}
     <div class="blank compare-empty">
       <Columns2 size={38} strokeWidth={1.4} />
-      <h3>{history.length ? 'Falta uma execução' : 'Teste o mesmo cenário duas vezes'}</h3>
-      <p>Compare respostas, probabilidades e tempo lado a lado. Cada execução faz uma chamada ao Go.</p>
+      <h3>{history.length ? t('compare.missingRun') : t('compare.emptyTitle')}</h3>
+      <p>{t('compare.emptyHint')}</p>
       <button
         class="primary"
         disabled={studio.busy || studio.checking}
         onclick={() => studio.run(history.length ? 1 : 2)}
       >
-        <Play size={16} />{history.length ? 'Executar novamente' : 'Executar 2 vezes'}
+        <Play size={16} />{history.length ? t('compare.runAgain') : t('compare.runTwice')}
       </button>
     </div>
   {/if}
   {#if history.length}
     <div class="history-heading row">
-      <h3>Histórico da sessão</h3>
-      <span class="hint">Até 30 execuções</span>
+      <h3>{t('compare.historyHeading')}</h3>
+      <span class="hint">{t('compare.historyLimit')}</span>
     </div>
     <div class="history-table">
       <table>
         <thead>
           <tr>
-            <th>Execução</th><th>Horário</th><th>Tempo</th><th>Tokens</th><th>Decisões</th><th
-              aria-label="Ação"
+            <th>{t('compare.colRun')}</th><th>{t('compare.colTime')}</th><th
+              >{t('compare.colDuration')}</th
+            ><th>{t('compare.colTokens')}</th><th>{t('compare.colDecisions')}</th><th
+              aria-label={t('compare.colActionAria')}
             ></th>
           </tr>
         </thead>
@@ -194,10 +207,10 @@
                 <button
                   class="plain"
                   disabled={studio.busy}
-                  aria-label={'Abrir execução ' + r.seq}
+                  aria-label={t('compare.openRunAria', { seq: r.seq })}
                   onclick={() => inspect(r.seq)}
                 >
-                  Abrir <ArrowUpRight size={14} />
+                  {t('common.open')} <ArrowUpRight size={14} />
                 </button>
               </td>
             </tr>

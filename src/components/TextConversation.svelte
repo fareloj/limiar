@@ -3,6 +3,7 @@
   import { tick } from 'svelte'
   import { textModels } from '../lib/api'
   import { duration } from '../lib/decision'
+  import { formatNumber, t } from '../lib/i18n'
   import type { Studio } from '../lib/studio.svelte'
   import Dialog from './Dialog.svelte'
 
@@ -37,12 +38,12 @@
   })
 </script>
 
-<section class="workspace chat" aria-label="Conversa com LLM">
+<section class="workspace chat" aria-label={t('textChat.aria')}>
   <div class="pane context">
     <div class="row pane-head">
-      <h2>Contexto</h2>
+      <h2>{t('textChat.context')}</h2>
       <button class="plain end" disabled={studio.busy} onclick={() => (studio.modal = 'text-models')}>
-        Modelos de conversa
+        {t('textChat.models')}
       </button>
     </div>
     <label class="check-row">
@@ -51,34 +52,34 @@
         bind:checked={book.includeScenario}
         disabled={studio.busy || !book.draft.text.trim()}
       />
-      Incluir texto do cenário
+      {t('textChat.includeScenario')}
     </label>
     {#if book.draft.text.trim()}
       <p class="scenario-excerpt">{book.draft.text}</p>
     {:else}
-      <p class="hint">Este cenário ainda não tem texto.</p>
+      <p class="hint">{t('textChat.noScenarioText')}</p>
     {/if}
     <p class="hint">
-      O Go recebe até 30 interações anteriores. Os anexos do cenário ficam disponíveis no modo Decisões.
+      {t('textChat.contextHint')}
     </p>
   </div>
   <div class="chat-main pane">
     <div class="row pane-head">
-      <h2>Conversa com LLM</h2>
+      <h2>{t('textChat.title')}</h2>
       <button
         class="plain end"
         disabled={studio.busy || !book.textTurns.length}
         onclick={() => (confirming = true)}
       >
-        <MessageSquarePlus size={16} />Nova conversa de texto
+        <MessageSquarePlus size={16} />{t('textChat.newChat')}
       </button>
     </div>
-    <div class="thread" bind:this={thread} role="log" aria-label="Mensagens da LLM">
+    <div class="thread" bind:this={thread} role="log" aria-label={t('textChat.logAria')}>
       {#if !book.textTurns.length && !studio.waiting}
         <div class="blank">
           <MessagesSquare size={38} />
-          <h3>Escreva uma mensagem</h3>
-          <p>Converse em texto livre com {textModels[book.textModel]}.</p>
+          <h3>{t('textChat.emptyTitle')}</h3>
+          <p>{t('textChat.emptyBody', { model: textModels[book.textModel] })}</p>
         </div>
       {/if}
       {#each book.textTurns as turn}
@@ -88,12 +89,14 @@
             <strong>{textModels[turn.model]}</strong>
             <span class="end row"><Clock3 size={14} />{duration(turn.durationMs)}</span>
             {#if turn.usage?.completion_tokens != null}<span>
-                {turn.usage.completion_tokens} tokens de saída
+                {t('textChat.outputTokens', {
+                  count: formatNumber(turn.usage.completion_tokens),
+                })}
               </span>{/if}
           </div>
           <p class="llm-text">{turn.text}</p>
           {#if turn.finishReason === 'length'}<p class="hint">
-              A resposta atingiu o limite de geração.
+              {t('textChat.limit')}
             </p>{/if}
         </article>
       {/each}
@@ -106,22 +109,24 @@
       <textarea
         bind:this={input}
         bind:value={book.textDraft}
-        aria-label="Mensagem para a LLM"
+        aria-label={t('textChat.messageAria')}
         rows="2"
         maxlength="24000"
-        placeholder="Escreva uma mensagem…"
+        placeholder={t('textChat.messagePlaceholder')}
         onkeydown={submit}
         disabled={studio.busy}></textarea>
       <div class="row chat-tools">
         {#if studio.waiting}
-          <button class="button end" onclick={() => studio.stop()}><Square size={14} />Parar</button>
+          <button class="button end" onclick={() => studio.stop()}
+            ><Square size={14} />{t('common.stop')}</button
+          >
         {:else}
-          <span class="hint end">Enter para enviar</span>
+          <span class="hint end">{t('chat.enterToSend')}</span>
           <button
             class="primary send"
             onclick={() => studio.run()}
-            aria-label="Enviar mensagem"
-            title="Enviar mensagem"
+            aria-label={t('textChat.sendAria')}
+            title={t('textChat.sendTitle')}
             disabled={studio.busy || studio.checking || !book.textDraft.trim()}
           >
             <ArrowUp size={18} />
@@ -133,10 +138,10 @@
 </section>
 
 {#if confirming}
-  <Dialog title="Iniciar nova conversa de texto?" close={() => (confirming = false)}>
-    <p>O histórico de texto deste cenário será apagado da sessão.</p>
+  <Dialog title={t('textChat.clearConfirmTitle')} close={() => (confirming = false)}>
+    <p>{t('textChat.clearConfirmBody')}</p>
     <div class="dialog-actions">
-      <button class="button" data-initial onclick={() => (confirming = false)}>Cancelar</button>
+      <button class="button" data-initial onclick={() => (confirming = false)}>{t('common.cancel')}</button>
       <button
         class="primary destructive"
         onclick={() => {
@@ -144,7 +149,7 @@
           confirming = false
         }}
       >
-        Nova conversa de texto
+        {t('textChat.clearButton')}
       </button>
     </div>
   </Dialog>

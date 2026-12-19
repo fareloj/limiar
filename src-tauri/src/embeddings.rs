@@ -1,4 +1,5 @@
 use crate::decisions::{ApiResult, Service};
+use crate::i18n::tr;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::State;
@@ -51,18 +52,27 @@ impl EmbeddingModel {
         match self {
             Self::GeminiEmbedding2 => match value {
                 Some(size) if self.dimensions().contains(&size) => Ok(Some(size)),
-                _ => Err("Escolha 768, 1.536 ou 3.072 dimensões para Gemini Embedding 2.".into()),
+                _ => Err(tr(
+                    "Escolha 768, 1.536 ou 3.072 dimensões para Gemini Embedding 2.",
+                    "Choose 768, 1,536, or 3,072 dimensions for Gemini Embedding 2.",
+                )
+                .into()),
             },
             Self::TextEmbedding3Small => match value {
                 Some(size) if (1..=self.max_dimensions()).contains(&size) => Ok(Some(size)),
-                _ => Err("Use de 1 a 1.536 dimensões para text-embedding-3-small.".into()),
+                _ => Err(tr(
+                    "Use de 1 a 1.536 dimensões para text-embedding-3-small.",
+                    "Use 1 to 1,536 dimensions for text-embedding-3-small.",
+                )
+                .into()),
             },
             Self::Qwen3Embedding8b => match value {
                 None => Ok(None),
-                Some(_) => Err(
-                    "Qwen3 Embedding 8B usa a dimensão nativa do modelo; não envie dimensions."
-                        .into(),
-                ),
+                Some(_) => Err(tr(
+                    "Qwen3 Embedding 8B usa a dimensão nativa do modelo; não envie dimensions.",
+                    "Qwen3 Embedding 8B uses the model's native dimension; do not send dimensions.",
+                )
+                .into()),
             },
         }
     }
@@ -87,7 +97,11 @@ pub(crate) fn embedding_body(
             .iter()
             .any(|text| text.trim().is_empty() || text.len() > MAX_INPUT_BYTES)
     {
-        return Err("Use uma consulta e de 1 a 8 textos, com até 8 KiB por entrada.".into());
+        return Err(tr(
+            "Use uma consulta e de 1 a 8 textos, com até 8 KiB por entrada.",
+            "Use one query and 1 to 8 texts, with up to 8 KiB per input.",
+        )
+        .into());
     }
     let dimensions = model.requested_dimensions(dimensions)?;
     let mut body = json!({
@@ -106,7 +120,13 @@ pub(crate) fn decode_vectors(
     count: usize,
     max_dimensions: usize,
 ) -> ApiResult<(Vec<Vec<f64>>, usize)> {
-    let invalid = || "O Go devolveu vetores com formato ou dimensões inesperados.".to_owned();
+    let invalid = || {
+        tr(
+            "O Go devolveu vetores com formato ou dimensões inesperados.",
+            "Go returned vectors with unexpected format or dimensions.",
+        )
+        .to_owned()
+    };
     let rows = response["data"]
         .as_array()
         .filter(|rows| rows.len() == count)
@@ -138,9 +158,11 @@ pub(crate) fn decode_vectors(
             })
             .collect::<ApiResult<Vec<_>>>()?;
         if !vector.iter().any(|&value| value != 0.0) {
-            return Err(
-                "O Go devolveu um vetor nulo. Não foi possível comparar por cosseno.".into(),
-            );
+            return Err(tr(
+                "O Go devolveu um vetor nulo. Não foi possível comparar por cosseno.",
+                "Go returned a zero vector. Could not compare by cosine.",
+            )
+            .into());
         }
         seen[index] = true;
         ordered[index] = vector;
@@ -166,7 +188,11 @@ pub(crate) async fn embed(
     if let Some(returned) = result.response.get("model").and_then(Value::as_str)
         && returned != model.id()
     {
-        return Err("O Go respondeu com um modelo de embedding diferente do solicitado.".into());
+        return Err(tr(
+            "O Go respondeu com um modelo de embedding diferente do solicitado.",
+            "Go responded with a different embedding model than requested.",
+        )
+        .into());
     }
     let (vectors, actual_dimensions) =
         decode_vectors(&result.response, count, model.max_dimensions())?;
@@ -186,7 +212,12 @@ pub(crate) async fn generate_embeddings(
     dimensions: Option<usize>,
     service: State<'_, Service>,
 ) -> ApiResult<EmbeddingReply> {
-    let model = EmbeddingModel::parse(&model)
-        .ok_or("Modelo de embedding não disponível no Limiar.".to_owned())?;
+    let model = EmbeddingModel::parse(&model).ok_or_else(|| {
+        tr(
+            "Modelo de embedding não disponível no Limiar.",
+            "Embedding model not available in Limiar.",
+        )
+        .to_owned()
+    })?;
     embed(&service, request_id, input, model, dimensions).await
 }

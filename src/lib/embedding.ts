@@ -1,3 +1,5 @@
+import { formatNumber, getLocale, t, tFor, type Locale } from './i18n'
+
 export type EmbeddingModelInfo = {
   readonly name: string
   readonly description: string
@@ -7,10 +9,14 @@ export type EmbeddingModelInfo = {
   readonly context: number
 }
 
-export const embeddingModels = {
+export type EmbeddingModel = 'gemini-embedding-2' | 'qwen3-embedding-8b' | 'text-embedding-3-small'
+
+export const embeddingModels: Record<EmbeddingModel, EmbeddingModelInfo> = {
   'gemini-embedding-2': {
     name: 'Gemini Embedding 2',
-    description: 'Embeddings do Google para texto com dimensões ajustáveis: 768, 1.536 ou 3.072.',
+    get description() {
+      return t('embedding.gemini.description')
+    },
     dimensions: [768, 1536, 3072],
     defaultDimensions: 768,
     maxDimensions: 3072,
@@ -18,7 +24,9 @@ export const embeddingModels = {
   },
   'qwen3-embedding-8b': {
     name: 'Qwen3 Embedding 8B',
-    description: 'Embeddings multilíngues do Qwen com dimensão nativa de 4.096.',
+    get description() {
+      return t('embedding.qwen.description')
+    },
     dimensions: [],
     defaultDimensions: null,
     maxDimensions: 4096,
@@ -26,15 +34,16 @@ export const embeddingModels = {
   },
   'text-embedding-3-small': {
     name: 'text-embedding-3-small',
-    description: 'Embeddings compactos da OpenAI com dimensões de 512 ou 1.536.',
+    get description() {
+      return t('embedding.openai.description')
+    },
     dimensions: [512, 1536],
     defaultDimensions: 1536,
     maxDimensions: 1536,
     context: 8192,
   },
-} as const satisfies Record<string, EmbeddingModelInfo>
+}
 
-export type EmbeddingModel = keyof typeof embeddingModels
 export const DEFAULT_EMBEDDING_MODEL: EmbeddingModel = 'gemini-embedding-2'
 export const EMBEDDING_ENDPOINT = 'https://opencode.ai/inference/go/openai/v1/embeddings'
 
@@ -83,31 +92,34 @@ export const utf8Bytes = (value: string) => encoder.encode(value).length
 
 export function readEmbeddingDraft(value: unknown): EmbeddingDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw Error('Rascunho de embeddings inválido.')
+    throw Error(t('embedding.error.draft'))
   const input = value as Record<string, unknown>
   if (!isEmbeddingModel(input.model))
-    throw Error('Escolha um modelo de embedding disponível no Limiar.')
+    throw Error(t('embedding.error.model'))
   if (typeof input.query !== 'string' || !input.query.trim())
-    throw Error('Preencha a consulta dos embeddings.')
+    throw Error(t('embedding.error.query'))
   if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 8)
-    throw Error('Use uma consulta e de 1 a 8 textos de comparação.')
+    throw Error(t('embedding.error.itemsRange'))
   if (!input.items.every((item): item is string => typeof item === 'string' && !!item.trim()))
-    throw Error('Preencha a consulta e todos os textos de comparação.')
+    throw Error(t('embedding.error.itemsEmpty'))
   const query = input.query.trim()
   const items = input.items.map((item) => item.trim())
   if ([query, ...items].some((text) => utf8Bytes(text) > EMBEDDING_INPUT_BYTES))
-    throw Error('Use textos de até 8 KiB (8.192 bytes UTF-8) cada.')
+    throw Error(t('embedding.error.tooLong'))
   if (!validEmbeddingDimensions(input.model, input.dimensions)) {
     const options = embeddingDimensionOptions(input.model)
+    if (options.length) {
+      throw Error(
+        t('embedding.error.dimensions', {
+          model: embeddingModels[input.model].name,
+          options: options.map((size) => formatNumber(size)).join(' ' + t('embedding.or') + ' '),
+        }),
+      )
+    }
     throw Error(
-      options.length
-        ? 'Escolha dimensões suportadas por ' +
-            embeddingModels[input.model].name +
-            ': ' +
-            options.map((size) => size.toLocaleString('pt-BR')).join(' ou ') +
-            '.'
-        : embeddingModels[input.model].name +
-            ' usa a dimensão nativa do modelo; não escolha dimensões.',
+      t('embedding.error.nativeDimensions', {
+        model: embeddingModels[input.model].name,
+      }),
     )
   }
   return {
@@ -118,21 +130,25 @@ export function readEmbeddingDraft(value: unknown): EmbeddingDraft {
   }
 }
 
-export function exampleEmbedding(): EmbeddingDraft {
+export function exampleEmbeddingFor(locale: Locale): EmbeddingDraft {
   return {
     model: DEFAULT_EMBEDDING_MODEL,
-    query: 'Como pedir estorno de uma cobrança duplicada?',
+    query: tFor(locale, 'embedding.example.query'),
     items: [
-      'Se o mesmo pagamento aparecer duas vezes, solicite o estorno à equipe de cobranças.',
-      'Para alterar a senha, abra as configurações de segurança da sua conta.',
-      'Quando houver cobrança indevida no cartão, fale com o suporte financeiro e envie o comprovante.',
+      tFor(locale, 'embedding.example.item1'),
+      tFor(locale, 'embedding.example.item2'),
+      tFor(locale, 'embedding.example.item3'),
     ],
     dimensions: 768,
   }
 }
 
+export function exampleEmbedding(): EmbeddingDraft {
+  return exampleEmbeddingFor(getLocale())
+}
+
 export function cosine(query: number[], document: number[]) {
-  if (query.length !== document.length) throw Error('Vetores com dimensões diferentes.')
+  if (query.length !== document.length) throw Error(t('embedding.error.cosine'))
   let dot = 0
   let queryNorm = 0
   let documentNorm = 0

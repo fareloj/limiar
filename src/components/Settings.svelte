@@ -2,6 +2,7 @@
   import { Check, CircleCheck, KeyRound, RefreshCw, ShieldCheck, Trash2 } from '@lucide/svelte'
   import { checkKey, desktop, reloadKey, setKey } from '../lib/api'
   import { shortError } from '../lib/decision'
+  import { t } from '../lib/i18n'
   import ModelCards from './ModelCards.svelte'
   import type { Studio } from '../lib/studio.svelte'
   import Dialog from './Dialog.svelte'
@@ -14,7 +15,7 @@
   let name = $state('')
   $effect(() => {
     if (studio.modal === 'rename') name = studio.book.draft.name
-    if (studio.modal === 'create') name = 'Novo cenário'
+    if (studio.modal === 'create') name = t('settings.newScenarioName')
   })
   function close() {
     secret = ''
@@ -27,16 +28,17 @@
     try {
       if (action === 'test') {
         await checkKey()
-        success = 'O Go confirmou o acesso da chave.'
+        success = t('settings.successTest')
       } else {
         if (action === 'reload') await reloadKey()
         else await setKey(action === 'save' ? secret.trim() : null)
         await studio.refreshKey()
         secret = ''
         studio.book.error = ''
-        if (action === 'remove') success = 'Chave removida desta sessão.'
+        if (action === 'remove') success = t('settings.successRemoved')
         else {
-          success = action === 'save' ? 'Chave em uso nesta sessão.' : 'Chave local recarregada.'
+          success =
+            action === 'save' ? t('settings.successUsed') : t('settings.successReloaded')
         }
       }
     } catch (e) {
@@ -55,30 +57,30 @@
 </script>
 
 {#if studio.modal === 'key'}
-  <Dialog title="Chave da API" {close}>
+  <Dialog title={t('toolbar.key')} {close}>
     {#if desktop}
       <div class="key-state row">
         {#if studio.origin}
           <CircleCheck size={20} class="success-icon" />
           <div>
-            <strong>Chave carregada</strong>
+            <strong>{t('settings.keyLoaded')}</strong>
             <p class="hint">
               {studio.origin === 'session'
-                ? 'Somente nesta sessão'
+                ? t('settings.originSession')
                 : studio.origin === '.env'
                   ? '.env · OPENCODE_GO_KEY'
                   : 'OPENCODE_GO_KEY'}
             </p>
           </div>
-        {:else}<KeyRound size={18} /><span>Adicione uma chave do OpenCode Go.</span>{/if}
+        {:else}<KeyRound size={18} /><span>{t('settings.addKeyPrompt')}</span>{/if}
       </div>
       {#if studio.origin}
         <div class="row verify">
           <button class="button" onclick={() => doKey('test')} disabled={busy}>
-            <ShieldCheck size={16} />Verificar acesso
+            <ShieldCheck size={16} />{t('settings.verify')}
           </button>
           <button class="plain danger end" onclick={() => doKey('remove')} disabled={busy}>
-            <Trash2 size={15} />Desconectar
+            <Trash2 size={15} />{t('settings.disconnect')}
           </button>
         </div>
       {/if}
@@ -89,13 +91,13 @@
         }}
       >
         <label class="field-label" for="api-key">
-          {studio.origin ? 'Trocar chave nesta sessão' : 'Chave do OpenCode Go'}
+          {studio.origin ? t('settings.changeKey') : t('settings.goKey')}
         </label>
         <input
           type="password"
           id="api-key"
           data-initial
-          placeholder="Cole a chave aqui"
+          placeholder={t('settings.keyPlaceholder')}
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -103,34 +105,34 @@
           disabled={busy}
         />
         <p class="hint">
-          A chave digitada fica na memória do app até você desconectar ou fechar a janela. O arquivo de
-          origem permanece intacto.
+          {t('settings.keyHint')}
         </p>
         <div class="row key-tools">
           <button class="plain" type="button" disabled={busy} onclick={() => doKey('reload')}>
-            <RefreshCw size={15} />Recarregar chave local
+            <RefreshCw size={15} />{t('settings.reloadLocal')}
           </button>
-          <button type="submit" disabled={busy || !secret.trim()} class="button end">Usar chave</button>
+          <button type="submit" disabled={busy || !secret.trim()} class="button end"
+            >{t('settings.useKey')}</button
+          >
         </div>
       </form>
-      {#if busy}<p class="hint" role="status">Aguarde…</p>{/if}
+      {#if busy}<p class="hint" role="status">{t('settings.wait')}</p>{/if}
       {#if success}<p class="success row" role="status"><Check size={16} />{success}</p>{/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     {:else}
       <p>
-        Esta é uma prévia da interface. Abra o Limiar para conectar a chave e fazer chamadas reais pelo
-        Rust.
+        {t('settings.previewNote')}
       </p>
     {/if}
-    <div class="dialog-actions"><button class="primary" onclick={close}>Concluir</button></div>
+    <div class="dialog-actions"><button class="primary" onclick={close}>{t('common.done')}</button></div>
   </Dialog>
 {:else if studio.modal === 'model' || studio.modal === 'text-models' || studio.modal === 'embedding-models'}
   <Dialog
     title={studio.modal === 'model'
-      ? 'Modelos de decisão'
+      ? t('settings.decisionModelsTitle')
       : studio.modal === 'text-models'
-        ? 'Modelos de conversa'
-        : 'Modelos de embedding'}
+        ? t('settings.textModelsTitle')
+        : t('settings.embeddingModelsTitle')}
     {close}
     wide
   >
@@ -141,14 +143,17 @@
     />
     <div class="dialog-actions">
       <button class="button" onclick={() => (studio.modal = 'key')}>
-        <KeyRound size={16} />Chave da API
-      </button><button class="primary" onclick={close}>Concluir</button>
+        <KeyRound size={16} />{t('toolbar.key')}
+      </button><button class="primary" onclick={close}>{t('common.done')}</button>
     </div>
   </Dialog>
 {:else if studio.modal === 'create' || studio.modal === 'rename'}
-  <Dialog title={studio.modal === 'create' ? 'Novo cenário' : 'Renomear cenário'} {close}>
+  <Dialog
+    title={studio.modal === 'create' ? t('settings.createScenario') : t('settings.renameScenario')}
+    {close}
+  >
     <form onsubmit={saveName}>
-      <label class="field-label" for="name">Nome do cenário</label>
+      <label class="field-label" for="name">{t('settings.scenarioNameLabel')}</label>
       <input
         id="name"
         data-initial
@@ -157,11 +162,11 @@
         bind:value={name}
         onfocus={(e) => e.currentTarget.select()}
       />
-      <p class="hint">Salve o workspace pelo menu Arquivo para reabrir este cenário depois.</p>
+      <p class="hint">{t('settings.saveWorkspaceHint')}</p>
       <div class="dialog-actions">
-        <button type="button" class="button" onclick={close}>Cancelar</button>
+        <button type="button" class="button" onclick={close}>{t('common.cancel')}</button>
         <button type="submit" disabled={!name.trim()} class="primary">
-          {studio.modal === 'create' ? 'Criar cenário' : 'Salvar'}
+          {studio.modal === 'create' ? t('settings.createScenarioButton') : t('common.save')}
         </button>
       </div>
     </form>
@@ -170,18 +175,22 @@
   {@const isChat = studio.modal === 'clear-chat'}
   {@const remove = studio.modal === 'remove'}
   <Dialog
-    title={remove ? 'Excluir cenário?' : isChat ? 'Iniciar nova conversa?' : 'Limpar histórico?'}
+    title={remove
+      ? t('settings.deleteConfirmTitle')
+      : isChat
+        ? t('settings.newChatConfirmTitle')
+        : t('settings.clearHistoryConfirmTitle')}
     {close}
   >
     <p>
       {remove
-        ? 'O cenário, as execuções e a conversa serão removidos desta sessão.'
+        ? t('settings.deleteConfirmBody')
         : isChat
-          ? 'As mensagens serão apagadas. A nova conversa vai usar a entrada atual do laboratório.'
-          : 'As execuções deste cenário serão removidas da comparação. A entrada e a conversa serão mantidas.'}
+          ? t('settings.newChatConfirmBody')
+          : t('settings.clearHistoryConfirmBody')}
     </p>
     <div class="dialog-actions">
-      <button class="button" data-initial onclick={close}>Cancelar</button>
+      <button class="button" data-initial onclick={close}>{t('common.cancel')}</button>
       <button
         class="primary destructive"
         onclick={() => {
@@ -191,7 +200,11 @@
           close()
         }}
       >
-        {remove ? 'Excluir cenário' : isChat ? 'Nova conversa' : 'Limpar histórico'}
+        {remove
+          ? t('toolbar.deleteScenario')
+          : isChat
+            ? t('settings.newChatButton')
+            : t('settings.clearHistoryButton')}
       </button>
     </div>
   </Dialog>

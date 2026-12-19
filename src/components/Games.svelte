@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Crosshair, Grid3X3 } from '@lucide/svelte'
+  import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
   import Pursuit from './Pursuit.svelte'
@@ -14,22 +15,22 @@
   }
 </script>
 
-<section class="single-pane game-room" aria-label="Jogos de decisão">
+<section class="single-pane game-room" aria-label={t('games.aria')}>
   <div class="row game-heading">
     <div>
-      <h2>{game === 'pursuit' ? 'Fuga do modelo' : 'Três em linha'}</h2>
+      <h2>{game === 'pursuit' ? t('games.titlePursuit') : t('games.titleGrid')}</h2>
       <p class="hint">
         {game === 'pursuit'
-          ? modelName + ' escolhe a rota de perseguição.'
-          : modelName + ' escolhe onde jogar O.'} Cada decisão usa uma chamada ao Go.
+          ? t('games.hintPursuit', { model: modelName })
+          : t('games.hintGrid', { model: modelName })} {t('games.callNote')}
       </p>
     </div>
-    <div class="segmented" role="group" aria-label="Escolher jogo">
+    <div class="segmented" role="group" aria-label={t('games.chooseGroup')}>
       <button aria-pressed={game === 'pursuit'} disabled={studio.busy} onclick={() => select('pursuit')}>
-        <Crosshair size={16} />Fuga
+        <Crosshair size={16} />{t('games.tabPursuit')}
       </button>
       <button aria-pressed={game === 'grid'} disabled={studio.busy} onclick={() => select('grid')}>
-        <Grid3X3 size={16} />Três em linha
+        <Grid3X3 size={16} />{t('games.tabGrid')}
       </button>
     </div>
   </div>

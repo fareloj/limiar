@@ -11,6 +11,7 @@
     shortError,
     type Kind,
   } from '../lib/decision'
+  import { t } from '../lib/i18n'
   import type { Studio } from '../lib/studio.svelte'
   import Menu from './Menu.svelte'
   import Question from './Question.svelte'
@@ -47,18 +48,18 @@
   async function copy() {
     try {
       await navigator.clipboard.writeText(book.json)
-      studio.toast('JSON copiado.')
+      studio.toast(t('editor.toastJsonCopied'))
     } catch {
       jsonEditor.select()
-      studio.toast('JSON selecionado. Use Ctrl+C para copiar.')
+      studio.toast(t('editor.toastJsonSelected'))
     }
   }
 </script>
 
-<section class="pane editor" aria-label="Editor de cenário">
+<section class="pane editor" aria-label={t('editor.ariaLabel')}>
   <fieldset bind:this={editor} disabled={studio.busy}>
     <div class="row pane-head">
-      <h2>Entrada</h2>
+      <h2>{t('editor.input')}</h2>
       {#if book.inputMode === 'text'}
         <input
           hidden
@@ -70,16 +71,16 @@
         />
         <button
           class="icon attach"
-          title="Anexar imagem, PDF, áudio ou vídeo · 8 MiB no total"
-          aria-label="Anexar arquivo"
+          title={t('editor.attachTitle')}
+          aria-label={t('editor.attachAria')}
           onclick={() => fileInput.click()}
         >
           <Paperclip size={17} />
         </button>
       {/if}
-      <div class="segmented end" role="group" aria-label="Formato de entrada">
+      <div class="segmented end" role="group" aria-label={t('editor.inputFormatGroup')}>
         <button aria-pressed={book.inputMode === 'text'} onclick={() => book.applyJson()}>
-          <AlignLeft size={15} />Texto
+          <AlignLeft size={15} />{t('editor.text')}
         </button>
         <button
           aria-pressed={book.inputMode === 'json'}
@@ -93,11 +94,11 @@
       <textarea
         class="input-text"
         rows="3"
-        aria-label="Entrada compartilhada"
+        aria-label={t('editor.inputAria')}
         aria-invalid={book.invalid && !draft.text.trim() && !draft.files.length}
-        placeholder="Cole o texto ou JSON que todas as perguntas devem avaliar."
+        placeholder={t('editor.inputPlaceholder')}
         bind:value={draft.text}></textarea>
-      {#if studio.loadingFile}<p class="hint" role="status">Lendo anexos…</p>{/if}
+      {#if studio.loadingFile}<p class="hint" role="status">{t('editor.readingAttachments')}</p>{/if}
       {#if draft.files.length}
         <div class="filelist">
           {#each draft.files as file, i}
@@ -107,8 +108,8 @@
               </small>
               <button
                 class="icon mini"
-                title="Remover anexo"
-                aria-label={'Remover ' + file.name}
+                title={t('editor.removeAttachmentTitle')}
+                aria-label={t('editor.removeAttachmentAria', { name: file.name })}
                 onclick={() => draft.files.splice(i, 1)}
               >
                 <X size={14} />
@@ -118,15 +119,15 @@
         </div>
       {/if}
       <div class="row questions-title">
-        <h2>Perguntas</h2>
+        <h2>{t('editor.questions')}</h2>
         <span class="count">{draft.prompts.length}</span>
         <Menu
-          label="Adicionar pergunta"
+          label={t('editor.addQuestion')}
           styleClass="plain end add"
           align="end"
           disabled={draft.prompts.length >= 1000}
         >
-          {#snippet trigger()}<Plus size={17} />Adicionar pergunta{/snippet}
+          {#snippet trigger()}<Plus size={17} />{t('editor.addQuestion')}{/snippet}
           {#snippet children(close)}
             {#each Object.entries(kinds) as [key, label]}
               <button
@@ -144,20 +145,20 @@
       {#each draft.prompts as prompt, i (prompt)}
         <Question {book} {prompt} index={i} />
       {:else}
-        <p class="hint">Adicione uma pergunta de escolha, sim ou não, ou escala.</p>
+        <p class="hint">{t('editor.noQuestionsHint')}</p>
       {/each}
     {:else}
       <div class="editor-json">
         <div class="row json-label">
-          <span>Formato do Google</span><button class="plain end" onclick={copy}>
-            <Copy size={15} />Copiar
+          <span>{t('editor.googleFormat')}</span><button class="plain end" onclick={copy}>
+            <Copy size={15} />{t('common.copy')}
           </button>
         </div>
         <textarea
           spellcheck="false"
           class="code-input"
           bind:this={jsonEditor}
-          aria-label="Requisição do Google"
+          aria-label={t('editor.googleRequestAria')}
           bind:value={book.json}></textarea>
         <div class="row json-actions">
           <button
@@ -168,10 +169,10 @@
               book.error = ''
             }}
           >
-            <RotateCcw size={15} />Desfazer
+            <RotateCcw size={15} />{t('editor.undo')}
           </button>
           <button class="button end" onclick={() => book.applyJson()}>
-            <Check size={16} />Aplicar no editor
+            <Check size={16} />{t('editor.applyToEditor')}
           </button>
         </div>
       </div>

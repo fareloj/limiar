@@ -20,6 +20,7 @@
   } from '../lib/assistant'
   import { readSuite, type BenchRun, type BenchSuite } from '../lib/bench'
   import { clone, payloadOf, shortError, type Payload, type Run } from '../lib/decision'
+  import { t } from '../lib/i18n'
   import { embeddingModels, type EmbeddingRun } from '../lib/embedding'
   import { decisionModels, type DecisionModel } from '../lib/models'
   import type { Notebook, Studio } from '../lib/studio.svelte'
@@ -39,11 +40,11 @@
   )
 
   const session = crypto.randomUUID()
-  const suggestions = [
-    'Como comparo uma suíte com o baseline?',
-    'Monte três casos sobre cobrança duplicada.',
-    'Como comparo textos com embeddings?',
-  ]
+  const suggestions = $derived([
+    t('assistant.suggestion1'),
+    t('assistant.suggestion2'),
+    t('assistant.suggestion3'),
+  ])
   let turns = $state<Turn[]>([])
   let draft = $state('')
   let includeScenario = $state(false)
@@ -60,9 +61,21 @@
 
   const screen = $derived.by(() => {
     if (studio.view === 'lab')
-      return { editor: 'Laboratório', media: 'Multimodal', games: 'Jogos' }[studio.labMode]
-    if (studio.view === 'chat') return studio.chatMode === 'text' ? 'Conversa LLM' : 'Conversa de decisões'
-    return { compare: 'Comparar', bench: 'Bancada', embeddings: 'Embeddings', docs: 'Docs' }[studio.view]
+      return {
+        editor: t('assistant.screen.lab'),
+        media: t('assistant.screen.media'),
+        games: t('assistant.screen.games'),
+      }[studio.labMode]
+    if (studio.view === 'chat')
+      return studio.chatMode === 'text'
+        ? t('assistant.screen.textChat')
+        : t('assistant.screen.decisionChat')
+    return {
+      compare: t('assistant.screen.compare'),
+      bench: t('assistant.screen.bench'),
+      embeddings: t('assistant.screen.embeddings'),
+      docs: t('assistant.screen.docs'),
+    }[studio.view]
   })
 
   const visibleResult = $derived.by(() => {
@@ -77,16 +90,23 @@
         if (last)
           return {
             model: last.model,
-            pergunta: last.question.slice(0, 1000),
-            texto: last.text.slice(0, 3000),
+            [t('assistantLib.result.question')]: last.question.slice(0, 1000),
+            [t('assistantLib.result.text')]: last.text.slice(0, 3000),
           }
         return undefined
       }
       const last = studio.book.conversations.at(-1)
-      return last ? { model: last.payload.model, respostas: summarizeDecision(last) } : undefined
+      return last
+        ? {
+            model: last.payload.model,
+            [t('assistantLib.result.answers')]: summarizeDecision(last),
+          }
+        : undefined
     }
     const run = studio.book.selected
-    return run && !run.sample ? { model: run.payload.model, respostas: summarizeDecision(run) } : undefined
+    return run && !run.sample
+      ? { model: run.payload.model, [t('assistantLib.result.answers')]: summarizeDecision(run) }
+      : undefined
   })
 
   const context = $derived.by((): AssistantSnapshot => ({
@@ -152,7 +172,7 @@
         }
       case 'run_scenario': {
         const request = studio.book.request
-        if (!request) throw Error('Complete a entrada e as perguntas do cenário antes de executá-lo.')
+        if (!request) throw Error(t('assistant.errorPrepare'))
         return {
           action,
           workspace,
@@ -236,7 +256,7 @@
           }
         }
       } else if (stopped) {
-        turns[index].answer = 'Consulta interrompida.'
+        turns[index].answer = t('assistant.statusAborted')
       } else {
         draft = question
         turns.pop()
@@ -252,18 +272,18 @@
     switch (current.action.kind) {
       case 'draft_scenario':
         studio.create(current.action.scenario.name, current.action.scenario, current.action.model)
-        applied = 'Cenário criado no Laboratório.'
+        applied = t('assistant.appliedScenario')
         return studio.book
       case 'draft_bench':
         studio.bench.suite = clone(current.action.suite)
         studio.bench.model = current.action.model
         studio.view = 'bench'
-        applied = 'Suíte aplicada à Bancada.'
+        applied = t('assistant.appliedBench')
         return
       case 'draft_embeddings':
         studio.embedding = clone(current.action.draft)
         studio.view = 'embeddings'
-        applied = 'Textos aplicados à aba Embeddings.'
+        applied = t('assistant.appliedEmbeddings')
         return
     }
   }
@@ -272,7 +292,7 @@
     const current = plan
     if (!current || work || studio.busy || studio.checking || studio.modal) return
     if (!stillFresh(current)) {
-      error = 'Os dados mudaram. Atualize a prévia antes de confirmar.'
+      error = t('assistant.dataChanged')
       return
     }
     if (!execute && !current.action.kind.startsWith('draft_')) return
@@ -294,7 +314,7 @@
       const onError = (message: string) => (error = message)
       if (current.target === 'lab') {
         const book = current.book ?? created
-        if (!book) throw Error('Abra o cenário e prepare a execução novamente.')
+        if (!book) throw Error(t('assistant.errorOpenScenario'))
         const run = await studio.runAssistantScenario(book, current.payload, onError)
         if (run) output = { target: 'lab', book, run, ...decisionOutput(run) }
       } else if (current.target === 'bench') {
@@ -305,9 +325,7 @@
         if (run) output = { target: 'embeddings', run, ...embeddingsOutput(run) }
       }
       if (stopped)
-        applied = output
-          ? 'Execução interrompida. Os resultados concluídos estão abaixo.'
-          : 'Execução interrompida.'
+        applied = output ? t('assistant.abortedResults') : t('assistant.aborted')
     } catch (failure) {
       error = shortError(failure)
     } finally {
@@ -323,8 +341,7 @@
         : result.target === 'bench'
           ? studio.bench.run?.startedAt === result.run.startedAt && studio.showAssistantResult('bench')
           : studio.embeddingRun === result.run && studio.showAssistantResult('embeddings')
-    if (!opened)
-      error = 'Essa execução não está mais na tela de resultados. O resumo continua disponível neste popup.'
+    if (!opened) error = t('assistant.resultGone')
   }
 
   function stop() {
@@ -352,19 +369,20 @@
     <header class="assistant-head row">
       <span class="assistant-icon"><Sparkles size={20} /></span>
       <div>
-        <h2 id="assistant-title">Ajuda com IA</h2>
+        <h2 id="assistant-title">{t('assistant.heading')}</h2>
         <p>{textModels[ASSISTANT_MODEL]} · OpenCode Go</p>
       </div>
-      <button class="icon end" aria-label="Fechar ajuda com IA" onclick={close}><X size={19} /></button>
+      <button class="icon end" aria-label={t('assistant.closeAria')} onclick={close}
+        ><X size={19} /></button
+      >
     </header>
 
     <div class="assistant-body" bind:this={content}>
       {#if !turns.length}
         <section class="assistant-intro">
-          <h3>O que você quer testar?</h3>
+          <h3>{t('assistant.introTitle')}</h3>
           <p class="hint">
-            Tire dúvidas sobre o Limiar ou prepare um cenário, uma suíte de texto ou uma busca por
-            embeddings.
+            {t('assistant.introBody')}
           </p>
           <div class="assistant-suggestions">
             {#each suggestions as suggestion}
@@ -382,7 +400,7 @@
           </div>
         </section>
       {/if}
-      <div class="assistant-thread" role="log" aria-label="Conversa do assistente">
+      <div class="assistant-thread" role="log" aria-label={t('assistant.logAria')}>
         {#each turns as turn}
           <p class="assistant-utterance">{turn.question}</p>
           {#if turn.answer}<p class="assistant-answer">{turn.answer}</p>{/if}
@@ -390,10 +408,10 @@
         {/each}
       </div>
       {#if plan}
-        <section class="assistant-proposal" aria-label="Proposta para aprovação">
+        <section class="assistant-proposal" aria-label={t('assistant.proposalAria')}>
           <div class="row">
             <Check size={16} />
-            <h3>{isDraft ? 'Rascunho para revisar' : 'Execução para aprovar'}</h3>
+            <h3>{isDraft ? t('assistant.draftTitle') : t('assistant.runTitle')}</h3>
           </div>
           <p>
             <strong>
@@ -401,30 +419,31 @@
                 ? plan.title
                 : plan.target === 'bench'
                   ? plan.suite.name
-                  : 'Comparação de textos'}
+                  : t('assistant.compareLabel')}
             </strong>
           </p>
           <p class="hint">
-            {proposedModel} · {calls}
-            {calls === 1 ? 'chamada' : 'chamadas'} ao Go ao executar.
+            {calls === 1
+              ? t('assistant.callsOne', { model: proposedModel, count: calls })
+              : t('assistant.callsMany', { model: proposedModel, count: calls })}
           </p>
           {#if isDraft && plan.target === 'bench'}<p class="hint">
-              Aplicar substitui o rascunho da Bancada.
+              {t('assistant.benchDraftNote')}
             </p>{/if}
           <details>
-            <summary>Prévia dos dados</summary>
+            <summary>{t('assistant.previewSummary')}</summary>
             {#if plan.target === 'lab'}
-              <JsonBlock label="Entrada e perguntas" value={decisionPreview(plan.payload)} />
+              <JsonBlock label={t('assistant.previewInput')} value={decisionPreview(plan.payload)} />
             {:else if plan.target === 'bench'}
-              <JsonBlock label="Casos e gabarito" value={plan.suite} />
+              <JsonBlock label={t('assistant.previewCases')} value={plan.suite} />
               <p class="hint">
-                Cada chamada envia a entrada do caso e as perguntas. O gabarito fica no Limiar.
+                {t('assistant.benchPreviewNote')}
               </p>
             {:else}
-              <JsonBlock label="Consulta e textos" value={plan.draft} />
+              <JsonBlock label={t('assistant.previewEmbeddings')} value={plan.draft} />
             {/if}
           </details>
-          {#if !fresh}<p class="assistant-warning">Os dados do Limiar mudaram depois desta prévia.</p>{/if}
+          {#if !fresh}<p class="assistant-warning">{t('assistant.staleWarning')}</p>{/if}
           <div class="row assistant-actions">
             <button
               class="plain"
@@ -433,15 +452,15 @@
                 error = ''
               }}
             >
-              Descartar
+              {t('assistant.discard')}
             </button>
             {#if !fresh}
               <button class="button end" disabled={studio.busy} onclick={refreshPreview}>
-                Atualizar prévia
+                {t('assistant.refreshPreview')}
               </button>
             {:else}
               {#if isDraft}<button class="button end" disabled={studio.busy} onclick={() => approve(false)}>
-                  Só aplicar
+                  {t('assistant.applyOnly')}
                 </button>{/if}
               <button
                 class="primary"
@@ -449,54 +468,55 @@
                 disabled={studio.busy}
                 onclick={() => approve(true)}
               >
-                <Play size={15} />{isDraft ? 'Aplicar e executar' : 'Executar teste'}
+                <Play size={15} />{isDraft ? t('assistant.applyAndRun') : t('assistant.runTest')}
               </button>
             {/if}
           </div>
         </section>
       {/if}
       {#if output}
-        <section class="assistant-result" aria-label="Resultado do teste">
+        <section class="assistant-result" aria-label={t('assistant.resultAria')}>
           <h3>{output.title}</h3>
           <p class="hint">{output.detail}</p>
           {#if output.rows.length}<ul>
               {#each output.rows as row}<li>{row}</li>{/each}
             </ul>{/if}
           <button class="plain" disabled={studio.busy} onclick={() => openResult(output!)}>
-            <ArrowUpRight size={15} />Abrir resultado
+            <ArrowUpRight size={15} />{t('assistant.openResult')}
           </button>
         </section>
       {/if}
       {#if applied}<p class="hint assistant-status" role="status">{applied}</p>{/if}
-      {#if work}<p class="hint assistant-status" role="status">{studio.progress || 'Preparando…'}</p>{/if}
+      {#if work}<p class="hint assistant-status" role="status"
+          >{studio.progress || t('assistant.preparing')}</p
+        >{/if}
       {#if error}<p class="assistant-warning" role="alert">{error}</p>{/if}
     </div>
 
     <footer class="assistant-compose">
       <details class="assistant-context">
         <summary>
-          Dados enviados à ajuda {includeScenario || (includeResult && visibleResult) || includeHistory
-            ? '· contexto incluído'
+          {t('assistant.contextSummary')}{includeScenario || (includeResult && visibleResult) || includeHistory
+            ? ' ' + t('assistant.contextIncluded')
             : ''}
         </summary>
         <p class="hint">
-          A tela atual, os modelos selecionados e a quantidade de casos da Bancada acompanham a mensagem.
-          Cenário, resultado e histórico são opcionais.
+          {t('assistant.contextHint')}
         </p>
         <div class="assistant-consent">
           <label>
-            <input type="checkbox" bind:checked={includeScenario} /> Texto e perguntas do cenário atual
+            <input type="checkbox" bind:checked={includeScenario} /> {t('assistant.includeScenario')}
           </label>
           <label>
             <input type="checkbox" bind:checked={includeResult} disabled={!visibleResult} />
-            <span>Resumo do resultado visível</span>
+            <span>{t('assistant.includeResult')}</span>
           </label>
           <label>
-            <input type="checkbox" bind:checked={includeHistory} /> Até três interações anteriores deste popup
+            <input type="checkbox" bind:checked={includeHistory} /> {t('assistant.includeHistory')}
           </label>
         </div>
         {#if Object.keys(context.optional).length}<JsonBlock
-            label="Prévia do contexto"
+            label={t('assistant.contextPreview')}
             value={context.optional}
           />{/if}
       </details>
@@ -509,8 +529,8 @@
         <textarea
           bind:this={input}
           bind:value={draft}
-          aria-label="Mensagem para a ajuda com IA"
-          placeholder="Pergunte sobre o Limiar…"
+          aria-label={t('assistant.messageAria')}
+          placeholder={t('assistant.placeholder')}
           rows="2"
           maxlength="4000"
           disabled={studio.busy || !!work}
@@ -522,16 +542,18 @@
             }
           }}></textarea>
         <div class="row assistant-send">
-          <span class="hint">Enviar usa uma chamada de ajuda.</span>
+          <span class="hint">{t('assistant.sendHint')}</span>
           {#if work}
-            <button type="button" class="button end" onclick={stop}><Square size={14} />Parar</button>
+            <button type="button" class="button end" onclick={stop}
+              ><Square size={14} />{t('common.stop')}</button
+            >
           {:else}
             <button
               class="primary end"
               type="submit"
               disabled={studio.busy || studio.checking || !draft.trim()}
             >
-              <ArrowUp size={16} />Enviar
+              <ArrowUp size={16} />{t('assistant.send')}
             </button>
           {/if}
         </div>

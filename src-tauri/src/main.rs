@@ -3,6 +3,7 @@
 mod chat;
 mod decisions;
 mod embeddings;
+mod i18n;
 mod protocol;
 #[cfg(test)]
 mod tests;

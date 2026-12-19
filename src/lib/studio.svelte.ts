@@ -8,12 +8,13 @@ import {
   type Message,
   type TextModel,
 } from './api'
-import { examples, exampleRun } from './examples'
+import { examples, examplesFor, exampleRun } from './examples'
 import {
   defaultEmbeddingDimensions,
   embeddingDimensionOptions,
   embeddingModels,
   exampleEmbedding,
+  exampleEmbeddingFor,
   readEmbeddingDraft,
   type EmbeddingDraft,
   type EmbeddingModel,
@@ -26,12 +27,14 @@ import { WorkspaceStore } from './workspace.svelte'
 import type { TextTurn, Workspace } from './workspace'
 import {
   defaultBench,
+  defaultBenchFor,
   expectedValid,
   readSuite,
   type BenchResult,
   type BenchRun,
   type BenchState,
 } from './bench'
+import { onLocaleChange, t, type Locale } from './i18n'
 import {
   chatPayload,
   clone,
@@ -97,7 +100,11 @@ export class Notebook {
   invalid = $state(false)
   inspected = $state<number | null>(null)
 
-  constructor(draft: Scenario, showSample = false) {
+  constructor(
+    draft: Scenario,
+    showSample = false,
+    readonly exampleIndex?: number,
+  ) {
     this.draft = draft
     if (showSample) this.sample = exampleRun(draft)
   }
@@ -207,7 +214,7 @@ export class Notebook {
 }
 
 export class Studio {
-  books = $state(examples().map((scenario, i) => new Notebook(scenario, i === 0)))
+  books = $state(examples().map((scenario, i) => new Notebook(scenario, i === 0, i)))
   active = $state(0)
   book = $derived(this.books[this.active])
   view = $state<View>('lab')
@@ -235,6 +242,43 @@ export class Studio {
   noticeTimer: ReturnType<typeof setTimeout> | undefined
   private currentId = ''
   private stopped = false
+
+  constructor() {
+    onLocaleChange((previous, next) => this.relocalize(previous, next))
+  }
+
+  private relocalize(previous: Locale, next: Locale) {
+    const previousExamples = examplesFor(previous)
+    const nextExamples = examplesFor(next)
+    for (const book of this.books) {
+      if (book.exampleIndex === undefined) continue
+      const oldDraft = previousExamples[book.exampleIndex]
+      const newDraft = nextExamples[book.exampleIndex]
+      if (!oldDraft || !newDraft) continue
+      if (JSON.stringify(book.draft) !== JSON.stringify(oldDraft)) continue
+      if (book.inputMode === 'json' && book.json !== book.originalJson) continue
+      const hadSample = book.sample !== undefined
+      book.draft = newDraft
+      if (book.inputMode === 'json') {
+        const json = pretty(editableBody(newDraft, book.decisionModel))
+        book.json = book.originalJson = json
+      }
+      book.sample = hadSample ? exampleRun(newDraft) : undefined
+    }
+    const oldBench = defaultBenchFor(previous)
+    if (JSON.stringify(this.bench.suite) === JSON.stringify(oldBench.suite)) {
+      this.bench.suite = defaultBenchFor(next).suite
+    }
+    const oldEmbedding = exampleEmbeddingFor(previous)
+    if (
+      this.embedding.model === oldEmbedding.model &&
+      this.embedding.dimensions === oldEmbedding.dimensions &&
+      this.embedding.query === oldEmbedding.query &&
+      JSON.stringify(this.embedding.items) === JSON.stringify(oldEmbedding.items)
+    ) {
+      this.embedding = exampleEmbeddingFor(next)
+    }
+  }
 
   captureWorkspace(): Workspace {
     return {
@@ -300,7 +344,7 @@ export class Studio {
     try {
       this.origin = await credentialStatus()
     } catch {
-      this.book.error = 'Não foi possível consultar a chave. Reabra o aplicativo.'
+      this.book.error = t('studio.keyCheckError')
     } finally {
       this.checking = false
     }
@@ -348,7 +392,11 @@ export class Studio {
 
   duplicate() {
     if (!this.book.applyJson()) return
-    this.create(this.book.draft.name + ' (cópia)', this.book.draft, this.book.decisionModel)
+    this.create(
+      this.book.draft.name + t('studio.duplicateSuffix'),
+      this.book.draft,
+      this.book.decisionModel,
+    )
   }
 
   remove() {
@@ -359,12 +407,12 @@ export class Studio {
 
   async stop() {
     this.stopped = true
-    this.progress = 'Interrompendo…'
+    this.progress = t('studio.stopping')
     if (this.currentId) {
       try {
         await cancel(this.currentId)
       } catch {
-        this.toast('Aguardando o fim da chamada atual.')
+        this.toast(t('studio.waitingCancel'))
       }
     }
   }
@@ -391,7 +439,7 @@ export class Studio {
         const issue = invalidPrompt(book.chatQuestion)
         if (issue) throw Error(issue)
         if (book.hasDifferentContext())
-          throw Error('A entrada mudou. Inicie uma nova conversa para usar a entrada atual.')
+          throw Error(t('studio.chatInputChanged'))
         payload = chatPayload(
           book.draft,
           book.chatQuestion,
@@ -417,7 +465,10 @@ export class Studio {
     try {
       for (let i = 1; i <= times && !this.stopped; i++) {
         this.currentId = crypto.randomUUID()
-        this.progress = times > 1 ? 'Executando ' + i + ' de ' + times : 'Executando…'
+        this.progress =
+          times > 1
+            ? t('studio.runningCount', { current: i, total: times })
+            : t('studio.running')
         const output = await decide(this.currentId, payload)
         if (this.stopped) break
         const run = {
@@ -432,7 +483,7 @@ export class Studio {
     } catch (e) {
       if (!this.stopped) book.error = shortError(e)
     } finally {
-      if (this.stopped) this.toast('Execução interrompida. O Go pode contabilizar o que já recebeu.')
+      if (this.stopped) this.toast(t('studio.runInterruptedToast'))
       this.currentId = ''
       this.progress = ''
       this.waiting = false
@@ -473,7 +524,7 @@ export class Studio {
 
   askAssistant(session: string, prompt: string, onError: (message: string) => void) {
     return this.request(
-      'Consultando a ajuda com IA…',
+      t('studio.askingAssistant'),
       (id) => generateText(id, session, ASSISTANT_MODEL, [{ role: 'user', content: prompt }]),
       onError,
     )
@@ -481,7 +532,11 @@ export class Studio {
 
   async runAssistantScenario(book: Notebook, payload: Payload, onError: (message: string) => void) {
     if (!this.books.includes(book)) return
-    const output = await this.request('Executando cenário aprovado…', (id) => decide(id, payload), onError)
+    const output = await this.request(
+      t('studio.runningApproved'),
+      (id) => decide(id, payload),
+      onError,
+    )
     if (!output) return
     const run = { ...output, payload, seq: ++book.count, at: Date.now() }
     book.saveRun(run, false)
@@ -504,8 +559,9 @@ export class Studio {
   }
 
   playDecision(payload: Payload) {
-    return this.request(decisionModels[payload.model].name + ' está escolhendo…', (id) =>
-      decide(id, payload),
+    return this.request(
+      t('studio.modelChoosing', { model: decisionModels[payload.model].name }),
+      (id) => decide(id, payload),
     )
   }
 
@@ -513,7 +569,7 @@ export class Studio {
     if (this.busy) return
     try {
       const { questions } = payloadOf(
-        { ...this.book.draft, text: 'Validação das perguntas', files: [] },
+        { ...this.book.draft, text: t('studio.validationInput'), files: [] },
         this.book.decisionModel,
       )
       const cases = this.bench.suite.cases.map((item) => ({
@@ -525,7 +581,7 @@ export class Studio {
         ),
       }))
       this.bench.suite = { ...this.bench.suite, questions, cases }
-      this.toast('Perguntas do cenário copiadas para a Bancada.')
+      this.toast(t('studio.toastQuestionsCopied'))
     } catch (error) {
       this.book.error = shortError(error)
     }
@@ -552,7 +608,7 @@ export class Studio {
     let report: BenchRun | undefined
     try {
       await this.request(
-        'Preparando a Bancada…',
+        t('studio.preparingBench'),
         async (id) => {
           const startedAt = Date.now()
           const results: BenchResult[] = []
@@ -564,7 +620,11 @@ export class Studio {
           for (const [index, item] of suite.cases.entries()) {
             if (this.stopped) break
             this.benchActive = item.id
-            this.progress = 'Executando ' + (index + 1) + ' de ' + suite.cases.length + ' · ' + item.id
+            this.progress = t('studio.benchProgress', {
+              current: index + 1,
+              total: suite.cases.length,
+              id: item.id,
+            })
             try {
               const output = await decide(id, { model, input: item.input, questions: suite.questions })
               if (this.stopped) break
@@ -606,7 +666,7 @@ export class Studio {
     }
     const input = [valid.query, ...valid.items]
     const result = await this.request(
-      'Gerando vetores…',
+      t('studio.generatingVectors'),
       (id) => generateEmbeddings(id, input, valid.model, valid.dimensions),
       onError,
     )
@@ -624,13 +684,17 @@ export class Studio {
   async runMedia(cases: MediaCase[]) {
     const reports = { ...this.mediaReports }
     try {
-      await this.request('Preparando testes multimodais…', async (id) => {
+      await this.request(t('studio.preparingMedia'), async (id) => {
         for (const test of cases) delete reports[test.id]
         this.mediaReports = { ...reports }
         for (const [index, test] of cases.entries()) {
           if (this.stopped) break
           this.mediaActive = test.id
-          this.progress = 'Testando ' + (index + 1) + ' de ' + cases.length + ' · ' + test.title
+          this.progress = t('studio.mediaProgress', {
+            current: index + 1,
+            total: cases.length,
+            title: test.title,
+          })
           try {
             const payload = await casePayload(test)
             if (this.stopped) break
@@ -678,9 +742,9 @@ export class Studio {
       { role: 'assistant', content: turn.text },
     ])
     const scenario = book.includeScenario ? book.draft.text.trim() : ''
-    const content = scenario ? 'Contexto do cenário:\n' + scenario + '\n\nMensagem:\n' + question : question
+    const content = scenario ? t('studio.textContext', { scenario, question }) : question
     messages.push({ role: 'user', content })
-    const result = await this.request('Gerando resposta…', (id) =>
+    const result = await this.request(t('studio.generatingReply'), (id) =>
       generateText(id, book.textSession, model, messages),
     )
     if (result) {

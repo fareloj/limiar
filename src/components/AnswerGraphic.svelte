@@ -1,5 +1,6 @@
 <script lang="ts">
   import { type Answer, type Question, decimal, percent, verdict } from '../lib/decision'
+  import { t } from '../lib/i18n'
   import Dots from './Dots.svelte'
   let { answer: a, question: q }: { answer: Answer; question: Question } = $props()
   let highlight = $state<string | null>(null)
@@ -31,7 +32,7 @@
             onfocus={() => (highlight = label)}
             onblur={() => (highlight = null)}
             onclick={() => (highlight = label)}
-            aria-label={label + ' · ' + percent(p) + ' · Ver em pontos'}
+            aria-label={label + ' · ' + percent(p) + ' · ' + t('answer.viewInDots')}
             title={label + ' · ' + percent(p) + (q.criteria[label] ? ' · ' + q.criteria[label] : '')}
           >
             <span class="bar-name">{label}</span>
@@ -54,13 +55,15 @@
   <div class="noul-distribution">
     <Dots probability={a.noul} strip />
     <div class="row labels">
-      <span>Sim · {percent(a.noul)}</span><span class="end">Não · {percent(1 - a.noul)}</span>
+      <span>{t('answer.yes', { value: percent(a.noul) })}</span><span class="end"
+        >{t('answer.no', { value: percent(1 - a.noul) })}</span
+      >
     </div>
   </div>
 {:else if a.type === 'score' && q.type === 'score'}
   <div class="stat row">
-    <h3 title="Nível mais provável">{best?.name}</h3>
-    <strong class="end" title="Média ponderada dos níveis">
+    <h3 title={t('answer.mostLikely')}>{best?.name}</h3>
+    <strong class="end" title={t('answer.weightedAverage')}>
       {decimal(a.score)} <em>/ {levelRows.length - 1}</em>
     </strong>
   </div>
@@ -91,6 +94,6 @@
   {/if}
 {:else}
   <p class="hint">
-    {a.type === 'refusal' && a.message ? a.message : 'O modelo não avaliou esta pergunta.'}
+    {a.type === 'refusal' && a.message ? a.message : t('answer.notEvaluated')}
   </p>
 {/if}

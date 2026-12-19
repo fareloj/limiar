@@ -1,4 +1,5 @@
 //! Fronteira entre a estrutura do Google e o transporte System One do Go.
+use crate::i18n::tr;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -116,10 +117,17 @@ impl DecisionModel {
 
 impl Decision {
     pub fn for_go(self) -> Result<GoBody, &'static str> {
-        let model = DecisionModel::parse(&self.model)
-            .ok_or("Modelo de decisão não disponível no Limiar.")?;
+        let model = DecisionModel::parse(&self.model).ok_or_else(|| {
+            tr(
+                "Modelo de decisão não disponível no Limiar.",
+                "Decision model not available in Limiar.",
+            )
+        })?;
         if !(1..=1000).contains(&self.questions.len()) {
-            return Err("Envie de 1 a 1.000 perguntas.");
+            return Err(tr(
+                "Envie de 1 a 1.000 perguntas.",
+                "Send 1 to 1,000 questions.",
+            ));
         }
         for (key, question) in &self.questions {
             if !(1..=64).contains(&key.len())
@@ -127,7 +135,10 @@ impl Decision {
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
             {
-                return Err("Use até 64 letras sem acento, dígitos, hífen ou sublinhado por ID.");
+                return Err(tr(
+                    "Use até 64 letras sem acento, dígitos, hífen ou sublinhado por ID.",
+                    "Use up to 64 unaccented letters, digits, hyphens, or underscores per ID.",
+                ));
             }
             validate_question(question)?;
         }
@@ -153,7 +164,12 @@ impl Decision {
                     Value::Array(vec![item])
                 }
             }
-            _ => return Err("Informe o texto ou anexe um arquivo para avaliação."),
+            _ => {
+                return Err(tr(
+                    "Informe o texto ou anexe um arquivo para avaliação.",
+                    "Provide text or attach a file for evaluation.",
+                ));
+            }
         };
         Ok(GoBody {
             model: model.id(),
@@ -169,13 +185,19 @@ fn nonempty(value: &Value) -> bool {
 
 fn validate_question(q: &Value) -> Result<(), &'static str> {
     if !nonempty(&q["instructions"]) {
-        return Err("Escreva a instrução de cada pergunta.");
+        return Err(tr(
+            "Escreva a instrução de cada pergunta.",
+            "Write the instruction for each question.",
+        ));
     }
     if q.as_object().is_some_and(|obj| {
         obj.keys()
             .any(|k| !matches!(k.as_str(), "type" | "instructions" | "criteria"))
     }) {
-        return Err("Há campos desconhecidos em uma pergunta.");
+        return Err(tr(
+            "Há campos desconhecidos em uma pergunta.",
+            "A question contains unknown fields.",
+        ));
     }
     let criteria = &q["criteria"];
     match q["type"].as_str() {
@@ -188,7 +210,10 @@ fn validate_question(q: &Value) -> Result<(), &'static str> {
                     })
                 })
             {
-                return Err("Os critérios binários aceitam true_description e false_description.");
+                return Err(tr(
+                    "Os critérios binários aceitam true_description e false_description.",
+                    "Binary criteria accept true_description and false_description.",
+                ));
             }
         }
         Some("choice") => {
@@ -204,7 +229,10 @@ fn validate_question(q: &Value) -> Result<(), &'static str> {
                     })
             });
             if !valid {
-                return Err("Use de 2 a 255 alternativas com nomes válidos e descrições em texto.");
+                return Err(tr(
+                    "Use de 2 a 255 alternativas com nomes válidos e descrições em texto.",
+                    "Use 2 to 255 choices with valid names and text descriptions.",
+                ));
             }
         }
         Some("score") => {
@@ -212,10 +240,18 @@ fn validate_question(q: &Value) -> Result<(), &'static str> {
                 .as_array()
                 .is_some_and(|items| (2..=255).contains(&items.len()) && items.iter().all(nonempty))
             {
-                return Err("Descreva de 2 a 255 níveis, do menor ao maior.");
+                return Err(tr(
+                    "Descreva de 2 a 255 níveis, do menor ao maior.",
+                    "Describe 2 to 255 levels, from lowest to highest.",
+                ));
             }
         }
-        _ => return Err("Use escolha, sim ou não ou escala."),
+        _ => {
+            return Err(tr(
+                "Use escolha, sim ou não ou escala.",
+                "Use choice, yes or no, or scale.",
+            ));
+        }
     }
     Ok(())
 }
@@ -225,7 +261,10 @@ fn only_part_keys(part: &Value, allowed: &[&str]) -> Result<(), &'static str> {
         .as_object()
         .is_some_and(|object| object.keys().any(|key| !allowed.contains(&key.as_str())))
     {
-        return Err("Há campos não reconhecidos em uma parte da entrada.");
+        return Err(tr(
+            "Há campos não reconhecidos em uma parte da entrada.",
+            "An input part contains unknown fields.",
+        ));
     }
     Ok(())
 }
@@ -240,13 +279,19 @@ fn go_part(
         if nonempty(&part["text"]) {
             return Ok(part["text"].take());
         }
-        return Err("O bloco de texto está vazio.");
+        return Err(tr(
+            "O bloco de texto está vazio.",
+            "The text block is empty.",
+        ));
     }
     only_part_keys(&part, &["type", "mime_type", "data"])?;
     let mime = part["mime_type"].as_str().unwrap_or("");
-    let data = part["data"]
-        .as_str()
-        .ok_or("Use dados locais em base64 para os anexos.")?;
+    let data = part["data"].as_str().ok_or_else(|| {
+        tr(
+            "Use dados locais em base64 para os anexos.",
+            "Use local base64 data for attachments.",
+        )
+    })?;
     let raw = data.trim_end_matches('=');
     let padding = data.len() - raw.len();
     if raw.is_empty()
@@ -256,14 +301,23 @@ fn go_part(
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'+'))
     {
-        return Err("O anexo não contém dados em base64 válidos.");
+        return Err(tr(
+            "O anexo não contém dados em base64 válidos.",
+            "The attachment does not contain valid base64 data.",
+        ));
     }
     *bytes += data.len() / 4 * 3 - padding;
     if *bytes > 8 * 1024 * 1024 {
-        return Err("Use no máximo 8 MiB de anexos por cenário.");
+        return Err(tr(
+            "Use no máximo 8 MiB de anexos por cenário.",
+            "Use at most 8 MiB of attachments per scenario.",
+        ));
     }
     if !model.accepts(part["type"].as_str().unwrap_or(""), mime) {
-        return Err("O modelo escolhido não aceita este tipo ou formato de arquivo.");
+        return Err(tr(
+            "O modelo escolhido não aceita este tipo ou formato de arquivo.",
+            "The selected model does not accept this file type or format.",
+        ));
     }
     let url = || format!("data:{mime};base64,{data}");
     // As partes de mídia seguem a compatibilidade media_input=state do catálogo do Go.

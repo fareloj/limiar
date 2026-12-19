@@ -11,6 +11,7 @@
     Square,
   } from '@lucide/svelte'
   import { clone, duration, kinds, percent, type Prompt } from '../lib/decision'
+  import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
   import QuestionKind from './QuestionKind.svelte'
@@ -52,37 +53,36 @@
   })
 </script>
 
-<section class="workspace chat" aria-label="Conversa de decisões">
+<section class="workspace chat" aria-label={t('chat.aria')}>
   <div class="pane context">
     <div class="row pane-head">
-      <h2>Contexto</h2>
+      <h2>{t('chat.context')}</h2>
       <button class="plain end" disabled={studio.busy} onclick={() => studio.navigate('lab')}>
-        Abrir no laboratório<ArrowUpRight size={16} />
+        {t('chat.openLab')}<ArrowUpRight size={16} />
       </button>
     </div>
-    <p class="hint">A entrada do cenário acompanha cada pergunta.</p>
+    <p class="hint">{t('chat.contextHint')}</p>
     <textarea
       class="input-text"
       rows="5"
-      aria-label="Entrada da conversa"
+      aria-label={t('chat.inputAria')}
       readonly={!!size}
       disabled={studio.busy}
       bind:value={draft.text}
-      placeholder="Descreva a situação que você quer avaliar."></textarea>
+      placeholder={t('chat.inputPlaceholder')}></textarea>
     {#each draft.files as file}<span class="file row">
         <FileText size={15} /><span class="truncate">{file.name}</span>
       </span>{/each}
     <label class="check-row">
-      <input type="checkbox" bind:checked={book.useHistory} disabled={studio.busy} />Incluir decisões
-      anteriores
+      <input type="checkbox" bind:checked={book.useHistory} disabled={studio.busy} />{t(
+        'chat.includePrevious',
+      )}
     </label>
     <p class="hint">
-      {book.useHistory
-        ? 'Até 30 interações vão como texto junto com a entrada.'
-        : 'Cada pergunta usa apenas a entrada do cenário.'}
+      {book.useHistory ? t('chat.includePreviousOn') : t('chat.includePreviousOff')}
     </p>
     {#if draft.prompts.some((q) => q.instructions.trim())}
-      <h3>Perguntas do cenário</h3>
+      <h3>{t('chat.scenarioQuestions')}</h3>
       {#each draft.prompts.filter((q) => q.instructions.trim()) as q}
         <button class="suggest" disabled={studio.busy || changed} onclick={() => useQuestion(q)}>
           <span class={'kind ' + q.type}>{kinds[q.type]}</span>
@@ -93,23 +93,22 @@
   </div>
   <div class="chat-main pane">
     <div class="row pane-head">
-      <h2>Conversa</h2>
+      <h2>{t('chat.title')}</h2>
       <button
         class="plain end"
         disabled={studio.busy || !size}
         onclick={() => (studio.modal = 'clear-chat')}
       >
-        <MessageSquarePlus size={16} />Nova conversa
+        <MessageSquarePlus size={16} />{t('chat.newChat')}
       </button>
     </div>
-    <div class="thread" bind:this={thread} role="log" aria-label="Mensagens">
+    <div class="thread" bind:this={thread} role="log" aria-label={t('chat.logAria')}>
       {#if !size && !studio.waiting}
         <div class="blank">
           <MessagesSquare size={40} strokeWidth={1.4} />
-          <h3>Pergunte sobre a entrada</h3>
+          <h3>{t('chat.emptyTitle')}</h3>
           <p>
-            {decisionModels[book.decisionModel].name} responde com sim ou não, uma escolha ou uma escala.
-            Selecione uma pergunta do cenário ou escreva a sua.
+            {t('chat.emptyBody', { model: decisionModels[book.decisionModel].name })}
           </p>
         </div>
       {/if}
@@ -120,14 +119,16 @@
         <article class={'chat-result ' + q.type}>
           <div class="row result-title">
             <span class={'kind ' + q.type}>{kinds[q.type]}</span>
-            {#if answer.type !== 'refusal' && answer.confidence !== undefined}<span class="confidence">
-                Confiança de {percent(answer.confidence)}
+            {#if answer && answer.type !== 'refusal' && answer.confidence !== undefined}<span
+                class="confidence"
+              >
+                {t('results.confidence', { value: percent(answer.confidence) })}
               </span>{/if}
             <span class="row end metrics"><Clock3 size={14} />{duration(run.durationMs)}</span>
             <button
               class="icon mini"
-              aria-label={'JSON da interação ' + run.seq}
-              title="Inspecionar JSON"
+              aria-label={t('chat.jsonAria', { seq: run.seq })}
+              title={t('chat.inspectTitle')}
               aria-expanded={raw === run.seq}
               onclick={() => (raw = raw === run.seq ? null : run.seq)}
             >
@@ -138,13 +139,13 @@
         </article>
       {/each}
       {#if studio.waiting}<div class="sent">{prompt.instructions}</div>
-        <p class="hint" role="status">Avaliando a pergunta…</p>
+        <p class="hint" role="status">{t('chat.evaluating')}</p>
         <div class="skeleton"></div>{/if}
     </div>
     {#if changed}
       <div class="stale">
-        O contexto mudou. <button class="plain" onclick={() => (studio.modal = 'clear-chat')}>
-          Iniciar outra conversa
+        {t('chat.contextChanged')} <button class="plain" onclick={() => (studio.modal = 'clear-chat')}>
+          {t('chat.startAnother')}
         </button>
       </div>
     {:else}
@@ -152,28 +153,30 @@
         <fieldset disabled={studio.busy}>
           {#if prompt.type !== 'noul' || prompt.yes || prompt.no}<Criteria {prompt} />{/if}
           <textarea
-            aria-label="Pergunta da conversa"
+            aria-label={t('chat.questionAria')}
             rows="2"
             bind:this={input}
             bind:value={prompt.instructions}
             onkeydown={submit}
-            placeholder="Escreva uma pergunta sobre o contexto…"></textarea>
+            placeholder={t('chat.questionPlaceholder')}></textarea>
         </fieldset>
         <div class="row chat-tools">
           {#if !studio.waiting}
             <QuestionKind bind:type={prompt.type} />
-            <span class="hint end">Enter para enviar</span>
+            <span class="hint end">{t('chat.enterToSend')}</span>
             <button
               class="primary send"
-              aria-label="Enviar pergunta"
-              title="Enviar pergunta"
+              aria-label={t('chat.sendAria')}
+              title={t('chat.sendTitle')}
               disabled={studio.busy || studio.checking || !prompt.instructions.trim()}
               onclick={() => studio.run()}
             >
               <ArrowUp size={19} strokeWidth={2.4} />
             </button>
           {:else}
-            <button class="button end" onclick={() => studio.stop()}><Square size={13} />Parar</button>
+            <button class="button end" onclick={() => studio.stop()}
+              ><Square size={13} />{t('common.stop')}</button
+            >
           {/if}
         </div>
       </div>

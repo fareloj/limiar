@@ -3,6 +3,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { CircleAlert, X } from '@lucide/svelte'
   import { desktop } from './lib/api'
+  import { t } from './lib/i18n'
   import { Studio } from './lib/studio.svelte'
   import Toolbar from './components/Toolbar.svelte'
   import Editor from './components/Editor.svelte'
@@ -55,8 +56,7 @@
           else unlisten = stop
         })
         .catch(() => {
-          studio.workspace.error =
-            'O autosave periódico está disponível. O Tauri não autorizou a gravação ao fechar.'
+          studio.workspace.error = t('app.autosaveCloseError')
         })
     }
     return () => {
@@ -92,7 +92,7 @@
       <CircleAlert size={18} /><span>{studio.workspace.error}</span>
       <button
         class="icon mini end"
-        aria-label="Dispensar aviso do workspace"
+        aria-label={t('app.dismissWorkspaceNotice')}
         onclick={() => (studio.workspace.error = '')}
       >
         <X size={17} />
@@ -102,10 +102,14 @@
   {#if studio.book.error}
     <div class="error-banner row" role="alert">
       <CircleAlert size={18} /><span>{studio.book.error}</span>
-      {#if /401|403|chave/i.test(studio.book.error)}
-        <button class="plain" onclick={() => (studio.modal = 'key')}>Configurar chave</button>
+      {#if /401|403|chave|key/i.test(studio.book.error)}
+        <button class="plain" onclick={() => (studio.modal = 'key')}>{t('app.configureKey')}</button>
       {/if}
-      <button class="icon mini end" aria-label="Dispensar erro" onclick={() => (studio.book.error = '')}>
+      <button
+        class="icon mini end"
+        aria-label={t('app.dismissError')}
+        onclick={() => (studio.book.error = '')}
+      >
         <X size={17} />
       </button>
     </div>
@@ -139,16 +143,18 @@
 <AssistantPopup {studio} />
 {#if studio.modal}<Settings {studio} />{/if}
 {#if studio.workspace.pending}
-  <Dialog title="Abrir workspace?" close={() => (studio.workspace.pending = undefined)}>
+  <Dialog title={t('app.openWorkspaceTitle')} close={() => (studio.workspace.pending = undefined)}>
     <p>
-      Abrir <strong>{studio.workspace.pending.name}</strong> substitui os dados da sessão atual pelos dados do
-      arquivo.
+      {t('app.openWorkspacePrefix')} <strong>{studio.workspace.pending.name}</strong>
+      {t('app.openWorkspaceSuffix')}
     </p>
     <div class="dialog-actions">
       <button class="button" data-initial onclick={() => (studio.workspace.pending = undefined)}>
-        Cancelar
+        {t('common.cancel')}
       </button>
-      <button class="primary" onclick={() => studio.workspace.confirmOpen()}>Abrir workspace</button>
+      <button class="primary" onclick={() => studio.workspace.confirmOpen()}
+        >{t('app.openWorkspaceConfirm')}</button
+      >
     </div>
   </Dialog>
 {/if}
@@ -156,6 +162,6 @@
 <div class="sr" aria-live="polite">
   {#if studio.waiting}{studio.progress}
   {:else if studio.view === 'lab' && studio.book.selected && !studio.book.selected.sample}
-    Execução {studio.book.selected.seq} concluída. Resultados disponíveis.
+    {t('app.runCompleted', { seq: studio.book.selected.seq })}
   {/if}
 </div>

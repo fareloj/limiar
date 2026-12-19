@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { desktop } from './api'
 import { shortError } from './decision'
+import { t } from './i18n'
 import { decodeWorkspace, encodeWorkspace, type Workspace } from './workspace'
 
 type Opened = { name: string; document: string }
@@ -30,10 +31,10 @@ export class WorkspaceStore {
         this.restore(decodeWorkspace(document))
         this.lastDocument = document
         this.autosave = true
-        this.name = 'Sessão recuperada'
+        this.name = t('workspaceStore.recoveredName')
       }
     } catch (error) {
-      this.error = 'Falha ao restaurar a cópia automática. ' + shortError(error)
+      this.error = t('workspaceStore.restoreError', { message: shortError(error) })
     } finally {
       this.working = false
     }
@@ -108,7 +109,7 @@ export class WorkspaceStore {
       this.error = ''
       return true
     } catch (error) {
-      this.error = 'Falha no salvamento automático. ' + shortError(error)
+      this.error = t('workspaceStore.autosaveError', { message: shortError(error) })
       return false
     }
   }

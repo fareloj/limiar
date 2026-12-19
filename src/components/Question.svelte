@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import { ArrowDown, ArrowUp, ChevronDown, Copy, Ellipsis, Trash2 } from '@lucide/svelte'
   import { clone, invalidPrompt, nextId, type Prompt } from '../lib/decision'
+  import { t } from '../lib/i18n'
   import type { Notebook } from '../lib/studio.svelte'
   import Criteria from './Criteria.svelte'
   import Menu from './Menu.svelte'
@@ -28,17 +29,19 @@
   const issue = $derived(
     book.invalid
       ? invalidPrompt(prompt) ||
-          (questions.some((p, i) => i !== index && p.id === prompt.id) ? 'Esse ID já está em uso.' : '')
+          (questions.some((p, i) => i !== index && p.id === prompt.id)
+            ? t('question.idInUse')
+            : '')
       : '',
   )
   const count = $derived(
     prompt.type === 'choice'
-      ? prompt.options.length + ' alternativas'
+      ? t('question.choiceCount', { count: prompt.options.length })
       : prompt.type === 'score'
-        ? prompt.levels.length + ' níveis'
+        ? t('question.scoreCount', { count: prompt.levels.length })
         : prompt.no || prompt.yes
-          ? 'Critérios'
-          : 'Definir critérios',
+          ? t('question.criteriaSet')
+          : t('question.criteriaUnset'),
   )
   function duplicate() {
     const next = clone(prompt)
@@ -51,16 +54,16 @@
   }
 </script>
 
-<article class="question" class:has-error={!!issue} aria-label={'Pergunta ' + (index + 1)}>
+<article class="question" class:has-error={!!issue} aria-label={t('question.aria', { index: index + 1 })}>
   <div class="row">
     <QuestionKind bind:type={prompt.type} {index} />
     <input
       class="identifier"
       spellcheck="false"
       maxlength="64"
-      aria-label={'ID da pergunta ' + (index + 1)}
-      title="Editar ID da pergunta"
-      placeholder="ID"
+      aria-label={t('question.idAria', { index: index + 1 })}
+      title={t('question.idTitle')}
+      placeholder={t('question.idPlaceholder')}
       bind:value={prompt.id}
       aria-invalid={!!issue}
       aria-describedby={issue ? errorId : undefined}
@@ -73,7 +76,11 @@
     >
       {count}<ChevronDown size={13} class={expanded ? 'rotated' : ''} />
     </button>
-    <Menu styleClass="icon mini" label={'Opções da pergunta ' + (index + 1)} align="end">
+    <Menu
+      styleClass="icon mini"
+      label={t('question.optionsAria', { index: index + 1 })}
+      align="end"
+    >
       {#snippet trigger()}<Ellipsis size={20} />{/snippet}
       {#snippet children(close)}
         <button
@@ -83,7 +90,7 @@
             duplicate()
           }}
         >
-          <Copy size={16} />Duplicar pergunta
+          <Copy size={16} />{t('question.duplicate')}
         </button>
         <button
           disabled={index === 0}
@@ -92,7 +99,7 @@
             move(-1)
           }}
         >
-          <ArrowUp size={16} />Mover para cima
+          <ArrowUp size={16} />{t('question.moveUp')}
         </button>
         <button
           disabled={index === questions.length - 1}
@@ -101,7 +108,7 @@
             move(1)
           }}
         >
-          <ArrowDown size={16} />Mover para baixo
+          <ArrowDown size={16} />{t('question.moveDown')}
         </button>
         <hr />
         <button
@@ -111,7 +118,7 @@
             questions.splice(index, 1)
           }}
         >
-          <Trash2 size={16} />Remover pergunta
+          <Trash2 size={16} />{t('question.remove')}
         </button>
       {/snippet}
     </Menu>
@@ -120,10 +127,10 @@
     rows="1"
     class="instruction"
     bind:value={prompt.instructions}
-    aria-label={'Instrução da pergunta ' + (index + 1)}
+    aria-label={t('question.instructionAria', { index: index + 1 })}
     aria-invalid={!!issue}
     aria-describedby={issue ? errorId : undefined}
-    placeholder="O que você quer avaliar?"></textarea>
+    placeholder={t('question.instructionPlaceholder')}></textarea>
   {#if expanded}<div id={bodyId}><Criteria {prompt} /></div>{/if}
   {#if issue}<p class="error" id={errorId} role="alert">{issue}</p>{/if}
 </article>

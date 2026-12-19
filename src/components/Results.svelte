@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Braces, ChartNoAxesColumn, ChevronDown, Clock3, History, ScanText } from '@lucide/svelte'
-  import { duration, kinds, time, tokens } from '../lib/decision'
+  import { duration, kinds, percent, time, tokens } from '../lib/decision'
+  import { formatNumber, t } from '../lib/i18n'
   import type { Studio } from '../lib/studio.svelte'
   import { decisionModels } from '../lib/models'
   import AnswerGraphic from './AnswerGraphic.svelte'
@@ -27,15 +28,15 @@
 <section
   class="pane results"
   bind:this={container}
-  aria-label="Resultados"
+  aria-label={t('results.aria')}
   aria-busy={studio.waiting}
   data-sample={run?.sample || undefined}
 >
   <div class="row pane-head">
-    <h2>Resultados</h2>
-    <div class="segmented end" role="group" aria-label="Formato de resultado">
+    <h2>{t('results.aria')}</h2>
+    <div class="segmented end" role="group" aria-label={t('results.formatGroup')}>
       <button aria-pressed={mode === 'visual'} onclick={() => (mode = 'visual')}>
-        <ChartNoAxesColumn size={16} />Visual
+        <ChartNoAxesColumn size={16} />{t('results.visual')}
       </button>
       <button aria-pressed={mode === 'json'} onclick={() => (mode = 'json')}>
         <Braces size={15} />JSON
@@ -57,14 +58,16 @@
     {#if run}
       <div class="row run-meta">
         {#if run.sample}
-          <span class="example" title="Dados de exemplo. Execute para obter dados reais do Go.">
-            Demo · dados simulados
+          <span class="example" title={t('results.demoTitle')}>
+            {t('results.demo')}
           </span>
         {:else}
-          <Menu label="Histórico de execuções" styleClass="plain history">
-            {#snippet trigger()}<History size={15} />Execução {run.seq}<ChevronDown size={14} />{/snippet}
+          <Menu label={t('results.historyLabel')} styleClass="plain history">
+            {#snippet trigger()}<History size={15} />{t('results.run', { seq: run.seq })}<ChevronDown
+                size={14}
+              />{/snippet}
             {#snippet children(close)}
-              <span class="menu-description">Nesta sessão · últimas 30</span>
+              <span class="menu-description">{t('results.historyDescription')}</span>
               {#each [...book.history].reverse() as h}
                 <button
                   class:chosen={h.seq === run.seq}
@@ -73,7 +76,7 @@
                     book.inspected = h.seq
                   }}
                 >
-                  Execução {h.seq}<span class="end secondary">{time(h.at)}</span>
+                  {t('results.run', { seq: h.seq })}<span class="end secondary">{time(h.at)}</span>
                 </button>
               {/each}
             {/snippet}
@@ -84,13 +87,15 @@
               ·
             </span>{/if}
           <Clock3 size={15} />{duration(run.durationMs)}
-          {#if tokens(run) !== undefined}<span class="separator">·</span><span title="Tokens de entrada">
-              {tokens(run)?.toLocaleString('pt-BR')} tokens
+          {#if tokens(run) !== undefined}<span class="separator">·</span><span
+              title={t('results.tokensTitle')}
+            >
+              {formatNumber(tokens(run)!)} tokens
             </span>{/if}
         </div>
       </div>
       {#if book.changed}
-        <p class="stale">O cenário ou o modelo mudou. Estes resultados são da execução {run.seq}.</p>
+        <p class="stale">{t('results.stale', { seq: run.seq })}</p>
       {/if}
     {/if}
     {#if mode === 'json'}
@@ -106,16 +111,13 @@
                 <code class="truncate" title={q.instructions}>{id}</code>
                 {#if a && a.type !== 'refusal' && a.confidence !== undefined}
                   <span class="end confidence">
-                    Confiança de {a.confidence.toLocaleString('pt-BR', {
-                      style: 'percent',
-                      maximumFractionDigits: 2,
-                    })}
+                    {t('results.confidence', { value: percent(a.confidence) })}
                   </span>
                 {/if}
               </div>
               {#if book.changed}<p class="previous">{q.instructions}</p>{/if}
               {#if a}<AnswerGraphic question={q} answer={a} />{:else}<p class="hint">
-                  Sem resposta para esta pergunta.
+                  {t('results.noAnswer')}
                 </p>{/if}
             </article>
           {/each}
@@ -133,9 +135,9 @@
             />
           {/each}
         </svg>
-        <h3>Pronto para avaliar</h3>
-        <p>Execute o cenário para ver as decisões, as probabilidades e o tempo de resposta.</p>
-        <button class="plain" onclick={() => (mode = 'json')}><ScanText size={16} />Conferir JSON</button>
+        <h3>{t('results.ready')}</h3>
+        <p>{t('results.readyHint')}</p>
+        <button class="plain" onclick={() => (mode = 'json')}><ScanText size={16} />{t('results.inspectJson')}</button>
       </div>
     {/if}
   {/if}

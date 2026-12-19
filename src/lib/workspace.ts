@@ -14,6 +14,7 @@ import {
 import { isDecisionModel, type DecisionModel } from './models'
 import { readBenchState, type BenchState } from './bench'
 import { readEmbeddingDraft, type EmbeddingDraft } from './embedding'
+import { t } from './i18n'
 
 export type TextTurn = TextReply & { question: string; model: TextModel }
 export type WorkspaceBook = {
@@ -45,7 +46,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function assert(condition: unknown): asserts condition {
-  if (!condition) throw Error('O workspace contém dados inválidos.')
+  if (!condition) throw Error(t('workspace.error.invalidData'))
 }
 
 const fileTypes: ReadonlySet<string> = new Set(['image', 'audio', 'video', 'document'])
@@ -68,7 +69,7 @@ export function encodeWorkspace(workspace: Workspace) {
   const document =
     '{"format":"limiar.workspace","version":1,"data":' + content + ',"blobs":' + JSON.stringify(blobs) + '}'
   if (new TextEncoder().encode(document).length > MAX_WORKSPACE_BYTES)
-    throw Error('O workspace excede 64 MiB.')
+    throw Error(t('workspace.error.tooLarge'))
   return document
 }
 
@@ -230,10 +231,15 @@ function readBook(value: unknown): WorkspaceBook {
 
 export function decodeWorkspace(document: string): Workspace {
   if (new TextEncoder().encode(document).length > MAX_WORKSPACE_BYTES)
-    throw Error('O workspace excede 64 MiB.')
-  const root: unknown = JSON.parse(document)
+    throw Error(t('workspace.error.tooLarge'))
+  let root: unknown
+  try {
+    root = JSON.parse(document)
+  } catch {
+    throw Error(t('workspace.error.invalidJson'))
+  }
   if (!isRecord(root) || root.format !== 'limiar.workspace' || root.version !== 1)
-    throw Error('Formato ou versão de workspace não reconhecido.')
+    throw Error(t('workspace.error.format'))
   assert(Array.isArray(root.blobs) && root.blobs.every(string) && isRecord(root.data))
   const blobs = root.blobs
   // A árvore vinda do JSON só contém dados. Referências recuperam bytes já presentes no arquivo.

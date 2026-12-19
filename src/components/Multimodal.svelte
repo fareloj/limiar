@@ -13,13 +13,15 @@
     X,
   } from '@lucide/svelte'
   import { duration, percent, verdict, type Answer, type Question } from '../lib/decision'
+  import { t } from '../lib/i18n'
   import { matchesExpected, mediaCases, type Expected } from '../lib/multimodal'
   import type { Studio } from '../lib/studio.svelte'
   import Inspector from './Inspector.svelte'
 
   let { studio }: { studio: Studio } = $props()
   let selection = $state('imagem')
-  const test = $derived(mediaCases.find((item) => item.id === selection) ?? mediaCases[0])
+  const cases = $derived(mediaCases())
+  const test = $derived(cases.find((item) => item.id === selection) ?? cases[0])
   const report = $derived(studio.mediaReports[test.id])
   const source = $derived(
     report && 'output' in report
@@ -35,15 +37,16 @@
   const titleOf = (expected: Expected, question: Question | undefined) =>
     typeof expected === 'boolean'
       ? expected
-        ? 'Sim'
-        : 'Não'
+        ? t('common.yes')
+        : t('common.no')
       : typeof expected === 'number' && question?.type === 'score'
         ? expected + ' · ' + question.criteria[expected]
         : String(expected)
 
   function answerText(answer: Answer | undefined, question: Question | undefined): string {
-    if (!answer) return 'Aguardando execução'
-    if (answer.type === 'noul') return verdict(answer) + ' · ' + percent(answer.noul) + ' em Sim'
+    if (!answer) return t('multimodal.awaiting')
+    if (answer.type === 'noul')
+      return t('multimodal.noulValue', { verdict: verdict(answer), value: percent(answer.noul) })
     if (answer.type === 'choice')
       return (
         answer.choice +
@@ -53,20 +56,25 @@
       )
     if (answer.type === 'score' && question?.type === 'score') {
       const best = Object.entries(answer.probabilities).sort((a, b) => b[1] - a[1])[0]
-      if (best) return best[0] + ' · ' + question.criteria[Number(best[0])] + ' · média ' + verdict(answer)
+      if (best)
+        return t('multimodal.scoreAnswer', {
+          level: best[0],
+          label: question.criteria[Number(best[0])],
+          average: verdict(answer),
+        })
     }
     return verdict(answer)
   }
 </script>
 
 <div class="workspace media-workspace">
-  <aside class="pane media-list" aria-label="Casos multimodais">
+  <aside class="pane media-list" aria-label={t('multimodal.casesAria')}>
     <div class="row pane-head">
-      <h2>Casos de teste</h2>
-      <span class="hint end">5 casos</span>
+      <h2>{t('multimodal.casesTitle')}</h2>
+      <span class="hint end">{t('multimodal.casesCount', { count: cases.length })}</span>
     </div>
     <div class="media-cases">
-      {#each mediaCases as item}
+      {#each cases as item}
         {@const Icon = icons[item.id as keyof typeof icons]}
         {@const result = studio.mediaReports[item.id]}
         {@const hits =
@@ -85,9 +93,9 @@
             <strong>{item.title}</strong><small>{item.files.map((file) => file.label).join(' + ')}</small>
           </span>
           <span class="case-status">
-            {#if studio.mediaActive === item.id}Em curso
+            {#if studio.mediaActive === item.id}{t('multimodal.running')}
             {:else if hits !== undefined}{hits}/{Object.keys(item.expected).length}
-            {:else if result && 'error' in result}Falhou
+            {:else if result && 'error' in result}{t('multimodal.failed')}
             {/if}
           </span>
         </button>
@@ -95,52 +103,52 @@
     </div>
     {#if studio.waiting}
       <button class="button suite-button" onclick={() => studio.stop()}>
-        <Square size={15} />Parar testes
+        <Square size={15} />{t('multimodal.stop')}
       </button>
     {:else}
       <button
         class="primary suite-button"
         disabled={studio.busy || studio.checking}
-        onclick={() => studio.runMedia(mediaCases)}
+        onclick={() => studio.runMedia(cases)}
       >
-        <Play size={16} />Executar os 5 casos
+        <Play size={16} />{t('multimodal.runAll', { count: cases.length })}
       </button>
     {/if}
-    <p class="hint">Cada caso usa uma chamada ao Go.</p>
+    <p class="hint">{t('multimodal.eachHint')}</p>
     {#if studio.waiting}<p class="hint suite-progress" role="status">{studio.progress}</p>{/if}
   </aside>
-  <section class="pane media-evaluation" aria-label="Avaliação multimodal">
+  <section class="pane media-evaluation" aria-label={t('multimodal.evalAria')}>
     <div class="row media-title">
       <div>
         <h2>{test.title}</h2>
         <p class="hint">{test.note}</p>
       </div>
       <button class="button end" disabled={studio.busy} onclick={() => studio.openMediaCase(test)}>
-        <ArrowUpRight size={16} />Abrir no editor
+        <ArrowUpRight size={16} />{t('multimodal.openEditor')}
       </button>
       <button
         class="primary"
         disabled={studio.busy || studio.checking}
         onclick={() => studio.runMedia([test])}
       >
-        <Play size={15} />Executar caso
+        <Play size={15} />{t('multimodal.runCase')}
       </button>
     </div>
     <div class="media-examples" class:multiple={test.files.length > 1}>
       {#each test.files as file (file.name)}
         <figure class="fixture">
           {#if file.mime === 'image/png'}
-            <img src={file.url} alt="Triângulo laranja ao centro do quadro." />
+            <img src={file.url} alt={t('multimodal.imageAlt')} />
           {:else if file.mime === 'audio/wav'}
             <!-- svelte-ignore a11y_media_has_caption (A transcrição está disponível logo abaixo do player.) -->
             <audio
               controls
               src={file.url}
               preload="metadata"
-              aria-label="Áudio de teste com o código de acesso"
+              aria-label={t('multimodal.audioAria')}
             ></audio>
             <details class="fixture-transcript">
-              <summary>Transcrição</summary>
+              <summary>{t('multimodal.transcript')}</summary>
               <p lang="en">Access code seven two. I repeat, seven two.</p>
             </details>
           {:else if file.mime === 'video/mp4'}
@@ -150,17 +158,24 @@
               playsinline
               src={file.url}
               preload="metadata"
-              aria-label="Vídeo sem áudio com um quadrado em movimento"
+              aria-label={t('multimodal.videoAria')}
             ></video>
           {:else}
             <div class="fixture-document">
-              <FileText size={28} /><span>Laudo de inspeção</span><span class="hint">1 página · PDF</span>
+              <FileText size={28} /><span>{t('multimodal.pdfLabel')}</span><span class="hint"
+                >{t('multimodal.pdfMeta')}</span
+              >
             </div>
           {/if}
           <figcaption class="row">
             <span>{file.name}</span>
-            <a class="plain end" href={file.url} download={file.name} aria-label={'Baixar ' + file.name}>
-              <ArrowDownToLine size={16} />Baixar
+            <a
+              class="plain end"
+              href={file.url}
+              download={file.name}
+              aria-label={t('multimodal.downloadAria', { name: file.name })}
+            >
+              <ArrowDownToLine size={16} />{t('multimodal.download')}
             </a>
           </figcaption>
         </figure>
@@ -168,7 +183,7 @@
     </div>
     {#if report && 'error' in report}<p class="error" role="alert">{report.error}</p>{/if}
     <div class="row fixture-results-title">
-      <h3>Verificação</h3>
+      <h3>{t('multimodal.verification')}</h3>
       {#if source}<span class="hint end">{duration(source.durationMs)}</span>{/if}
     </div>
     <div class="fixture-checks">
@@ -178,12 +193,14 @@
         {@const match = matchesExpected(answer, expected)}
         <div class="fixture-check">
           <strong>{question.instructions}</strong>
-          <span class="hint">Esperado · {titleOf(expected, question)}</span>
+          <span class="hint">{t('multimodal.expected', { value: titleOf(expected, question) })}</span>
           <div class="row fixture-verdict">
             <span>{answerText(answer, question)}</span>
             {#if answer}
               <span class:success={match} class:danger={!match} class="row end">
-                {#if match}<Check size={16} />Confere{:else}<X size={16} />Divergiu{/if}
+                {#if match}<Check size={16} />{t('multimodal.match')}{:else}<X size={16} />{t(
+                    'multimodal.differs',
+                  )}{/if}
               </span>
             {/if}
           </div>
@@ -192,7 +209,7 @@
     </div>
     {#if source}
       <details class="game-json fixture-json">
-        <summary>Inspecionar execução</summary><Inspector run={source} />
+        <summary>{t('multimodal.inspectRun')}</summary><Inspector run={source} />
       </details>
     {/if}
   </section>

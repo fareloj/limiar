@@ -1,6 +1,7 @@
 <script lang="ts">
   import { BookOpen, Clock3, Layers3, SlidersHorizontal, Sparkles } from '@lucide/svelte'
   import { embeddingModels } from '../lib/embedding'
+  import { formatNumber, intlLocale, t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
   import {
     AA_INDEX_VERSION,
@@ -21,7 +22,9 @@
     llmDocs.filter((item) => item.aaIndex !== null).sort((a, b) => (b.aaIndex ?? 0) - (a.aaIndex ?? 0)),
   )
   const unscoredLlms = $derived(
-    llmDocs.filter((item) => item.aaIndex === null).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+    llmDocs
+      .filter((item) => item.aaIndex === null)
+      .sort((a, b) => a.name.localeCompare(b.name, intlLocale())),
   )
   const orderedEmbeddings = $derived([...embeddingDocs].sort((a, b) => a.qualityRank - b.qualityRank))
   const orderedDecisions = $derived(
@@ -31,9 +34,9 @@
   )
 
   const decimal = (value: number) =>
-    value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const price = (value: number) =>
-    value.toLocaleString('pt-BR', {
+    formatNumber(value, {
       style: 'currency',
       currency: 'USD',
       minimumFractionDigits: 2,
@@ -41,29 +44,27 @@
     })
   const context = (tokens: number) =>
     tokens >= 1_000_000
-      ? (tokens / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi'
-      : (tokens / 1_000).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil'
+      ? formatNumber(tokens / 1_000_000, { maximumFractionDigits: 2 }) + t('docs.million')
+      : formatNumber(tokens / 1_000, { maximumFractionDigits: 0 }) + t('docs.thousand')
 </script>
 
-<section class="single-pane docs-page" aria-label="Documentação de modelos">
+<section class="single-pane docs-page" aria-label={t('docs.region')}>
   <header class="docs-head">
-    <span class="docs-eyebrow">Referência do laboratório</span>
-    <h2>Modelos do Limiar</h2>
+    <span class="docs-eyebrow">{t('docs.eyebrow')}</span>
+    <h2>{t('docs.title')}</h2>
     <p class="hint">
-      Cards de todos os modelos disponíveis via OpenCode Go. Use esta página para comparar os LLMs da
-      Conversa, os modelos de embedding e os modelos de decisão antes de escolher.
+      {t('docs.intro')}
     </p>
-    <p class="docs-updated">Atualizado em {docsUpdatedAt}</p>
+    <p class="docs-updated">{t('docs.updatedAt', { date: docsUpdatedAt() })}</p>
   </header>
 
   <section class="docs-section" aria-labelledby="docs-llms-title">
     <div class="row docs-section-head">
       <h3 id="docs-llms-title"><Sparkles size={19} />LLMs</h3>
-      <span class="docs-source">Artificial Analysis Intelligence Index {AA_INDEX_VERSION}</span>
+      <span class="docs-source">{t('docs.aaIndex', { version: AA_INDEX_VERSION })}</span>
     </div>
     <p class="hint">
-      Modelos de texto da Conversa LLM ordenados pelo índice de inteligência do Artificial Analysis;
-      maior é melhor. A variante avaliada pelo AA aparece em cada card.
+      {t('docs.llmsHint')}
     </p>
     <div class="docs-cards">
       {#each scoredLlms as item, index (item.model)}
@@ -78,18 +79,19 @@
           </div>
           <div class="docs-metric">
             <strong>{decimal(item.aaIndex ?? 0)}</strong>
-            <span>AA Intelligence Index {AA_INDEX_VERSION}</span>
+            <span>{t('docs.aaIndex', { version: AA_INDEX_VERSION })}</span>
           </div>
           <small class="docs-foot">
-            {item.protocol} · via OpenCode Go{#if item.aaVariant} · variante AA: {item.aaVariant}{/if}
+            {t('docs.footProtocol', { protocol: item.protocol })}{#if item.aaVariant}{' '}
+              · {t('docs.aaVariant', { variant: item.aaVariant })}{/if}
           </small>
         </article>
       {/each}
     </div>
     {#if unscoredLlms.length}
       <div class="docs-unscored-head">
-        <h4>Sem nota no AA Intelligence Index {AA_INDEX_VERSION}</h4>
-        <span class="hint">não aparecem com Intelligence Index no leaderboard consultado</span>
+        <h4>{t('docs.unscoredTitle', { version: AA_INDEX_VERSION })}</h4>
+        <span class="hint">{t('docs.unscoredHint')}</span>
       </div>
       <div class="docs-cards">
         {#each unscoredLlms as item (item.model)}
@@ -103,25 +105,25 @@
               <p class="hint">{item.description}</p>
             </div>
             <div class="docs-metric docs-metric-empty">
-              <strong>Sem nota</strong><span>AA Intelligence Index {AA_INDEX_VERSION}</span>
+              <strong>{t('docs.noScore')}</strong><span>{t('docs.aaIndex', { version: AA_INDEX_VERSION })}</span>
             </div>
-            <small class="docs-foot">{item.protocol} · via OpenCode Go</small>
+            <small class="docs-foot">{t('docs.footProtocol', { protocol: item.protocol })}</small>
           </article>
         {/each}
       </div>
     {/if}
     <p class="docs-note">
-      Fonte: <code>{AA_LEADERBOARD_URL}</code> · consultado em {docsUpdatedAt}. O índice pode variar
-      conforme a variante e o esforço de raciocínio avaliados pelo Artificial Analysis.
+      {t('docs.sourcePrefix')} <code>{AA_LEADERBOARD_URL}</code>
+      {t('docs.sourceSuffix', { date: docsUpdatedAt() })}
     </p>
   </section>
 
   <section class="docs-section" aria-labelledby="docs-embeddings-title">
     <div class="row docs-section-head">
       <h3 id="docs-embeddings-title"><Layers3 size={19} />Embeddings</h3>
-      <span class="docs-source">Melhor → pior</span>
+      <span class="docs-source">{t('docs.bestToWorst')}</span>
     </div>
-    <p class="hint">{embeddingQualityNote}</p>
+    <p class="hint">{embeddingQualityNote()}</p>
     <div class="docs-cards">
       {#each orderedEmbeddings as item (item.model)}
         <article class="model-card docs-card" data-model={item.model}>
@@ -134,10 +136,10 @@
             <p class="hint">{item.summary}</p>
           </div>
           <div class="docs-metric">
-            <strong>#{item.qualityRank}</strong><span>ordem de qualidade</span>
+            <strong>#{item.qualityRank}</strong><span>{t('docs.embeddingRankLabel')}</span>
           </div>
           <small class="docs-foot">
-            {item.dimensions} · {price(item.pricePerMillion)} / 1M tokens de entrada
+            {t('docs.embeddingFoot', { dimensions: item.dimensions, price: price(item.pricePerMillion) })}
           </small>
         </article>
       {/each}
@@ -146,20 +148,20 @@
 
   <section class="docs-section" aria-labelledby="docs-decisions-title">
     <div class="row docs-section-head docs-decisions-head">
-      <h3 id="docs-decisions-title"><SlidersHorizontal size={19} />Decisão</h3>
-      <div class="segmented end" role="group" aria-label="Ordenar modelos de decisão">
+      <h3 id="docs-decisions-title"><SlidersHorizontal size={19} />{t('docs.decisions')}</h3>
+      <div class="segmented end" role="group" aria-label={t('docs.sortDecisionsAria')}>
         <button aria-pressed={decisionSort === 'quality'} onclick={() => (decisionSort = 'quality')}>
-          Melhor → pior
+          {t('docs.bestToWorst')}
         </button>
         <button aria-pressed={decisionSort === 'latency'} onclick={() => (decisionSort = 'latency')}>
-          Mais rápido → mais lento
+          {t('docs.fastest')}
         </button>
       </div>
     </div>
-    <p class="hint">{decisionQualityNote}</p>
+    <p class="hint">{decisionQualityNote()}</p>
     <p class="docs-latency-note">
-      <Clock3 size={14} /> Latência: mediana de 3 chamadas de amostra via OpenCode Go em
-      {decisionLatency.measuredAt} — não é um SLA oficial. {decisionLatency.method}
+      <Clock3 size={14} /> {t('docs.latencyLead')}
+      {decisionLatency.measuredAt} {t('docs.latencyNotSla')} {decisionLatency.method}
     </p>
     <div class="docs-cards">
       {#each orderedDecisions as item (item.model)}
@@ -167,7 +169,8 @@
           decisionSort === 'quality' ? item.qualityRank : decisionLatencyRanks[item.model]}
         <article class="model-card docs-card" data-model={item.model}>
           <div class="row docs-card-top">
-            <span class="docs-rank">#{rank}</span><span class="docs-kind">Decisão</span>
+            <span class="docs-rank">#{rank}</span
+            ><span class="docs-kind">{t('docs.kindDecision')}</span>
             <code class="end">{item.model}</code>
           </div>
           <div class="docs-card-title">
@@ -176,36 +179,38 @@
           </div>
           <div class="docs-metric-pair">
             <div class="docs-metric">
-              <strong>#{item.qualityRank}</strong><span>qualidade</span>
+              <strong>#{item.qualityRank}</strong><span>{t('docs.qualityLabel')}</span>
             </div>
             <div class="docs-metric">
-              <strong>{item.latencyMs.toLocaleString('pt-BR')} ms</strong>
-              <span>latência · #{decisionLatencyRanks[item.model]}</span>
+              <strong>{formatNumber(item.latencyMs)} ms</strong>
+              <span>{t('docs.latencyRank', { rank: decisionLatencyRanks[item.model] })}</span>
             </div>
           </div>
           <small class="docs-foot">
-            {decisionModels[item.model].input} · contexto {context(decisionModels[item.model].context)} de
-            tokens
+            {t('docs.decisionFoot', {
+              input: decisionModels[item.model].input,
+              context: context(decisionModels[item.model].context),
+            })}
           </small>
         </article>
       {/each}
     </div>
     <details class="docs-method">
-      <summary>Como a latência foi medida</summary>
+      <summary>{t('docs.methodSummary')}</summary>
       <p class="hint">{decisionLatency.method}</p>
       <ul>
         {#each decisionDocs as item (item.model)}
           <li>
-            <code>{item.model}</code>: amostras
-            {decisionLatency.samplesMs[item.model].join(', ')} ms · mediana {item.latencyMs} ms
+            <code>{item.model}</code>: {t('docs.samples', {
+              samples: decisionLatency.samplesMs[item.model].join(', '),
+              median: item.latencyMs,
+            })}
           </li>
         {/each}
       </ul>
     </details>
     <p class="docs-note">
-      <BookOpen size={14} /> A ordem de qualidade dos modelos de decisão é uma recomendação do Limiar
-      baseada em capacidades e contexto; o OpenCode Go não publica benchmark de qualidade para eles.
-      Para embeddings, a ordem também é qualitativa.
+      <BookOpen size={14} /> {t('docs.bottomNote')}
     </p>
   </section>
 </section>

@@ -31,7 +31,9 @@ export async function openDesktop(
     let pending: ((err: string) => void) | null = null
     let active = ''
     let sequence = 0
+    let locale = 'pt-BR'
     const textSessions: string[] = []
+    const localeCalls: string[] = []
     const assistant: AssistantBridge = {
       reply: '',
       prompts: [],
@@ -43,6 +45,7 @@ export async function openDesktop(
     Object.assign(window, {
       isTauri: true,
       testTextSessions: textSessions,
+      testLocaleCalls: localeCalls,
       testAssistant: assistant,
       __TAURI_INTERNALS__: {
         async invoke(
@@ -57,8 +60,14 @@ export async function openDesktop(
             input: string[]
             dimensions: number | null
             document: string
+            locale?: string
           },
         ) {
+          if (cmd === 'set_locale') {
+            locale = args.locale ?? 'pt-BR'
+            localeCalls.push(locale)
+            return
+          }
           if (cmd === 'credential_status') return source
           if (cmd === 'set_key') {
             source = args.key ? 'session' : null
@@ -87,12 +96,18 @@ export async function openDesktop(
             return document ? { name: 'teste.limiar.json', document } : null
           }
           if (cmd === 'cancel_decision') {
-            if (args.requestId === active && pending) pending('Execução interrompida.')
+            if (args.requestId === active && pending)
+              pending(locale === 'en' ? 'Run interrupted.' : 'Execução interrompida.')
             return
           }
           if (cmd === 'generate_text') {
             textSessions.push(args.sessionId)
-            if (mode === 'unauthorized') throw Error('HTTP 401 · Chave inválida ou expirada.')
+            if (mode === 'unauthorized')
+              throw Error(
+                locale === 'en'
+                  ? 'HTTP 401 · Invalid or expired key. Update your OpenCode Go key.'
+                  : 'HTTP 401 · Chave inválida ou expirada.',
+              )
             if (mode === 'slow') {
               active = args.requestId
               return new Promise((_resolve, reject) => (pending = reject))
@@ -104,9 +119,9 @@ export async function openDesktop(
             return {
               text:
                 args.model +
-                ' recebeu ' +
+                (locale === 'en' ? ' received ' : ' recebeu ') +
                 args.messages.length +
-                ' mensagens. ' +
+                (locale === 'en' ? ' messages. ' : ' mensagens. ') +
                 args.messages.at(-1)?.content,
               durationMs: 480,
               usage: { completion_tokens: 12 },
@@ -142,7 +157,12 @@ export async function openDesktop(
           if (cmd === 'preview_go') return { model, state: input, questions }
           if (cmd !== 'decide') throw Error('Comando inesperado')
           assistant.decisions.push(args.payload)
-          if (mode === 'unauthorized') throw Error('HTTP 401 · Chave inválida ou expirada.')
+          if (mode === 'unauthorized')
+            throw Error(
+              locale === 'en'
+                ? 'HTTP 401 · Invalid or expired key. Update your OpenCode Go key.'
+                : 'HTTP 401 · Chave inválida ou expirada.',
+            )
           if (mode === 'slow' || sequence === assistant.pauseAfter) {
             active = args.requestId
             return new Promise((_resolve, reject) => (pending = reject))
@@ -150,7 +170,14 @@ export async function openDesktop(
           sequence++
           const answers = Object.fromEntries(
             Object.entries(questions).map(([id, q]) => {
-              if (mode === 'refusal') return [id, { type: 'refusal', message: 'Entrada sem decisão.' }]
+              if (mode === 'refusal')
+                return [
+                  id,
+                  {
+                    type: 'refusal',
+                    message: locale === 'en' ? 'No decision from input.' : 'Entrada sem decisão.',
+                  },
+                ]
               if (q.type === 'noul') {
                 if (typeof input !== 'string') {
                   return [id, { type: 'noul', noul: id === 'musica' || id === 'aprovado' ? 0.03 : 0.97 }]
@@ -188,7 +215,9 @@ export async function openDesktop(
     })
   }, behavior)
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Executar', exact: true })).toBeEnabled()
+  await expect(
+    page.getByRole('button', { name: /^(Executar|Run)$/ }).first(),
+  ).toBeEnabled()
   await page.evaluate(() => document.fonts.ready.then(() => true))
 }
 export const button = (page: Page, name: string | RegExp) =>

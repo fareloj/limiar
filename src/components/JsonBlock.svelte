@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Copy, Check } from '@lucide/svelte'
   import { pretty } from '../lib/decision'
+  import { t } from '../lib/i18n'
 
   let { value, label = 'JSON' }: { value: unknown; label?: string } = $props()
   let copied = $state(false)
@@ -34,11 +35,15 @@
 
 <div class="json-view">
   <div class="row json-label">
-    <span>{label}</span><button class="plain end" onclick={copy} aria-label={'Copiar ' + label}>
-      {#if copied}<Check size={15} />Copiado{:else}<Copy size={15} />Copiar{/if}
+    <span>{label}</span><button
+      class="plain end"
+      onclick={copy}
+      aria-label={t('json.copyAria', { label })}
+    >
+      {#if copied}<Check size={15} />{t('common.copied')}{:else}<Copy size={15} />{t('common.copy')}{/if}
     </button>
   </div>
-  {#if failed}<p role="status" class="small">O texto foi selecionado. Use Ctrl+C para copiar.</p>{/if}
+  {#if failed}<p role="status" class="small">{t('json.selectionHint')}</p>{/if}
   <pre bind:this={block} role="region" aria-label={label}><code
       >{#if pieces.length}{#each pieces as piece, i}{#if i % 2 === 0}{piece}{:else}<span
               class={piece.endsWith(':') ? 'prop' : piece.startsWith('"') ? 'string' : 'num'}>{piece}</span

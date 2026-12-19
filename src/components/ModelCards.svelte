@@ -2,6 +2,7 @@
   import { Check, Layers3, MessageSquare, SlidersHorizontal } from '@lucide/svelte'
   import { textModels, type TextModel } from '../lib/api'
   import { embeddingModels, type EmbeddingModel } from '../lib/embedding'
+  import { t } from '../lib/i18n'
   import { decisionModels, type DecisionModel } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
 
@@ -11,20 +12,22 @@
   const remaining = Object.keys(textModels).filter(
     (id) => !featured.some((model) => model === id),
   ) as TextModel[]
-  const descriptions: Partial<Record<TextModel, string>> = {
-    'kimi-k3.1-pro': 'Texto · Chat Completions',
-    'deepseek-v4.1-flash': 'Texto · disponibilidade conforme a região do workspace',
-    'qwen3.8-flash': 'Texto · Messages',
-  }
-  const labels = {
-    decision: 'Modelos de decisão',
-    text: 'Modelos de conversa',
-    embedding: 'Modelos de embedding',
-  } as const
+  const descriptions = $derived<Partial<Record<TextModel, string>>>({
+    'kimi-k3.1-pro': t('modelCards.textFeatured1'),
+    'deepseek-v4.1-flash': t('modelCards.textFeatured2'),
+    'qwen3.8-flash': t('modelCards.textFeatured3'),
+  })
+  const label = $derived(
+    mode === 'decision'
+      ? t('modelCards.decisionGroup')
+      : mode === 'text'
+        ? t('modelCards.textGroup')
+        : t('modelCards.embeddingGroup'),
+  )
 </script>
 
-<p class="hint">Use sua chave do OpenCode Go. A escolha vale para o cenário atual.</p>
-<div class="model-cards" role="group" aria-label={labels[mode]}>
+<p class="hint">{t('modelCards.hint')}</p>
+<div class="model-cards" role="group" aria-label={label}>
   {#if mode === 'decision'}
     {#each Object.entries(decisionModels) as [id, model], i}
       {@const selected = studio.book.decisionModel === id}
@@ -90,7 +93,7 @@
             />{/if}
         </span>
         <code>{id}</code>
-        <small>{descriptions[id] ?? 'Texto · Chat Completions'}</small>
+        <small>{descriptions[id] ?? t('modelCards.textDefault')}</small>
       </button>
     {/each}
   {/if}

@@ -1,3 +1,5 @@
+import { getLocale, t } from './i18n'
+
 export type DecisionMedia = 'image' | 'audio' | 'video' | 'document'
 
 export type DecisionModelInfo = {
@@ -12,48 +14,63 @@ export type DecisionModelInfo = {
 const decisionModelData = {
   'gemini-decision-2': {
     name: 'Gemini Decision 2',
-    input: 'Texto, imagem, áudio, vídeo e PDF',
-    description:
-      'Modelo multimodal do Google para probabilidades calibradas em perguntas de sim ou não, escolha e escala.',
+    get input() {
+      return t('models.decision.gemini2.input')
+    },
+    get description() {
+      return t('models.decision.gemini2.description')
+    },
     media: ['image', 'audio', 'video', 'document'],
     context: 262144,
   },
   'gemini-decision-1': {
     name: 'Gemini Decision 1',
-    input: 'Texto, imagem, áudio, vídeo e PDF',
-    description:
-      'Primeira geração do modelo de decisões do Google, com o mesmo suporte multimodal do Decision 2.',
+    get input() {
+      return t('models.decision.gemini1.input')
+    },
+    get description() {
+      return t('models.decision.gemini1.description')
+    },
     media: ['image', 'audio', 'video', 'document'],
     context: 262144,
   },
   'gpt-6-luna-decision': {
     name: 'GPT-6 Luna Decision',
-    input: 'Texto e imagens (PNG, JPEG, WebP e GIF)',
-    description:
-      'GPT-6 Luna na API de decisões da OpenAI, para perguntas tipadas sobre texto e imagens.',
+    get input() {
+      return t('models.decision.gpt6.input')
+    },
+    get description() {
+      return t('models.decision.gpt6.description')
+    },
     media: ['image'],
     imageMimes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
     context: 1050000,
   },
   'jev-1.16': {
     name: 'Jev 1.16',
-    input: 'Texto e imagens (PNG e JPEG)',
-    description:
-      'Modelo System One da TypeSafe para decisões probabilísticas rápidas sobre texto e imagens.',
+    get input() {
+      return t('models.decision.jev116.input')
+    },
+    get description() {
+      return t('models.decision.jev116.description')
+    },
     media: ['image'],
     imageMimes: ['image/png', 'image/jpeg'],
     context: 64000,
   },
   'jev-1.14': {
     name: 'Jev 1.14',
-    input: 'Texto e imagens (PNG e JPEG)',
-    description:
-      'Versão anterior do Jev para decisões tipadas de baixo custo sobre texto e imagens.',
+    get input() {
+      return t('models.decision.jev114.input')
+    },
+    get description() {
+      return t('models.decision.jev114.description')
+    },
     media: ['image'],
     imageMimes: ['image/png', 'image/jpeg'],
     context: 64000,
   },
-} as const satisfies Record<string, DecisionModelInfo>
+} satisfies Record<string, DecisionModelInfo>
 
 export type DecisionModel = keyof typeof decisionModelData
 export const decisionModels: Record<DecisionModel, DecisionModelInfo> = decisionModelData
@@ -63,12 +80,12 @@ export function isDecisionModel(value: unknown): value is DecisionModel {
   return typeof value === 'string' && Object.hasOwn(decisionModels, value)
 }
 
-const mediaLabels: Record<DecisionMedia, string> = {
-  image: 'imagens',
-  audio: 'áudio',
-  video: 'vídeo',
-  document: 'PDFs',
-}
+const mediaLabelKeys = {
+  image: 'models.media.image',
+  audio: 'models.media.audio',
+  video: 'models.media.video',
+  document: 'models.media.document',
+} as const
 
 const imageNames = (mimes: readonly string[]) =>
   mimes.map((mime) =>
@@ -83,24 +100,18 @@ export function decisionMediaError(
   for (const file of files) {
     const type = file.type as DecisionMedia
     if (!info.media.includes(type)) {
-      return (
-        info.name +
-        ' não aceita ' +
-        (mediaLabels[type] ?? 'este tipo de arquivo') +
-        '. Entrada aceita: ' +
-        info.input.toLowerCase() +
-        '.'
-      )
+      const media = Object.hasOwn(mediaLabelKeys, type)
+        ? t(mediaLabelKeys[type])
+        : t('models.media.unknown')
+      const accepted = getLocale() === 'pt-BR' ? info.input.toLowerCase() : info.input
+      return t('models.error.mediaType', { model: info.name, media, accepted })
     }
     if (type === 'image' && info.imageMimes && !info.imageMimes.includes(file.mime_type)) {
-      return (
-        info.name +
-        ' não aceita este formato de imagem (' +
-        file.mime_type +
-        '). Formatos aceitos: ' +
-        imageNames(info.imageMimes).join(', ') +
-        '.'
-      )
+      return t('models.error.imageFormat', {
+        model: info.name,
+        mime: file.mime_type,
+        formats: imageNames(info.imageMimes).join(', '),
+      })
     }
   }
   return undefined

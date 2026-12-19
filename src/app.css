@@ -2160,15 +2160,12 @@ dialog .field-label {
     width: 100%;
   }
   .compare-row .compare-answer:before {
-    content: 'Execução A';
+    content: attr(data-run);
     display: block;
     font-size: 0.8125rem;
     font-weight: 650;
     color: var(--action);
     margin-bottom: 7px;
-  }
-  .compare-row .compare-answer:last-child:before {
-    content: 'Execução B';
   }
   .compare-label {
     display: block;

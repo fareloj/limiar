@@ -1,0 +1,97 @@
+[
+  {
+    "id": "imagem",
+    "title": "Shape and color",
+    "note": "Identify a shape in a synthetic image.",
+    "text": "Look at the central shape in the PNG.",
+    "files": ["triangulo.png"],
+    "questions": {
+      "forma": {
+        "type": "choice",
+        "instructions": "What is the geometric shape of the central figure?",
+        "criteria": {
+          "Triangle": "Three sides",
+          "Square": "Four equal sides",
+          "Circle": "Rounded outline"
+        }
+      },
+      "laranja": { "type": "noul", "instructions": "Is the central shape orange?" }
+    },
+    "expected": { "forma": "Triangle", "laranja": true }
+  },
+  {
+    "id": "audio",
+    "title": "Code in the audio",
+    "note": "Recognize a numeric code in synthesized speech.",
+    "text": "Listen to the English recording and identify the spoken code.",
+    "files": ["codigo.wav"],
+    "questions": {
+      "codigo": {
+        "type": "choice",
+        "instructions": "What are the two digits spoken as a code, in the order they appear?",
+        "criteria": { "72": "seven two", "27": "two seven", "75": "seven five" }
+      },
+      "musica": { "type": "noul", "instructions": "Is there audible music behind the voice?" }
+    },
+    "expected": { "codigo": "72", "musica": false }
+  },
+  {
+    "id": "video",
+    "title": "Direction in the video",
+    "note": "Compare an object's position across the clip.",
+    "text": "Compare where the square is at the start and end of the video.",
+    "files": ["quadrado.mp4"],
+    "questions": {
+      "direcao": {
+        "type": "choice",
+        "instructions": "In which direction does the square move across the screen between the start and end of the video?",
+        "criteria": {
+          "To the right": "From the left toward the right",
+          "To the left": "From the right toward the left",
+          "Stationary": "There is no movement"
+        }
+      },
+      "azul": { "type": "noul", "instructions": "Is the moving square blue?" }
+    },
+    "expected": { "direcao": "To the right", "azul": true }
+  },
+  {
+    "id": "pdf",
+    "title": "PDF report",
+    "note": "Read the batch number and result from a fictional inspection.",
+    "text": "Use only the inspection report in the document.",
+    "files": ["inspecao.pdf"],
+    "questions": {
+      "lote": {
+        "type": "choice",
+        "instructions": "What is the batch identifier reported in the inspection report?",
+        "criteria": { "T19": "", "T91": "", "F19": "" }
+      },
+      "aprovado": { "type": "noul", "instructions": "Does the document indicate approval in the STATUS field?" }
+    },
+    "expected": { "lote": "T19", "aprovado": false }
+  },
+  {
+    "id": "cruzado",
+    "title": "Image and report",
+    "note": "Make a decision combining two attachments.",
+    "text": "A triangular sign together with a report showing STATUS: FAILED means the batch must be blocked. Other combinations release the batch. Use both attachments.",
+    "files": ["triangulo.png", "inspecao.pdf"],
+    "questions": {
+      "bloquear": {
+        "type": "noul",
+        "instructions": "Do both attachments together meet the condition to block the batch?"
+      },
+      "sinais": {
+        "type": "score",
+        "instructions": "Count how many conditions are met: triangular sign and failed report. Use the level matching the count.",
+        "criteria": [
+          "No condition met",
+          "Only one condition met",
+          "Both conditions met"
+        ]
+      }
+    },
+    "expected": { "bloquear": true, "sinais": 2 }
+  }
+]

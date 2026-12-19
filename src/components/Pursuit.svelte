@@ -11,6 +11,7 @@
     RotateCcw,
   } from '@lucide/svelte'
   import { onMount, tick } from 'svelte'
+  import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
   import type { Studio } from '../lib/studio.svelte'
   import {
@@ -45,10 +46,10 @@
     arrowright: 'right',
   }
   const controls = [
-    { id: 'up', letter: 'W', title: 'Cima', icon: ArrowUp },
-    { id: 'left', letter: 'A', title: 'Esquerda', icon: ArrowLeft },
-    { id: 'down', letter: 'S', title: 'Baixo', icon: ArrowDown },
-    { id: 'right', letter: 'D', title: 'Direita', icon: ArrowRight },
+    { id: 'up', letter: 'W', titleKey: 'pursuit.up', icon: ArrowUp },
+    { id: 'left', letter: 'A', titleKey: 'pursuit.left', icon: ArrowLeft },
+    { id: 'down', letter: 'S', titleKey: 'pursuit.down', icon: ArrowDown },
+    { id: 'right', letter: 'D', titleKey: 'pursuit.right', icon: ArrowRight },
   ] as const
   let player = $state(playerStart)
   let enemy = $state(geminiStart)
@@ -64,13 +65,13 @@
   let nextEnemy = 0
   let nextRequest = 0
   const captions = $derived({
-    ready: 'Pronto para a fuga',
-    playing: 'Em jogo',
-    paused: 'Fuga pausada',
-    escaped: 'Você escapou!',
-    caught: modelName + ' alcançou você.',
-    ended: 'O limite de decisões foi atingido.',
-    error: 'Aguardando nova tentativa',
+    ready: t('pursuit.captionReady'),
+    playing: t('pursuit.captionPlaying'),
+    paused: t('pursuit.captionPaused'),
+    escaped: t('pursuit.captionEscaped'),
+    caught: t('pursuit.captionCaught', { model: modelName }),
+    ended: t('pursuit.captionEnded'),
+    error: t('pursuit.captionError'),
   })
 
   function start() {
@@ -127,16 +128,16 @@
     const options = pursuitRoutes(enemy, player, heading, beaconsLeft)
     const payload = gameRequest(
       {
-        mapa: arena,
-        coordenadas: '[x,y], origem no canto superior esquerdo',
-        gemini: coordinates(enemy),
-        jogador: coordinates(player),
-        ultima_direcao_do_jogador: heading ?? 'parado',
-        saida: coordinates(exit),
-        sinais_restantes: beaconsLeft.map(coordinates),
-        turno: total + 1,
+        [t('gamesLib.state.map')]: arena,
+        [t('gamesLib.state.coordinates')]: t('gamesLib.state.coordinatesDescription'),
+        [t('gamesLib.state.gemini')]: coordinates(enemy),
+        [t('gamesLib.state.player')]: coordinates(player),
+        [t('gamesLib.state.lastDirection')]: heading ?? t('gamesLib.state.stopped'),
+        [t('gamesLib.state.exit')]: coordinates(exit),
+        [t('gamesLib.state.remainingSignals')]: beaconsLeft.map(coordinates),
+        [t('gamesLib.state.turn')]: total + 1,
       },
-      'Você controla o perseguidor. Escolha o caminho legal com maior chance de alcançar o jogador ou bloquear sua futura rota até os sinais e a saída. P e G no mapa marcam apenas as posições iniciais.',
+      t('gamesLib.pursuitInstructions'),
       options,
       studio.book.decisionModel,
     )
@@ -225,17 +226,17 @@
   <div class="game-main">
     <div class="game-score row">
       <span class="row">
-        <Crosshair size={17} />Sinais
+        <Crosshair size={17} />{t('pursuit.signals')}
         <strong>{beacons.length - beaconsLeft.length}/{beacons.length}</strong>
       </span>
       <span class="row end">
-        <DoorOpen size={17} />{beaconsLeft.length ? 'Saída trancada' : 'Saída aberta'}
+        <DoorOpen size={17} />{beaconsLeft.length ? t('pursuit.exitLocked') : t('pursuit.exitOpen')}
       </span>
     </div>
     <div class="arena" style:--columns={columns}>
       <button
         class="arena-controls"
-        aria-label="Controles do mapa — use WASD ou as setas"
+        aria-label={t('pursuit.controlsAria')}
         aria-describedby="pursuit-help"
         disabled={phase !== 'playing'}
         bind:this={board}
@@ -263,24 +264,26 @@
     </div>
     <div class="game-actions row">
       {#if phase === 'playing'}
-        <button class="button" onclick={() => finish('paused')}><Pause size={16} />Pausar</button>
+        <button class="button" onclick={() => finish('paused')}
+          ><Pause size={16} />{t('pursuit.pause')}</button
+        >
       {:else if phase === 'paused' || phase === 'error'}
         <button class="primary" disabled={studio.busy} onclick={resume}>
-          <Play size={16} />{phase === 'error' ? 'Tentar novamente' : 'Continuar fuga'}
+          <Play size={16} />{phase === 'error' ? t('pursuit.retry') : t('pursuit.resume')}
         </button>
         <button class="button" disabled={studio.busy} onclick={start}>
-          <RotateCcw size={16} />Reiniciar
+          <RotateCcw size={16} />{t('pursuit.restart')}
         </button>
       {:else}
         <button class="primary" disabled={studio.busy || studio.checking} onclick={start}>
-          <Play size={16} />{phase === 'ready' ? 'Iniciar fuga' : 'Jogar novamente'}
+          <Play size={16} />{phase === 'ready' ? t('pursuit.start') : t('pursuit.playAgain')}
         </button>
       {/if}
-      <div class="row end game-keys" role="group" aria-label="Movimentar jogador">
+      <div class="row end game-keys" role="group" aria-label={t('pursuit.moveGroup')}>
         {#each controls as key}
           <button
             class="button"
-            aria-label={key.title + ' (' + key.letter + ')'}
+            aria-label={t(key.titleKey) + ' (' + key.letter + ')'}
             disabled={phase !== 'playing'}
             onclick={() => {
               move(key.id)
@@ -292,17 +295,17 @@
         {/each}
       </div>
     </div>
-    <p id="pursuit-help" class="hint">Use WASD ou as setas. Pegue os três sinais e alcance a saída.</p>
+    <p id="pursuit-help" class="hint">{t('pursuit.help')}</p>
   </div>
   <aside class="game-aside">
     <div class="game-status" role="status">
       <strong>{phase === 'playing' && studio.waiting ? studio.progress : captions[phase]}</strong>
-      <span>{total}/{limit} decisões</span>
+      <span>{t('pursuit.decisions', { count: total, limit })}</span>
     </div>
-    <div class="game-legend" aria-label="Legenda">
-      <span><i class="player-piece"></i>Você</span>
+    <div class="game-legend" aria-label={t('pursuit.legendAria')}>
+      <span><i class="player-piece"></i>{t('pursuit.you')}</span>
       <span><i class="enemy-piece"></i>{modelName}</span>
-      <span><i class="beacon"></i>Sinal</span>
+      <span><i class="beacon"></i>{t('pursuit.signal')}</span>
     </div>
     <MoveReport move={latest} />
   </aside>

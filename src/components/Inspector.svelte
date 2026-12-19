@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ENDPOINT, shortError, type Payload, type Run } from '../lib/decision'
   import { desktop, previewGo } from '../lib/api'
+  import { t } from '../lib/i18n'
   import JsonBlock from './JsonBlock.svelte'
   let {
     run,
@@ -21,23 +22,30 @@
 </script>
 
 <div class="inspector">
-  <div class="segmented" role="group" aria-label="JSON para inspecionar">
-    {#if run}<button aria-pressed={tab === 'reply'} onclick={() => (mode = 'reply')}>Resposta</button>{/if}
-    <button aria-pressed={tab === 'google'} onclick={() => (mode = 'google')}>Google</button>
-    <button aria-pressed={tab === 'go'} onclick={() => (mode = 'go')}>OpenCode Go</button>
+  <div class="segmented" role="group" aria-label={t('inspector.group')}>
+    {#if run}<button aria-pressed={tab === 'reply'} onclick={() => (mode = 'reply')}
+        >{t('inspector.reply')}</button
+      >{/if}
+    <button aria-pressed={tab === 'google'} onclick={() => (mode = 'google')}
+      >{t('inspector.google')}</button
+    >
+    <button aria-pressed={tab === 'go'} onclick={() => (mode = 'go')}>{t('inspector.go')}</button>
   </div>
   {#if tab === 'reply' && run}
-    <JsonBlock value={run.response} label={run.sample ? 'Resposta de exemplo' : 'Resposta da API'} />
+    <JsonBlock
+      value={run.response}
+      label={run.sample ? t('inspector.sampleReply') : t('inspector.apiReply')}
+    />
   {:else if !source}
-    <p class="hint">Complete a entrada e as perguntas para conferir a requisição.</p>
+    <p class="hint">{t('inspector.emptyHint')}</p>
   {:else if tab === 'google'}
-    <JsonBlock value={source} label="Formato do Google" />
+    <JsonBlock value={source} label={t('inspector.googleFormat')} />
   {:else}
     <code class="endpoint">POST {ENDPOINT}</code>
-    {#if !desktop}<p class="hint">A prévia do envio ao Go fica disponível no aplicativo desktop.</p>
+    {#if !desktop}<p class="hint">{t('inspector.webOnly')}</p>
     {:else}
-      {#await preview}<p class="hint">Preparando envio…</p>
-      {:then body}<JsonBlock value={body} label="Corpo da requisição" />
+      {#await preview}<p class="hint">{t('inspector.preparing')}</p>
+      {:then body}<JsonBlock value={body} label={t('inspector.goBody')} />
       {:catch e}<p role="alert" class="error">{shortError(e)}</p>{/await}
     {/if}
   {/if}

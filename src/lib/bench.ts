@@ -7,6 +7,7 @@ import {
   type Expected,
   type Question,
 } from './decision'
+import { getLocale, t, tFor, type Locale } from './i18n'
 import { isDecisionModel, type DecisionModel } from './models'
 
 export type BenchCase = { id: string; input: string; expected: Record<string, Expected> }
@@ -50,13 +51,18 @@ export function readSuite(value: unknown, requireReady = true): BenchSuite {
     !Array.isArray(value.cases) ||
     value.cases.length > MAX_CASES
   )
-    throw Error('Use um arquivo limiar.bench/1 com nome, perguntas e até 100 casos.')
+    throw Error(t('benchLib.error.format'))
   if (new TextEncoder().encode(JSON.stringify(value)).length > MAX_BENCH_BYTES)
-    throw Error('A suíte excede 8 MiB.')
+    throw Error(t('benchLib.error.size'))
   if (requireReady && (!value.name.trim() || !value.cases.length))
-    throw Error('Dê um nome à suíte e adicione pelo menos um caso.')
+    throw Error(t('benchLib.error.ready'))
   const prompts = Object.entries(value.questions).map(([id, question]) => draftOf(id, question))
-  const { questions } = payloadOf({ name: value.name, text: 'Validação da suíte', files: [], prompts })
+  const { questions } = payloadOf({
+    name: value.name,
+    text: t('benchLib.validationInput'),
+    files: [],
+    prompts,
+  })
   const ids = new Set<string>()
   const cases = value.cases.map((item: unknown) => {
     if (
@@ -67,60 +73,73 @@ export function readSuite(value: unknown, requireReady = true): BenchSuite {
       typeof item.input !== 'string' ||
       !record(item.expected)
     )
-      throw Error('Cada caso precisa de ID único, texto e gabarito.')
+      throw Error(t('benchLib.error.caseShape'))
     const { id, input } = item
     ids.add(id)
-    if (requireReady && !input.trim()) throw Error('Escreva a entrada do caso ' + id + '.')
+    if (requireReady && !input.trim())
+      throw Error(t('benchLib.error.caseInput', { id }))
     const expected = Object.fromEntries(
       Object.entries(item.expected).map(([key, answer]) => {
         if (!Object.hasOwn(questions, key) || !expectedValid(questions[key], answer))
-          throw Error('Gabarito inválido para ' + id + ' / ' + key + '.')
+          throw Error(t('benchLib.error.badExpected', { id, key }))
         return [key, answer]
       }),
     )
     if (requireReady && !Object.keys(expected).length)
-      throw Error('Defina ao menos uma resposta esperada no caso ' + id + '.')
+      throw Error(t('benchLib.error.expectedRequired', { id }))
     return { id, input, expected }
   })
   return { format: 'limiar.bench/1', name: value.name, questions, cases }
 }
 
-export function defaultBench(): BenchState {
+export function defaultBenchFor(locale: Locale): BenchState {
+  const tr = (key: Parameters<typeof tFor>[1]) => tFor(locale, key)
+  const teamId = tr('benchLib.default.team.id')
+  const urgentId = tr('benchLib.default.urgent.id')
+  const finance = tr('benchLib.default.team.finance')
+  const support = tr('benchLib.default.team.support')
   return {
     model: MODEL,
     suite: {
       format: 'limiar.bench/1',
-      name: 'Triagem de atendimento',
+      name: tr('benchLib.default.name'),
       questions: {
-        equipe: {
+        [teamId]: {
           type: 'choice',
-          instructions: 'Qual equipe resolve o pedido?',
-          criteria: { Financeiro: 'Pagamentos e estornos', Suporte: 'Conta e problemas técnicos' },
+          instructions: tr('benchLib.default.team.instructions'),
+          criteria: {
+            [finance]: tr('benchLib.default.team.financeDesc'),
+            [support]: tr('benchLib.default.team.supportDesc'),
+          },
         },
-        urgente: {
+        [urgentId]: {
           type: 'noul',
-          instructions: 'Há um pedido explícito de atendimento imediato ou para hoje?',
+          instructions: tr('benchLib.default.urgent.instructions'),
         },
       },
       cases: [
         {
-          id: 'estorno',
-          input: 'Fui cobrado duas vezes. Por favor, façam o estorno ainda hoje.',
-          expected: { equipe: 'Financeiro', urgente: true },
+          id: tr('benchLib.default.case.refund.id'),
+          input: tr('benchLib.default.case.refund.input'),
+          expected: { [teamId]: finance, [urgentId]: true },
         },
         {
-          id: 'senha',
-          input: 'Como atualizo minha senha quando tiver tempo?',
-          expected: { equipe: 'Suporte', urgente: false },
+          id: tr('benchLib.default.case.password.id'),
+          input: tr('benchLib.default.case.password.input'),
+          expected: { [teamId]: support, [urgentId]: false },
         },
         {
-          id: 'comprovante',
-          input: 'Gostaria de uma cópia do comprovante do último pagamento.',
-          expected: { equipe: 'Financeiro', urgente: false },
+          id: tr('benchLib.default.case.receipt.id'),
+          input: tr('benchLib.default.case.receipt.input'),
+          expected: { [teamId]: finance, [urgentId]: false },
         },
       ],
     },
   }
+}
+
+export function defaultBench(): BenchState {
+  return defaultBenchFor(getLocale())
 }
 
 export function sameSuite(a: BenchSuite, b: BenchSuite) {
@@ -159,7 +178,7 @@ export function measure(run: BenchRun) {
 }
 
 export function readBenchState(value: unknown, validExecution: (value: unknown) => boolean): BenchState {
-  if (!record(value) || !isDecisionModel(value.model)) throw Error('A Bancada no workspace está inválida.')
+  if (!record(value) || !isDecisionModel(value.model)) throw Error(t('benchLib.state.invalid'))
   function readRun(source: unknown): BenchRun | undefined {
     if (source === undefined) return
     if (
@@ -170,21 +189,21 @@ export function readBenchState(value: unknown, validExecution: (value: unknown) 
       (source.status !== 'complete' && source.status !== 'partial') ||
       !Array.isArray(source.results)
     )
-      throw Error('Execução da Bancada inválida.')
+      throw Error(t('benchLib.run.invalid'))
     const suite = readSuite(source.suite)
     const ids = new Set(suite.cases.map((item) => item.id))
     const results = source.results.map((result: unknown) => {
       if (!record(result) || typeof result.id !== 'string' || !ids.delete(result.id))
-        throw Error('Caso de resultado da Bancada inválido.')
+        throw Error(t('benchLib.result.invalid'))
       if (typeof result.error === 'string') return { id: result.id, error: result.error }
-      if (!validExecution(result.output)) throw Error('Resposta da Bancada inválida.')
+      if (!validExecution(result.output)) throw Error(t('benchLib.output.invalid'))
       return { id: result.id, output: result.output as Execution }
     })
-    if (source.status === 'complete' && ids.size) throw Error('Execução incompleta da Bancada.')
+    if (source.status === 'complete' && ids.size) throw Error(t('benchLib.run.incomplete'))
     return { suite, model: source.model, startedAt: source.startedAt, status: source.status, results }
   }
   const baseline = readRun(value.baseline)
   if (baseline && baseline.status !== 'complete')
-    throw Error('Baseline precisa conter uma execução completa.')
+    throw Error(t('benchLib.baseline.incomplete'))
   return { suite: readSuite(value.suite, false), model: value.model, run: readRun(value.run), baseline }
 }

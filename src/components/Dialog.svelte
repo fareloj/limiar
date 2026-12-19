@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import { X } from '@lucide/svelte'
+  import { t } from '../lib/i18n'
   let {
     title,
     close,
@@ -19,7 +20,7 @@
 <dialog bind:this={dialog} aria-labelledby={id} oncancel={close} class:wide>
   <div class="dialog-title row">
     <h2 {id}>{title}</h2>
-    <button class="icon end" aria-label="Fechar" onclick={close}><X size={19} /></button>
+    <button class="icon end" aria-label={t('dialog.close')} onclick={close}><X size={19} /></button>
   </div>
   {@render children()}
 </dialog>

@@ -10,6 +10,17 @@ dialog.wide {
   min-height: 38px;
   font-size: 0.89rem;
 }
+.header-actions .language-trigger {
+  min-height: 38px;
+  gap: 5px;
+  padding-inline: 10px;
+  font-size: 0.89rem;
+}
+.language-trigger .language-code {
+  font-size: 0.76rem;
+  font-weight: 720;
+  letter-spacing: 0.03em;
+}
 
 @media (max-width: 1180px) {
   .app-header .shell {
@@ -38,6 +49,15 @@ dialog.wide {
   }
   .header-actions .workspace-trigger {
     min-height: 34px;
+  }
+  .header-actions .language-trigger {
+    min-height: 34px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 1180px) {
+  .header-actions .language-trigger svg {
+    display: none;
   }
 }
 

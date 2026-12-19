@@ -2,6 +2,7 @@
   import { Check, FolderOpen, Save } from '@lucide/svelte'
   import { desktop } from '../lib/api'
   import { time } from '../lib/decision'
+  import { t } from '../lib/i18n'
   import type { Studio } from '../lib/studio.svelte'
   import Menu from './Menu.svelte'
 
@@ -9,10 +10,17 @@
   const workspace = $derived(studio.workspace)
 </script>
 
-<Menu label="Arquivo" styleClass="button workspace-trigger" disabled={studio.busy} align="end">
-  {#snippet trigger()}<FolderOpen size={16} /><span>Arquivo</span>{/snippet}
+<Menu
+  label={t('workspaceMenu.label')}
+  styleClass="button workspace-trigger"
+  disabled={studio.busy}
+  align="end"
+>
+  {#snippet trigger()}<FolderOpen size={16} /><span>{t('workspaceMenu.label')}</span>{/snippet}
   {#snippet children(close)}
-    <span class="menu-description">{workspace.name || 'Workspace local'}</span>
+    <span class="menu-description"
+      >{workspace.name || t('workspaceMenu.localWorkspace')}</span
+    >
     <button
       disabled={!desktop}
       onclick={() => {
@@ -20,7 +28,7 @@
         void workspace.open()
       }}
     >
-      <FolderOpen size={16} />Abrir workspace
+      <FolderOpen size={16} />{t('workspaceMenu.open')}
     </button>
     <button
       disabled={!desktop}
@@ -29,7 +37,7 @@
         void workspace.save()
       }}
     >
-      <Save size={16} />Salvar workspace
+      <Save size={16} />{t('workspaceMenu.save')}
     </button>
     <hr />
     <button
@@ -41,17 +49,19 @@
       }}
     >
       {#if workspace.autosave}<Check size={16} />{:else}<Save size={16} />{/if}
-      {workspace.autosave ? 'Desativar autosave' : 'Ativar autosave'}
+      {workspace.autosave
+        ? t('workspaceMenu.disableAutosave')
+        : t('workspaceMenu.enableAutosave')}
     </button>
     <span class="menu-note">
       {#if workspace.autosave}
-        A cópia automática fica em disco. Desativar apaga essa cópia.
+        {t('workspaceMenu.autosaveOnNote')}
       {:else if desktop}
-        O autosave guarda a sessão neste computador, inclusive anexos, em JSON.
+        {t('workspaceMenu.autosaveOffNote')}
       {:else}
-        Abra a versão desktop para salvar e reabrir workspaces.
+        {t('workspaceMenu.webNote')}
       {/if}
-      {#if workspace.savedAt}<br />Salvo às {time(workspace.savedAt)}.{/if}
+      {#if workspace.savedAt}<br />{t('workspaceMenu.savedAt', { time: time(workspace.savedAt) })}{/if}
     </span>
   {/snippet}
 </Menu>

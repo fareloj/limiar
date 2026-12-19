@@ -2,20 +2,22 @@
 
 **Languages:** **English** · [Português (Brasil)](README.pt-BR.md)
 
-Limiar is a Windows desktop lab with a Brazilian Portuguese interface for testing **decision models**, **embeddings**, and **LLMs** through **OpenCode Go**. Tauri 2 opens a native window, Rust validates requests and calls the API over HTTPS, and Svelte 5 + TypeScript run in the system WebView2.
+Limiar is a Windows desktop lab for testing **decision models**, **embeddings**, and **LLMs** through **OpenCode Go**. The interface ships in **English** and **Brazilian Portuguese**: it follows the system language on first launch and can be switched at any time from the language menu (`EN` / `PT`) in the header. Tauri 2 opens a native window, Rust validates requests and calls the API over HTTPS, and Svelte 5 + TypeScript run in the system WebView2.
 
-![Limiar laboratory: scenario editor and model answers](docs/screenshots/lab.png)
+![Limiar lab: scenario editor and model answers](docs/screenshots/lab.png)
 
 **[Download for Windows x64](https://github.com/fareloj/limiar/releases/latest)** · **[Full guide](docs/REFERENCE.md)**
 
 ## What it does
 
-- **Laboratório** — build scenarios with choice, yes/no, and scale questions; pick one of 5 decision models; inspect probabilities, confidence, latency, tokens, and raw JSON. Includes **Multimodal** tests and the **Jogos** (games) that play against the selected decision model.
-- **Comparar** — run the same scenario 2, 3, or 5 times sequentially and compare runs side by side.
-- **Conversa** — ask decision questions or chat with 6 LLMs.
+- **Lab** — build scenarios with choice, yes/no, and scale questions; pick one of 5 decision models; inspect probabilities, confidence, latency, tokens, and raw JSON. Includes **Multimodal** tests and **Games**, which play against the selected decision model.
+- **Compare** — run the same scenario 2, 3, or 5 times sequentially and compare runs side by side.
+- **Chat** — ask decision questions or chat with 6 LLMs.
 - **Embeddings** — compare one query against up to 8 texts with 3 embedding models, choose dimensions where supported, and rank by cosine similarity.
-- **Bancada** — run a labeled text suite, save a baseline, switch decision models, and compare accuracy and latency.
+- **Bench** — run a labeled text suite, save a baseline, switch decision models, and compare accuracy and latency.
 - **Docs** — model cards and rankings for every supported model.
+
+_Screenshots show the English interface; the language menu switches the UI to Portuguese (Brasil)._
 
 | Compare runs | Bench and baseline |
 | --- | --- |
@@ -36,10 +38,10 @@ Model IDs, media support, and limits follow the [OpenCode Go catalog](https://op
 ## Download and run
 
 1. Download `Limiar-assistente.exe` from [Releases](https://github.com/fareloj/limiar/releases/latest). It is a portable Windows x64 executable that uses the system WebView2.
-2. Provide an OpenCode Go key: keep `limiar.local.json` next to the executable pointing to your `.env`, or enter a session key in **Chave da API** inside the app.
-3. Open a scenario and press **Executar** (or `Ctrl+Enter`). The demo data is static and spends no quota; each run sends the input, attachments, and questions in one call.
+2. Provide an OpenCode Go key: keep `limiar.local.json` next to the executable pointing to your `.env`, or enter a session key in **API key** inside the app.
+3. Open a scenario and press **Run** (or `Ctrl+Enter`). The demo data is static and spends no quota; each run sends the input, attachments, and questions in one call.
 
-The executable ships without credentials. See [Key and local data](docs/REFERENCE.md#key-and-local-data) for how keys are read, stored, and kept out of the frontend.
+The executable ships without credentials. See [Key and local data](docs/REFERENCE.md#key-and-local-data) for how keys are read, stored, and kept out of the frontend. Language behavior is described in [Language and localization](docs/REFERENCE.md#language-and-localization).
 
 ## Development
 

@@ -4,6 +4,8 @@
 
 Este guia cobre os fluxos, o suporte a modelos, os formatos de API, os dados locais, os limites e o ambiente de desenvolvimento do Limiar. Para uma visão geral com capturas de tela, veja o [README](../README.pt-BR.md).
 
+A interface suporta **inglês** (`en`) e **português do Brasil** (`pt-BR`). Os rótulos neste guia seguem a interface em português; a interface em inglês usa os termos equivalentes. Veja [Idioma e localização](#idioma-e-localização) para detecção, troca e formatação.
+
 ## Modelos e mídias
 
 | Família | Modelos |
@@ -26,10 +28,10 @@ Cada modelo de decisão aceita um subconjunto de mídias:
 
 | Modo | Como usar |
 | --- | --- |
-| **Laboratório** | Edite o texto, os IDs, as instruções e os critérios. Clique no nome do cenário para criar, renomear, duplicar, excluir ou abrir outro cenário. No menu de cada pergunta, mude sua posição, duplique-a ou remova-a. Em **Jogos**, enfrenta o modelo de decisão selecionado no cenário. |
+| **Laboratório** | Edite a entrada, os IDs, as instruções e os critérios. Clique no nome do cenário para criar, renomear, duplicar, excluir ou abrir outro cenário. No menu de cada pergunta, mude sua posição, duplique-a ou remova-a. Em **Jogos**, enfrente o modelo de decisão selecionado no cenário. |
 | **Comparar** | Na seta ao lado de **Executar**, escolha 2, 3 ou 5 chamadas sequenciais. Também é possível selecionar duas execuções anteriores do mesmo cenário. O comparador indica mudanças de entrada, pergunta, critérios e modelo. Cada chamada conta separadamente no Go. |
 | **Conversa** | Em **Decisões**, reutilize uma pergunta do cenário ou escreva outra. Em **LLM**, abra **Modelos de conversa** para ver os cards. O Go atende GLM 5.3 Flash, MiMo V2.6 Flash, Kimi K3, Kimi K3.1 Pro, DeepSeek V4.1 Flash e Qwen 3.8 Flash. **Enter** envia e **Shift+Enter** quebra a linha. |
-| **Embeddings** | Compare uma consulta com até oito textos usando Gemini Embedding 2, Qwen3 Embedding 8B ou text-embedding-3-small. Escolha o modelo no botão de modelo, selecione as dimensões suportadas, ordene pelo cosseno e inspecione o vetor completo de qualquer entrada. |
+| **Embeddings** | Compare uma consulta com até oito textos usando Gemini Embedding 2, Qwen3 Embedding 8B ou text-embedding-3-small. Escolha o modelo no botão de modelo do topo, selecione as dimensões suportadas, ordene pelo cosseno e inspecione o vetor completo de qualquer entrada. |
 | **Bancada** | Monte uma suíte de texto, defina o gabarito, escolha o modelo de decisão e compare a execução com um baseline do mesmo conjunto. |
 | **Docs** | Veja cards de todos os modelos com rankings: LLMs pelo Artificial Analysis Intelligence Index v5.1, embeddings do melhor ao pior e decisões por qualidade e por latência (amostra via OpenCode Go). |
 
@@ -74,7 +76,7 @@ Em **LLM**, o app usa a mesma chave no Go. GLM 5.3 Flash, MiMo V2.6 Flash, Kimi 
 
 ### Jogos do laboratório
 
-- **Fuga do modelo**. Clique em **Iniciar fuga**. Use **WASD**, as setas ou os botões abaixo do tabuleiro para pegar três sinais e abrir a saída. O perseguidor executa a rota escolhida pelo modelo de decisão selecionado no cenário. A partida termina ao escapar, ao ser alcançado ou após 12 decisões. **Pausar** suspende os movimentos e as chamadas do jogo.
+- **Fuga do modelo**. Abra **Jogos** e clique em **Iniciar fuga**. Use **WASD**, as setas ou os botões abaixo do tabuleiro para pegar três sinais e abrir a saída. O perseguidor executa a rota escolhida pelo modelo de decisão selecionado no cenário. A partida termina ao escapar, ao ser alcançado ou após 12 decisões. **Pausar** suspende os movimentos e as chamadas do jogo; **Continuar fuga** continua.
 - **Três em linha**. Você joga com X. O modelo de decisão selecionado analisa o tabuleiro e escolhe uma casa livre para O. Ganhe com três marcas em sequência na horizontal, vertical ou diagonal.
 
 Em ambos, **Inspecionar jogada** mostra o estado enviado e a resposta original da última escolha. Cada jogada usa uma chamada ao Go com o modelo de decisão selecionado. Quando uma decisão falha, você pode tentar novamente.
@@ -93,7 +95,7 @@ O cosseno varia de −1 a 1. Ele descreve proximidade entre vetores e deve ser i
 
 ### Docs e rankings
 
-A aba **Docs** mostra cards de todos os modelos suportados. Os LLMs são ordenados pelo **Artificial Analysis Intelligence Index v5.1**; modelos sem nota no leaderboard consultado aparecem separados. Os embeddings aparecem do melhor ao pior em ordem qualitativa recomendada pelo Limiar. Os modelos de decisão podem ser ordenados por qualidade (ordem qualitativa do Limiar) ou por latência (mais rápido → mais lento). A latência é uma amostra local de aquecimento + mediana de 3 chamadas via OpenCode Go em 18/12/2026; não é um SLA oficial. O OpenCode Go não publica benchmark de qualidade para embeddings ou decisões.
+A aba **Docs** mostra cards de todos os modelos suportados. Os LLMs são ordenados pelo **Artificial Analysis Intelligence Index v5.1**; modelos sem nota no leaderboard consultado aparecem separados. Os embeddings aparecem do melhor ao pior em ordem qualitativa recomendada pelo Limiar. Os modelos de decisão podem ser ordenados por qualidade (ordem qualitativa do Limiar) ou por latência (mais rápido → mais lento). A latência é uma amostra local de aquecimento + mediana de 3 chamadas via OpenCode Go em 18/12/2026; não é um SLA oficial. O OpenCode Go não publica benchmark de qualidade para embeddings ou decisões. Datas, números e preços nessa página seguem o idioma ativo.
 
 ### Testes multimodais
 
@@ -109,7 +111,7 @@ Abra **Laboratório → Multimodal**. Os cinco casos usam arquivos sintéticos i
 
 O painel mostra a resposta esperada, a resposta do modelo e o tempo. Em Sim ou não, um empate conta como divergência. Na escala, a conferência usa o nível de maior probabilidade e sinaliza o empate. **Inspecionar execução** abre os JSONs, e **Abrir no editor** cria um cenário com os arquivos e as perguntas para você mudar os critérios.
 
-As perguntas e valores esperados estão em `fixtures/decisions.json`. O script `node scripts/create-media-fixtures.mjs` recria os arquivos de teste com Chrome e a voz sintetizada do Windows. Os arquivos já estão no projeto e o app não precisa do script em tempo de uso.
+As perguntas e valores esperados estão em `fixtures/decisions.json` (português do Brasil) e `fixtures/decisions.en.json` (inglês), com os mesmos IDs de caso, arquivos de mídia e lógica de respostas esperadas. O script `node scripts/create-media-fixtures.mjs` recria os arquivos de mídia de teste com Chrome e a voz sintetizada do Windows. Os arquivos já estão no projeto e o app não precisa do script em tempo de uso.
 
 ## Como interpretar as respostas
 
@@ -175,6 +177,17 @@ O arquivo opcional `limiar.local.json` informa exclusivamente o caminho absoluto
 - O frontend recebe apenas a origem da chave importada. O Rust rejeita redirecionamentos e não exibe o corpo de erros HTTP. Ao executar, o conteúdo do cenário é transmitido ao OpenCode Go e processado pelo provedor do modelo.
 - Não inclua chaves em cenários ou anexos. `.env` e `limiar.local.json` são ignorados pelo Git. Para compartilhar só o programa, distribua o executável sem sua configuração local.
 
+## Idioma e localização
+
+O Limiar suporta inglês (`en`) e português do Brasil (`pt-BR`). Os textos da interface ficam em `src/lib/locales/en.ts` e `src/lib/locales/pt-BR.ts`, com os auxiliares de runtime em `src/lib/i18n.ts`; as mensagens de erro do backend são localizadas em `src-tauri/src/i18n.rs`.
+
+- **Idioma inicial:** o Limiar lê a preferência salva (`limiar.locale` no armazenamento local da WebView2). Sem preferência, usa o idioma do sistema/navegador: valores iniciados por `pt` selecionam português do Brasil; qualquer outro idioma seleciona inglês (em contextos sem navegador, como testes unitários, o padrão é `pt-BR`).
+- **Troca:** o botão de idioma no cabeçalho (`EN` / `PT`) altera a interface e as mensagens de erro do Rust imediatamente, atualiza o atributo `lang` do documento e guarda a preferência localmente. A escolha não é gravada nos arquivos JSON do workspace.
+- **Formatação:** números, percentuais, datas, horários, preços, dimensões e contagens de tokens seguem o idioma ativo (`en-US` ou `pt-BR`).
+- **Conteúdo embutido:** cenários de exemplo, suíte padrão da Bancada, rascunho de exemplo de embeddings, casos multimodais e textos do catálogo/Docs são localizados. Ao trocar de idioma, amostras embutidas ainda intactas são substituídas pela versão do novo idioma; conteúdo criado pelo usuário, edições, execuções salvas e histórico são preservados como escritos.
+- **Ajuda com IA:** o prompt do assistente pede resposta no idioma ativo da interface.
+- **Não traduzido:** nomes e IDs de modelos, termos de protocolo/API, chaves JSON, formatos de workspace e conteúdo escrito pelo usuário.
+
 ## Limites deste MVP
 
 O editor aceita de 1 a 1.000 perguntas. Os IDs têm de 1 a 64 caracteres e podem conter letras ASCII, números, hífen e sublinhado. Escolhas e escalas aceitam de 2 a 255 opções ou níveis. Um cenário pode incluir texto e até 8 MiB de imagens, PDFs, áudios ou vídeos locais, respeitando o tipo de mídia aceito pelo modelo de decisão escolhido. No modo JSON, use no máximo um bloco de texto inicial e depois os blocos de mídia. O Rust limita o corpo da requisição e da resposta a 16 MiB cada. A chamada de decisão tem tempo limite de 75 segundos.
@@ -211,9 +224,9 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
 ```
 
-O Playwright usa Chrome local por padrão. Defina `$env:PW_CHANNEL = 'msedge'` para usar Edge. Os testes de interface substituem a ponte nativa por respostas de teste e bloqueiam tráfego externo. Os testes de Rust verificam o transporte com um servidor HTTP temporário em loopback.
+O Playwright usa Chrome local por padrão. Defina `$env:PW_CHANNEL = 'msedge'` para usar Edge. Os testes de interface substituem a ponte nativa por respostas de teste e bloqueiam tráfego externo. Os testes de Rust verificam o transporte com um servidor HTTP temporário em loopback. A suíte de i18n (`tests/i18n.test.ts` e `tests/i18n.spec.ts`) cobre resolução de idioma, troca, persistência, formatação, erros localizados, conteúdo embutido e acessibilidade.
 
-As capturas do README ficam em `docs/screenshots/` e são geradas com respostas de teste determinísticas. O spec é ignorado nas execuções normais; para regerar as imagens:
+As capturas do README ficam em `docs/screenshots/` e são geradas em inglês com respostas de teste determinísticas. O spec é ignorado nas execuções normais; para regerar as imagens:
 
 ```powershell
 $env:README_SHOTS = '1'
@@ -235,11 +248,13 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked live_multimodal_cases -
 | Arquivo | Responsabilidade |
 | --- | --- |
 | `src/App.svelte` e `src/components/` | Janela, controles, gráficos e inspetor |
+| `src/lib/i18n.ts` e `src/lib/locales/` | Resolução de idioma, tradução reativa, formatação e dicionários `en` / `pt-BR` |
+| `src/components/LanguageMenu.svelte` | Seletor acessível de idioma no cabeçalho |
 | `src/lib/decision.ts` | Formato de autoria, validação e leitura de resultados |
 | `src/lib/models.ts` | Catálogo dos 5 modelos de decisão, entradas aceitas e validação de mídia |
 | `src/lib/embedding.ts` | Catálogo dos 3 modelos de embedding, dimensões e validação do rascunho |
 | `src/lib/model-docs.ts` | Dados da página Docs: notas do AA Index v5.1, rankings e amostra de latência |
-| `src/lib/studio.svelte.ts` | Cenários, histórico, conversa, embeddings, cancelamento e repetição |
+| `src/lib/studio.svelte.ts` | Cenários, histórico, conversa, embeddings, cancelamento, repetição e relocalização de amostras intactas |
 | `src/lib/api.ts` | Comandos enviados ao Tauri |
 | `src/components/Select.svelte` | Controle de seleção acessível usado no lugar de `<select>` nativos |
 | `src/components/Docs.svelte` | Página Docs com cards e rankings dos modelos |
@@ -247,7 +262,11 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked live_multimodal_cases -
 | `src-tauri/src/decisions.rs` | Credencial, cliente HTTPS e comandos nativos |
 | `src-tauri/src/chat.rs` | Conversa de texto com LLM pelo OpenCode Go (Chat Completions e Messages) |
 | `src-tauri/src/embeddings.rs` | Geração e validação de vetores dos 3 modelos de embedding |
+| `src-tauri/src/i18n.rs` | Estado de idioma do backend e tradução de erros com `tr(pt, en)` |
 | `src/lib/games.ts` | Regras dos tabuleiros e contratos para as jogadas do modelo selecionado |
+| `fixtures/decisions.json`, `fixtures/decisions.en.json` | Casos multimodais com respostas esperadas em `pt-BR` e `en` |
+| `tests/i18n.test.ts`, `tests/i18n.spec.ts` | Cobertura unitária e ponta a ponta do comportamento bilíngue |
+| `tests/readme-shots.spec.ts` | Gerador opcional de capturas em inglês para o README |
 
 Para preservar o contexto visual do Impeccable, mantenha `PRODUCT.md`, `DESIGN.md`, `.impeccable/surfaces/` e `.impeccable/design.json` junto com o código e os arquivos de lock. O ícone parte de `app-icon.svg` e foi convertido com o Tauri CLI.
 

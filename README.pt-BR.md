@@ -2,7 +2,7 @@
 
 **Idiomas:** [English](README.md) · **Português (Brasil)**
 
-O Limiar é um laboratório desktop para Windows, com interface em português do Brasil, para testar **modelos de decisão**, **embeddings** e **LLMs** pelo **OpenCode Go**. O Tauri 2 abre uma janela própria, o Rust valida as requisições e chama a API por HTTPS, e o Svelte 5 + TypeScript roda na WebView2 do sistema.
+O Limiar é um laboratório desktop para Windows para testar **modelos de decisão**, **embeddings** e **LLMs** pelo **OpenCode Go**. A interface vem em **inglês** e **português do Brasil**: na primeira abertura acompanha o idioma do sistema e pode ser trocada a qualquer momento pelo menu de idioma (`EN` / `PT`) no cabeçalho. O Tauri 2 abre uma janela própria, o Rust valida as requisições e chama a API por HTTPS, e o Svelte 5 + TypeScript roda na WebView2 do sistema.
 
 ![Laboratório do Limiar: editor de cenário e respostas do modelo](docs/screenshots/lab.png)
 
@@ -16,6 +16,8 @@ O Limiar é um laboratório desktop para Windows, com interface em português do
 - **Embeddings** — compare uma consulta com até 8 textos usando 3 modelos de embedding, escolha as dimensões suportadas e ordene por similaridade de cosseno.
 - **Bancada** — rode uma suíte de texto com gabarito, salve um baseline, troque o modelo de decisão e compare acertos e latência.
 - **Docs** — cards e rankings de todos os modelos suportados.
+
+_As capturas mostram a interface em inglês; o menu de idioma no cabeçalho alterna para português (Brasil)._
 
 | Comparar execuções | Bancada e baseline |
 | --- | --- |
@@ -39,7 +41,7 @@ Os IDs, as mídias aceitas e os limites seguem o [catálogo do OpenCode Go](http
 2. Informe uma chave do OpenCode Go: mantenha `limiar.local.json` ao lado do executável apontando para seu `.env`, ou digite uma chave de sessão em **Chave da API** no app.
 3. Abra um cenário e pressione **Executar** (ou `Ctrl+Enter`). Os dados de demonstração são estáticos e não gastam cota; cada execução envia entrada, anexos e perguntas em uma chamada.
 
-O executável não traz credenciais. Veja [Chave e dados locais](docs/REFERENCE.pt-BR.md#chave-e-dados-locais) para saber como a chave é lida, guardada e mantida fora do frontend.
+O executável não traz credenciais. Veja [Chave e dados locais](docs/REFERENCE.pt-BR.md#chave-e-dados-locais) para saber como a chave é lida, guardada e mantida fora do frontend. O comportamento de idioma está descrito em [Idioma e localização](docs/REFERENCE.pt-BR.md#idioma-e-localização).
 
 ## Desenvolvimento
 

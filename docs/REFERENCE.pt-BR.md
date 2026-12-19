@@ -210,7 +210,7 @@ Em uma cópia já preparada, pule `npm.cmd ci`. Para recompilar o portátil, fec
 .\scripts\build-windows.ps1
 ```
 
-O script chama `npm.cmd run release` e copia `src-tauri\target\release\limiar.exe` para a raiz. A prévia web, iniciada por `npm.cmd run dev`, é limitada à interface. O backend só atende aos comandos da janela Tauri.
+O script chama `npm.cmd run release` e copia `src-tauri\target\release\limiar.exe` para `Limiar.exe` na raiz. A prévia web, iniciada por `npm.cmd run dev`, é limitada à interface. O backend só atende aos comandos da janela Tauri.
 
 ### Verificação
 

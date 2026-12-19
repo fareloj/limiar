@@ -37,7 +37,7 @@ Os IDs, as mídias aceitas e os limites seguem o [catálogo do OpenCode Go](http
 
 ## Baixar e executar
 
-1. Baixe o `Limiar-assistente.exe` na página de [Releases](https://github.com/fareloj/limiar/releases/latest). É um executável portátil para Windows x64 que usa a WebView2 do sistema.
+1. Baixe o `Limiar.exe` na página de [Releases](https://github.com/fareloj/limiar/releases/latest). É um executável portátil para Windows x64 que usa a WebView2 do sistema.
 2. Informe uma chave do OpenCode Go: mantenha `limiar.local.json` ao lado do executável apontando para seu `.env`, ou digite uma chave de sessão em **Chave da API** no app.
 3. Abra um cenário e pressione **Executar** (ou `Ctrl+Enter`). Os dados de demonstração são estáticos e não gastam cota; cada execução envia entrada, anexos e perguntas em uma chamada.
 

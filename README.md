@@ -37,7 +37,7 @@ Model IDs, media support, and limits follow the [OpenCode Go catalog](https://op
 
 ## Download and run
 
-1. Download `Limiar-assistente.exe` from [Releases](https://github.com/fareloj/limiar/releases/latest). It is a portable Windows x64 executable that uses the system WebView2.
+1. Download `Limiar.exe` from [Releases](https://github.com/fareloj/limiar/releases/latest). It is a portable Windows x64 executable that uses the system WebView2.
 2. Provide an OpenCode Go key: keep `limiar.local.json` next to the executable pointing to your `.env`, or enter a session key in **API key** inside the app.
 3. Open a scenario and press **Run** (or `Ctrl+Enter`). The demo data is static and spends no quota; each run sends the input, attachments, and questions in one call.
 

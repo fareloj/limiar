@@ -210,7 +210,7 @@ In a prepared copy, skip `npm.cmd ci`. To rebuild the portable executable, close
 .\scripts\build-windows.ps1
 ```
 
-The script runs `npm.cmd run release` and copies the built executable to `Limiar-assistente.exe` at the project root. The web preview started by `npm.cmd run dev` is limited to the interface; the backend only serves Tauri window commands.
+The script runs `npm.cmd run release` and copies the built executable to `Limiar.exe` at the project root. The web preview started by `npm.cmd run dev` is limited to the interface; the backend only serves Tauri window commands.
 
 ### Verification
 

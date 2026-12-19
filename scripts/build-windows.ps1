@@ -4,7 +4,7 @@ $project = Split-Path -Parent $PSScriptRoot
 Push-Location -LiteralPath $project
 try {
     . "$PSScriptRoot\windows-env.ps1"
-    $target = Join-Path $project 'Limiar-assistente.exe'
+    $target = Join-Path $project 'Limiar.exe'
     $running = Get-Process -Name Limiar -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $target }
     if ($running) {
         throw 'Feche a janela do Limiar antes de substituir o executável.'

@@ -228,7 +228,7 @@
   margin-top: 8px;
 }
 
-@media (max-width: 1320px) {
+@media (max-width: 1379px) {
   .header-actions .assistant-trigger {
     padding-inline: 9px;
   }
@@ -246,7 +246,7 @@
   }
 }
 
-@media (min-width: 801px) and (max-width: 1090px), (max-width: 390px) {
+@media (min-width: 801px) and (max-width: 1180px), (max-width: 390px) {
   .header-actions .key {
     padding-inline: 9px;
   }

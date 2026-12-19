@@ -2481,7 +2481,7 @@ fieldset:disabled :is(button, [role='combobox']) {
     gap: 6px;
   }
 }
-@media (min-width: 821px) and (max-width: 1180px) {
+@media (min-width: 821px) and (max-width: 1320px) {
   .app-header .shell {
     gap: 16px;
   }

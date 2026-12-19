@@ -7,7 +7,7 @@ async function checkOverflow(page: Page) {
     const items = [
       document.documentElement,
       ...document.querySelectorAll<HTMLElement>(
-        '.pane,.toolbar,.workspace,nav,.question,.single-pane,.compose,.compare-row,.dialog-actions,.result-title,.levels,.thread,.text-compare-thread,.llm-scroll,.model-picker',
+        '.pane,.toolbar,.workspace,nav,.question,.single-pane,.compose,.compare-row,.dialog-actions,.result-title,.levels,.thread,.text-compare-thread,.llm-scroll,.model-picker,.app-header,.app-header .shell',
       ),
     ]
     return items
@@ -128,5 +128,45 @@ test('nomes compridos, resultados, conversa e histórico em largura reduzida', a
   for (const width of [850, 720, 390, 320]) {
     await page.setViewportSize({ width, height: 720 })
     await checkOverflow(page)
+  }
+})
+
+test('cabeçalho em pt-BR e inglês não estoura entre 851 e 1360px', async ({ page }) => {
+  await openDesktop(page)
+  const widths = [851, 901, 941, 981, 1100, 1181, 1201, 1321, 1360]
+  for (const locale of ['pt-BR', 'en-US']) {
+    if (locale === 'en-US') {
+      await button(page, /^Idioma/).click()
+      await page.getByRole('button', { name: 'English' }).click()
+      await expect(button(page, 'Lab')).toBeVisible()
+    }
+    for (const height of [860, 720]) {
+      for (const width of widths) {
+        await page.setViewportSize({ width, height })
+        await page.waitForTimeout(20)
+        const state = await page.evaluate(() => {
+          const shell = document.querySelector<HTMLElement>('.app-header .shell')!
+          const shellRect = shell.getBoundingClientRect()
+          const children = ['.brand', 'nav', '.header-actions'].map((selector) => {
+            const rect = shell.querySelector(selector)!.getBoundingClientRect()
+            return {
+              selector,
+              left: rect.left - shellRect.left,
+              right: shellRect.right - rect.right,
+            }
+          })
+          return {
+            document: document.documentElement.scrollWidth - innerWidth,
+            shell: shell.scrollWidth - shell.clientWidth,
+            outside: children
+              .filter((child) => child.left < -0.5 || child.right < -0.5)
+              .map((child) => child.selector),
+          }
+        })
+        expect(state.document, `${locale} ${width}x${height} documento`).toBeLessThanOrEqual(0)
+        expect(state.shell, `${locale} ${width}x${height} shell`).toBeLessThanOrEqual(0)
+        expect(state.outside, `${locale} ${width}x${height} filhos`).toEqual([])
+      }
+    }
   }
 })

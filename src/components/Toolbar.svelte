@@ -219,17 +219,19 @@
       >
     </button>
   {:else if studio.view === 'chat' && studio.chatMode === 'text'}
-    {@const activeTextName = studio.chatModelName(studio.book.textModel)}
-    <button
-      class="button model text-model"
-      disabled={studio.busy}
-      onclick={() => studio.openModelPicker('text-models', 'current')}
-      aria-label={t('toolbar.textModelsAria', { model: activeTextName })}
-      title={t('toolbar.textModelsTitle')}
-    >
-      <TextCursorInput size={17} />{activeTextName} <span class="provider">via OpenCode Go</span>
-    </button>
-  {:else if studio.view !== 'bench'}
+    {#if studio.textChatView !== 'compare'}
+      {@const activeTextName = studio.chatModelName(studio.book.textModel)}
+      <button
+        class="button model text-model"
+        disabled={studio.busy}
+        onclick={() => studio.openModelPicker('text-models', 'current')}
+        aria-label={t('toolbar.textModelsAria', { model: activeTextName })}
+        title={t('toolbar.textModelsTitle')}
+      >
+        <TextCursorInput size={17} />{activeTextName} <span class="provider">via OpenCode Go</span>
+      </button>
+    {/if}
+  {:else if studio.view !== 'bench' && !(studio.view === 'chat' && studio.chatMode === 'text')}
     <button
       class="button model"
       class:end={studio.view === 'compare'}

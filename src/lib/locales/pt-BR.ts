@@ -348,7 +348,7 @@ export const ptBR = {
   'textChat.sendTitle': 'Enviar mensagem',
   'textChat.clearConfirmTitle': 'Iniciar nova conversa de texto?',
   'textChat.clearConfirmBody':
-    'O histórico de texto deste cenário será apagado da sessão.',
+    'O histórico de texto e o resultado da comparação deste cenário serão apagados da sessão.',
   'textChat.clearButton': 'Nova conversa de texto',
 
   // Embeddings
@@ -575,6 +575,9 @@ export const ptBR = {
   'compareModels.textResultsAria': 'Comparação lado a lado de LLMs',
   'compareModels.pickA': 'Modelo A · {model}',
   'compareModels.pickB': 'Modelo B · {model}',
+  'compareModels.changeA': 'Trocar Modelo A · {model}',
+  'compareModels.changeB': 'Trocar Modelo B · {model}',
+  'compareModels.replyAria': 'Resposta do Modelo {slot} · {model}',
   'compareModels.confirmDecisionTitle': 'Comparar modelos de decisão?',
   'compareModels.confirmDecisionBody': 'Executar {modelA} (A) e depois {modelB} (B) sequencialmente no cenário atual.',
   'compareModels.confirmTextTitle': 'Comparar modelos LLM?',
@@ -584,6 +587,7 @@ export const ptBR = {
   'compareModels.entryStopped': 'Interrompido antes de concluir.',
   'compareModels.textEmptyTitle': 'Compare dois LLMs lado a lado',
   'compareModels.textEmptyBody': 'Escolha Modelo A e Modelo B acima, escreva o prompt abaixo e execute os dois em sequência.',
+  'markdown.codeAria': 'Bloco de código',
 
   // Multimodal page
   'multimodal.casesAria': 'Casos multimodais',

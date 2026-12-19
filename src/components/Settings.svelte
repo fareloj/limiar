@@ -140,6 +140,19 @@
   }
 </script>
 
+{#snippet modelPickerBody()}
+  <ModelCards
+    {studio}
+    {close}
+    mode={studio.modal === 'model' ? 'decision' : studio.modal === 'text-models' ? 'text' : 'embedding'}
+  />
+  <div class="dialog-actions">
+    <button class="button" onclick={() => (studio.modal = 'key')}>
+      <KeyRound size={16} />{t('toolbar.key')}
+    </button><button class="primary" onclick={close}>{t('common.done')}</button>
+  </div>
+{/snippet}
+
 {#if studio.modal === 'key'}
   <Dialog title={t('toolbar.key')} {close}>
     {#if desktop}
@@ -280,17 +293,13 @@
         : t('settings.embeddingModelsTitle')}
     {close}
     wide
+    dialogClass={studio.modal === 'text-models' ? 'model-picker-dialog' : undefined}
   >
-    <ModelCards
-      {studio}
-      {close}
-      mode={studio.modal === 'model' ? 'decision' : studio.modal === 'text-models' ? 'text' : 'embedding'}
-    />
-    <div class="dialog-actions">
-      <button class="button" onclick={() => (studio.modal = 'key')}>
-        <KeyRound size={16} />{t('toolbar.key')}
-      </button><button class="primary" onclick={close}>{t('common.done')}</button>
-    </div>
+    {#if studio.modal === 'text-models'}
+      <div class="model-picker">{@render modelPickerBody()}</div>
+    {:else}
+      {@render modelPickerBody()}
+    {/if}
   </Dialog>
 {:else if studio.modal === 'compare-decisions'}
   <Dialog title={t('compareModels.confirmDecisionTitle')} {close}>

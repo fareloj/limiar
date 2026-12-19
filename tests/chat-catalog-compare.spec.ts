@@ -144,9 +144,9 @@ test('comparação A vs B em LLM suporta protocolos diferentes e preserva A quan
   await button(page, 'Comparar modelos').click()
 
   // Troca B para Claude Haiku 5.5 (protocolo Messages vs Chat Completions de A)
-  await button(page, /B Kimi K3\.1 Pro/).click()
+  await button(page, /Trocar Modelo B · Kimi K3\.1 Pro/).click()
   await page.getByRole('dialog').locator('[data-model="claude-haiku-5-5"]').click()
-  await expect(button(page, /B Claude Haiku 5\.5/)).toContainText('Messages')
+  await expect(button(page, /Trocar Modelo B · Claude Haiku 5\.5/)).toContainText('Messages')
 
   const input = page.getByLabel('Mensagem para a LLM')
   await input.fill('Compare protocolos')

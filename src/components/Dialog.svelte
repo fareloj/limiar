@@ -7,7 +7,9 @@
     close,
     children,
     wide = false,
-  }: { title: string; close: () => void; children: Snippet; wide?: boolean } = $props()
+    dialogClass = '',
+  }: { title: string; close: () => void; children: Snippet; wide?: boolean; dialogClass?: string } =
+    $props()
   let dialog: HTMLDialogElement
   const id = $props.id()
   onMount(() => {
@@ -17,7 +19,7 @@
   })
 </script>
 
-<dialog bind:this={dialog} aria-labelledby={id} oncancel={close} class:wide>
+<dialog bind:this={dialog} aria-labelledby={id} oncancel={close} class={dialogClass} class:wide>
   <div class="dialog-title row">
     <h2 {id}>{title}</h2>
     <button class="icon end" aria-label={t('dialog.close')} onclick={close}><X size={19} /></button>

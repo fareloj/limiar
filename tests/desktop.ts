@@ -44,6 +44,7 @@ export async function openDesktop(
       failOnTextModel: '' as string,
       decisionModelsCalled: [] as string[],
       textModelsCalled: [] as string[],
+      textReplies: {} as Record<string, string>,
     }
     const chatCatalogState: { response: ChatCatalogResponse } = {
       response: { models: [...catalog], source: 'live' },
@@ -161,6 +162,25 @@ export async function openDesktop(
               active = args.requestId
               return new Promise((_resolve, reject) => (pending = reject))
             }
+            const usage = {
+              completion_tokens: 12,
+              ...(usageState.billing?.cost !== undefined && { cost: usageState.billing.cost }),
+              ...(usageState.billing && {
+                opencode: {
+                  billing_source: usageState.billing.billing_source ?? 'go',
+                  ...(usageState.billing.list_cost !== undefined && {
+                    list_cost: usageState.billing.list_cost,
+                  }),
+                  ...(usageState.billing.allowance !== undefined && {
+                    allowance: usageState.billing.allowance,
+                  }),
+                },
+              }),
+            }
+            const custom = compareControl.textReplies[args.model]
+            if (custom !== undefined) {
+              return { text: custom, durationMs: 480, finishReason: 'stop', usage }
+            }
             return {
               text:
                 args.model +
@@ -169,21 +189,7 @@ export async function openDesktop(
                 (locale === 'en' ? ' messages. ' : ' mensagens. ') +
                 args.messages.at(-1)?.content,
               durationMs: 480,
-              usage: {
-                completion_tokens: 12,
-                ...(usageState.billing?.cost !== undefined && { cost: usageState.billing.cost }),
-                ...(usageState.billing && {
-                  opencode: {
-                    billing_source: usageState.billing.billing_source ?? 'go',
-                    ...(usageState.billing.list_cost !== undefined && {
-                      list_cost: usageState.billing.list_cost,
-                    }),
-                    ...(usageState.billing.allowance !== undefined && {
-                      allowance: usageState.billing.allowance,
-                    }),
-                  },
-                }),
-              },
+              usage,
             }
           }
           if (cmd === 'generate_embeddings') {

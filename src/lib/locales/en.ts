@@ -333,7 +333,7 @@ export const en = {
   'textChat.sendTitle': 'Send message',
   'textChat.clearConfirmTitle': 'Start a new text chat?',
   'textChat.clearConfirmBody':
-    "This scenario's text history will be cleared from the session.",
+    "This scenario's text history and comparison result will be cleared from the session.",
   'textChat.clearButton': 'New text chat',
 
   // Embeddings
@@ -552,6 +552,9 @@ export const en = {
   'compareModels.textResultsAria': 'Side-by-side LLM comparison',
   'compareModels.pickA': 'Model A · {model}',
   'compareModels.pickB': 'Model B · {model}',
+  'compareModels.changeA': 'Change Model A · {model}',
+  'compareModels.changeB': 'Change Model B · {model}',
+  'compareModels.replyAria': 'Model {slot} reply · {model}',
   'compareModels.confirmDecisionTitle': 'Compare decision models?',
   'compareModels.confirmDecisionBody': 'Run {modelA} (A) and then {modelB} (B) sequentially on the current scenario.',
   'compareModels.confirmTextTitle': 'Compare LLM models?',
@@ -561,6 +564,7 @@ export const en = {
   'compareModels.entryStopped': 'Stopped before completion.',
   'compareModels.textEmptyTitle': 'Compare two LLMs side by side',
   'compareModels.textEmptyBody': 'Pick Model A and Model B above, write a prompt below, and run both sequentially.',
+  'markdown.codeAria': 'Code block',
 
   // Multimodal page
   'multimodal.casesAria': 'Multimodal cases',

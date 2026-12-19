@@ -208,13 +208,6 @@
         <code>{model.id}</code>
         <span class="chat-card-price">
           <span>{formatModelPricePair(model)}</span>
-          {#if model.hasPeakMultiplier}
-            <span class="peak-badge">
-              {model.peakFactor != null
-                ? t('modelCards.peakBadge', { factor: model.peakFactor })
-                : t('modelCards.peakBadgeGeneric')}
-            </span>
-          {/if}
         </span>
         <span class="chat-card-metrics">
           <span>
@@ -225,7 +218,16 @@
             {t('modelCards.speedLabel')}
             <b>{model.outputSpeed === null ? '—' : speedText(model.outputSpeed)}</b>
           </span>
-          <span class="protocol-pill">{protocolLabel(model.protocol)}</span>
+          <span class="chat-card-tags">
+            {#if model.hasPeakMultiplier}
+              <span class="peak-badge">
+                {model.peakFactor != null
+                  ? t('modelCards.peakBadge', { factor: model.peakFactor })
+                  : t('modelCards.peakBadgeGeneric')}
+              </span>
+            {/if}
+            <span class="protocol-pill">{protocolLabel(model.protocol)}</span>
+          </span>
         </span>
       </button>
     {/each}

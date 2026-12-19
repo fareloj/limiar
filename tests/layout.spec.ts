@@ -7,7 +7,7 @@ async function checkOverflow(page: Page) {
     const items = [
       document.documentElement,
       ...document.querySelectorAll<HTMLElement>(
-        '.pane,.toolbar,.workspace,nav,.question,.single-pane,.compose,.compare-row,.dialog-actions,.result-title,.levels,.thread',
+        '.pane,.toolbar,.workspace,nav,.question,.single-pane,.compose,.compare-row,.dialog-actions,.result-title,.levels,.thread,.text-compare-thread,.llm-scroll,.model-picker',
       ),
     ]
     return items

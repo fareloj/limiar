@@ -23,6 +23,143 @@
   margin-bottom: 16px;
   padding: 14px 0 18px;
 }
+/* Comparação A vs B de texto: uma folha, sem caixas; no desktop cada card rola por dentro. */
+.text-compare-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.text-compare-thread {
+  display: block;
+}
+.llm-reply.text-compare-card {
+  min-width: 0;
+  margin: 0;
+  padding: 14px 0 18px;
+  border: 0;
+  border-bottom: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.llm-reply.text-compare-card[data-slot='B'] {
+  border-left: 0;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-left: 0;
+  padding-top: 14px;
+}
+.llm-reply.text-compare-card .llm-scroll {
+  overflow: visible;
+}
+.llm-reply.text-compare-card .llm-scroll > .llm-markdown {
+  margin: 0;
+}
+.llm-reply.text-compare-card .llm-scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.llm-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--secondary);
+}
+.llm-identity .llm-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.llm-identity strong {
+  color: var(--ink);
+}
+.llm-identity .slot-letter {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-weight: 660;
+  color: var(--action);
+}
+.llm-identity .llm-protocol {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+.llm-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 4px 0 10px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+}
+.llm-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+@media (min-width: 821px) {
+  .text-compare-thread {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .text-compare-thread > .sent,
+  .text-compare-thread > .hint {
+    flex-shrink: 0;
+  }
+  .text-compare-thread > .blank {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+  .text-compare-grid {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .llm-reply.text-compare-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .llm-reply.text-compare-card[data-slot='A'] {
+    padding-right: 20px;
+  }
+  .llm-reply.text-compare-card[data-slot='B'] {
+    border-top: 0;
+    margin-top: 0;
+    border-left: 1px solid var(--line);
+    padding-left: 20px;
+    padding-right: 0;
+  }
+  .llm-reply.text-compare-card .llm-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+    padding: 2px 2px 2px 4px;
+  }
+  .text-compare-card .llm-identity {
+    min-height: calc(2.9em + 6px);
+  }
+  .text-compare-card .llm-meta {
+    min-height: calc(2.9em + 4px);
+  }
+}
+@media (max-width: 820px) {
+  .text-compare-thread {
+    overflow: visible;
+    max-height: none;
+    margin-right: 0;
+    padding-right: 0;
+  }
+}
 .llm-metadata {
   color: var(--secondary);
   font-size: 0.85rem;
@@ -31,11 +168,99 @@
 .llm-metadata strong {
   color: var(--ink);
 }
-.llm-text {
+.llm-markdown {
   margin: 9px 0;
-  white-space: pre-wrap;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--ink);
   overflow-wrap: anywhere;
-  line-height: 1.62;
+}
+.llm-reply:not(.text-compare-card) .llm-markdown {
+  max-width: 72ch;
+}
+.llm-markdown > :first-child {
+  margin-top: 0;
+}
+.llm-markdown > :last-child {
+  margin-bottom: 0;
+}
+.llm-markdown p {
+  margin: 0 0 0.75em;
+}
+.llm-markdown strong {
+  font-weight: 655;
+}
+.llm-markdown h3,
+.llm-markdown h4,
+.llm-markdown h5,
+.llm-markdown h6 {
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  margin: 1.1em 0 0.45em;
+}
+.llm-markdown h3 {
+  font-size: 1.125rem;
+  font-weight: 675;
+}
+.llm-markdown h4 {
+  font-size: 1rem;
+  font-weight: 675;
+}
+.llm-markdown h5,
+.llm-markdown h6 {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.llm-markdown ul,
+.llm-markdown ol {
+  margin: 0.35em 0 0.85em;
+  padding-left: 1.35em;
+}
+.llm-markdown li {
+  margin: 0.28em 0;
+}
+.llm-markdown li::marker {
+  color: var(--secondary);
+}
+.llm-markdown blockquote {
+  border-left: 3px solid var(--control);
+  padding: 0.1em 0 0.1em 0.9em;
+  margin: 0.8em 0;
+  color: var(--secondary);
+}
+.llm-markdown code {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.08em 0.35em;
+}
+.llm-markdown pre {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  max-width: 100%;
+  white-space: pre;
+  tab-size: 2;
+}
+.llm-markdown pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  line-height: 1.65;
+}
+.llm-markdown a {
+  color: var(--action);
+  text-underline-offset: 2px;
+}
+.llm-markdown hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.2em 0;
 }
 .game-room {
   padding: var(--panel-space) var(--pad);

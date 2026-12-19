@@ -334,6 +334,7 @@ export class Notebook {
 
   clearTextChat() {
     this.textTurns = []
+    this.textCompare = undefined
     this.textDraft = ''
     this.textSession = crypto.randomUUID()
   }
@@ -604,8 +605,9 @@ export class Studio {
       { slot: 'B', model: b },
     ]
     const entries: TextCompareEntry[] = []
+    const at = Date.now()
     book.error = ''
-    book.textCompare = { question, includeScenario, at: Date.now(), entries }
+    book.textCompare = { question, includeScenario, at, entries }
     this.waiting = true
     this.stopped = false
     let bothSucceeded = false
@@ -631,20 +633,20 @@ export class Studio {
             break
           }
           entries.push({ slot, model, protocol, reply })
-          book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }
+          book.textCompare = { question, includeScenario, at, entries: [...entries] }
         } catch (e) {
           if (this.stopped) {
             entries.push({ slot, model, protocol, stopped: true })
-            book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }
+            book.textCompare = { question, includeScenario, at, entries: [...entries] }
             break
           }
           const message = shortError(e)
           entries.push({ slot, model, protocol, error: message })
-          book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }
+          book.textCompare = { question, includeScenario, at, entries: [...entries] }
           if (/^HTTP (401|402|403|429)\b/.test(message)) break
         }
       }
-      book.textCompare = { question, includeScenario, at: Date.now(), entries: [...entries] }
+      book.textCompare = { question, includeScenario, at, entries: [...entries] }
       bothSucceeded = entries.length === 2 && entries.every((entry) => !!entry.reply)
       if (bothSucceeded) book.textDraft = ''
     } finally {

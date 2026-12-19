@@ -1,5 +1,14 @@
 <script lang="ts">
-  import { ArrowUp, Clock3, Columns2, MessageSquarePlus, MessagesSquare, Play, Square } from '@lucide/svelte'
+  import {
+    ArrowUp,
+    ChevronDown,
+    Clock3,
+    Columns2,
+    MessageSquarePlus,
+    MessagesSquare,
+    Play,
+    Square,
+  } from '@lucide/svelte'
   import { tick } from 'svelte'
   import { protocolLabel } from '../lib/chat-catalog'
   import { duration } from '../lib/decision'
@@ -7,12 +16,14 @@
   import type { Studio } from '../lib/studio.svelte'
   import { billingSummary } from '../lib/usage'
   import Dialog from './Dialog.svelte'
+  import MarkdownText from './MarkdownText.svelte'
 
   let { studio }: { studio: Studio } = $props()
   const book = $derived(studio.book)
   const comparing = $derived(studio.textChatView === 'compare')
   let input: HTMLTextAreaElement
   let thread = $state<HTMLDivElement | undefined>()
+  let compareThread = $state<HTMLDivElement | undefined>()
   let confirming = $state(false)
 
   function submit(event: KeyboardEvent) {
@@ -40,19 +51,32 @@
       })
     }
   })
+
+  const compareRunAt = $derived(comparing ? book.textCompare?.at : undefined)
+  $effect(() => {
+    const runAt = compareRunAt
+    if (!runAt) return
+    void tick().then(() => {
+      compareThread?.querySelectorAll<HTMLElement>('.llm-scroll').forEach((el) => {
+        el.scrollTop = 0
+      })
+    })
+  })
 </script>
 
 <section class="workspace chat" aria-label={t('textChat.aria')}>
   <div class="pane context">
     <div class="row pane-head">
       <h2>{t('textChat.context')}</h2>
-      <button
-        class="plain end"
-        disabled={studio.busy}
-        onclick={() => studio.openModelPicker('text-models', 'current')}
-      >
-        {t('textChat.models')}
-      </button>
+      {#if !comparing}
+        <button
+          class="plain end"
+          disabled={studio.busy}
+          onclick={() => studio.openModelPicker('text-models', 'current')}
+        >
+          {t('textChat.models')}
+        </button>
+      {/if}
     </div>
     <label class="check-row">
       <input
@@ -90,44 +114,65 @@
           <Columns2 size={14} />{t('textChat.modeCompare')}
         </button>
       </div>
-      {#if !comparing}
-        <button
-          class="plain end"
-          disabled={studio.busy || !book.textTurns.length}
-          onclick={() => (confirming = true)}
-        >
-          <MessageSquarePlus size={16} />{t('textChat.newChat')}
-        </button>
-      {/if}
+      <button
+        class="plain end"
+        disabled={studio.busy || (!book.textTurns.length && !book.textCompare)}
+        onclick={() => (confirming = true)}
+      >
+        <MessageSquarePlus size={16} />{t('textChat.newChat')}
+      </button>
     </div>
 
     {#if comparing}
-      <div class="compare-ab-bar text-ab-bar" role="region" aria-label={t('compareModels.textRegion')}>
+      <div class="text-ab-bar" role="region" aria-label={t('compareModels.textRegion')}>
         <button
           type="button"
-          class="button"
+          class="pick-button"
           disabled={studio.busy}
-          title={t('compareModels.pickA', { model: studio.chatModelName(studio.compareTextA) })}
+          aria-label={`${t('compareModels.changeA', {
+            model: studio.chatModelName(studio.compareTextA),
+          })} · ${protocolLabel(studio.chatModelProtocol(studio.compareTextA))}`}
+          aria-haspopup="dialog"
+          title={t('compareModels.changeA', {
+            model: studio.chatModelName(studio.compareTextA),
+          })}
           onclick={() => studio.openModelPicker('text-models', 'text-a')}
         >
-          <span class="slot-badge">A</span>
+          <span class="slot-letter" aria-hidden="true">A</span>
           <span>{studio.chatModelName(studio.compareTextA)}</span>
-          <span class="protocol-pill">{protocolLabel(studio.chatModelProtocol(studio.compareTextA))}</span>
+          <span class="pick-protocol"
+            >· {protocolLabel(studio.chatModelProtocol(studio.compareTextA))}</span
+          >
+          <ChevronDown size={14} aria-hidden="true" />
         </button>
         <span class="hint vs-label">vs</span>
         <button
           type="button"
-          class="button"
+          class="pick-button"
           disabled={studio.busy}
-          title={t('compareModels.pickB', { model: studio.chatModelName(studio.compareTextB) })}
+          aria-label={`${t('compareModels.changeB', {
+            model: studio.chatModelName(studio.compareTextB),
+          })} · ${protocolLabel(studio.chatModelProtocol(studio.compareTextB))}`}
+          aria-haspopup="dialog"
+          title={t('compareModels.changeB', {
+            model: studio.chatModelName(studio.compareTextB),
+          })}
           onclick={() => studio.openModelPicker('text-models', 'text-b')}
         >
-          <span class="slot-badge">B</span>
+          <span class="slot-letter" aria-hidden="true">B</span>
           <span>{studio.chatModelName(studio.compareTextB)}</span>
-          <span class="protocol-pill">{protocolLabel(studio.chatModelProtocol(studio.compareTextB))}</span>
+          <span class="pick-protocol"
+            >· {protocolLabel(studio.chatModelProtocol(studio.compareTextB))}</span
+          >
+          <ChevronDown size={14} aria-hidden="true" />
         </button>
       </div>
-      <div class="thread text-compare-thread" role="region" aria-label={t('compareModels.textResultsAria')}>
+      <div
+        class="thread text-compare-thread"
+        bind:this={compareThread}
+        role="region"
+        aria-label={t('compareModels.textResultsAria')}
+      >
         {#if book.textCompare}
           <p class="sent">{book.textCompare.question}</p>
           {#if studio.waiting}<p class="hint" role="status">{studio.progress}</p>{/if}
@@ -135,33 +180,47 @@
             {#each book.textCompare.entries as entry (entry.slot)}
               {@const billing = entry.reply ? billingSummary(entry.reply.usage) : undefined}
               <article class="llm-reply text-compare-card" data-slot={entry.slot}>
-                <div class="row llm-metadata">
-                  <span class="slot-badge">{entry.slot}</span>
-                  <strong>{studio.chatModelName(entry.model)}</strong>
-                  <span class="protocol-pill">{protocolLabel(entry.protocol)}</span>
+                <div class="llm-identity">
+                  <span class="slot-letter" aria-hidden="true">{entry.slot}</span>
+                  <span class="llm-title"
+                    ><strong>{studio.chatModelName(entry.model)}</strong>
+                    <span class="llm-protocol">· {protocolLabel(entry.protocol)}</span></span
+                  >
                 </div>
-                {#if entry.reply}
-                  <div class="row llm-submeta">
-                    <span class="row"><Clock3 size={13} />{duration(entry.reply.durationMs)}</span>
+                <div class="llm-meta">
+                  {#if entry.reply}
+                    <span><Clock3 size={13} aria-hidden="true" />{duration(entry.reply.durationMs)}</span>
                     {#if typeof entry.reply.usage?.completion_tokens === 'number' && Number.isFinite(entry.reply.usage.completion_tokens)}
-                      <span>·</span>
                       <span>
                         {t('textChat.outputTokens', {
                           count: formatNumber(entry.reply.usage.completion_tokens),
                         })}
                       </span>
                     {/if}
-                    {#if billing}<span>·</span><span class="billing">{billing}</span>{/if}
-                  </div>
-                  <p class="llm-text">{entry.reply.text}</p>
-                  {#if entry.reply.finishReason === 'length'}
-                    <p class="hint">{t('textChat.limit')}</p>
                   {/if}
-                {:else if entry.stopped}
-                  <p class="hint" role="status">{t('compareModels.entryStopped')}</p>
-                {:else if entry.error}
-                  <p class="error" role="alert">{entry.error}</p>
-                {/if}
+                  {#if billing}<span class="billing">{billing}</span>{/if}
+                </div>
+                <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+                <div
+                  class="llm-scroll"
+                  tabindex="0"
+                  role="region"
+                  aria-label={t('compareModels.replyAria', {
+                    slot: entry.slot,
+                    model: studio.chatModelName(entry.model),
+                  })}
+                >
+                  {#if entry.reply}
+                    <MarkdownText text={entry.reply.text} />
+                    {#if entry.reply.finishReason === 'length'}
+                      <p class="hint">{t('textChat.limit')}</p>
+                    {/if}
+                  {:else if entry.stopped}
+                    <p class="hint" role="status">{t('compareModels.entryStopped')}</p>
+                  {:else if entry.error}
+                    <p class="error" role="alert">{entry.error}</p>
+                  {/if}
+                </div>
               </article>
             {/each}
           </div>
@@ -198,7 +257,7 @@
                 </span>{/if}
               {#if billing}<span class="billing">{billing}</span>{/if}
             </div>
-            <p class="llm-text">{turn.text}</p>
+            <MarkdownText text={turn.text} />
             {#if turn.finishReason === 'length'}<p class="hint">
                 {t('textChat.limit')}
               </p>{/if}

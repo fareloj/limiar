@@ -505,7 +505,12 @@
         modelB: `${decisionModels[studio.compareDecisionB].name} · ${providerLabel(decisionModels[studio.compareDecisionB].provider)}`,
       })}
     </p>
-    <p class="hint">{t('compareModels.confirmCostNote')}</p>
+    <p class="hint">
+      {t('compareModels.confirmDecisionCostNote', {
+        providerA: providerLabel(decisionModels[studio.compareDecisionA].provider),
+        providerB: providerLabel(decisionModels[studio.compareDecisionB].provider),
+      })}
+    </p>
     <div class="dialog-actions">
       <button type="button" class="button" data-initial onclick={close}>{t('common.cancel')}</button>
       <button

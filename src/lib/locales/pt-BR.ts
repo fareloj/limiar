@@ -79,7 +79,8 @@ export const ptBR = {
   'toolbar.repeatLabel': 'Repetir e comparar',
   'toolbar.repeatDescription': 'Repetir o mesmo cenário',
   'toolbar.runTimes': 'Executar {count} vezes e comparar',
-  'toolbar.repeatNote': 'Cada execução usa uma chamada do seu plano Go.',
+  'toolbar.repeatNote':
+    'Cada execução usa uma chamada ao provedor do modelo selecionado.',
 
   // Workspace menu
   'workspaceMenu.label': 'Arquivo',
@@ -244,7 +245,7 @@ export const ptBR = {
   'results.visual': 'Visual',
   'results.demo': 'Demo · dados simulados',
   'results.demoTitle':
-    'Dados de exemplo. Execute para obter dados reais do Go.',
+    'Dados de exemplo. Execute para obter dados reais do provedor selecionado.',
   'results.historyLabel': 'Histórico de execuções',
   'results.run': 'Execução {seq}',
   'results.historyDescription': 'Nesta sessão · últimas 30',
@@ -273,7 +274,7 @@ export const ptBR = {
   'compare.missingRun': 'Falta uma execução',
   'compare.emptyTitle': 'Teste o mesmo cenário duas vezes',
   'compare.emptyHint':
-    'Compare respostas, probabilidades e tempo lado a lado. Cada execução faz uma chamada ao Go.',
+    'Compare respostas, probabilidades e tempo lado a lado. Cada execução faz uma chamada ao provedor selecionado.',
   'compare.runAgain': 'Executar novamente',
   'compare.runTwice': 'Executar 2 vezes',
   'compare.historyHeading': 'Histórico da sessão',
@@ -618,6 +619,7 @@ export const ptBR = {
   'compareModels.confirmDecisionBody': 'Executar {modelA} (A) e depois {modelB} (B) sequencialmente no cenário atual.',
   'compareModels.confirmTextTitle': 'Comparar modelos LLM?',
   'compareModels.confirmTextBody': 'Enviar o mesmo prompt sequencialmente para {modelA} ({protocolA}) e depois {modelB} ({protocolB}).',
+  'compareModels.confirmDecisionCostNote': 'Usa 2 chamadas sequenciais: {providerA} para A e depois {providerB} para B. Parar em B preserva A.',
   'compareModels.confirmCostNote': 'Usa 2 chamadas sequenciais ao OpenCode Go. Parar em B preserva A.',
   'compareModels.confirmRun': 'Executar A vs B',
   'compareModels.entryStopped': 'Interrompido antes de concluir.',

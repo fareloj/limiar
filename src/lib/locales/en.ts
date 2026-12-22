@@ -74,7 +74,7 @@ export const en = {
   'toolbar.repeatLabel': 'Repeat and compare',
   'toolbar.repeatDescription': 'Repeat the same scenario',
   'toolbar.runTimes': 'Run {count} times and compare',
-  'toolbar.repeatNote': 'Each run uses one call from your Go plan.',
+  'toolbar.repeatNote': "Each run uses one call to the selected model's provider.",
 
   // Workspace menu
   'workspaceMenu.label': 'File',
@@ -235,7 +235,7 @@ export const en = {
   'results.formatGroup': 'Result format',
   'results.visual': 'Visual',
   'results.demo': 'Demo · sample data',
-  'results.demoTitle': 'Sample data. Run to get real data from Go.',
+  'results.demoTitle': 'Sample data. Run to get real data from the selected provider.',
   'results.historyLabel': 'Run history',
   'results.run': 'Run {seq}',
   'results.historyDescription': 'This session · last 30',
@@ -263,7 +263,7 @@ export const en = {
   'compare.missingRun': 'One run is missing',
   'compare.emptyTitle': 'Test the same scenario twice',
   'compare.emptyHint':
-    'Compare answers, probabilities, and time side by side. Each run makes one call to Go.',
+    'Compare answers, probabilities, and time side by side. Each run makes one call to the selected provider.',
   'compare.runAgain': 'Run again',
   'compare.runTwice': 'Run twice',
   'compare.historyHeading': 'Session history',
@@ -595,6 +595,7 @@ export const en = {
   'compareModels.confirmDecisionBody': 'Run {modelA} (A) and then {modelB} (B) sequentially on the current scenario.',
   'compareModels.confirmTextTitle': 'Compare LLM models?',
   'compareModels.confirmTextBody': 'Send the same prompt sequentially to {modelA} ({protocolA}) and then {modelB} ({protocolB}).',
+  'compareModels.confirmDecisionCostNote': 'Uses 2 sequential calls: {providerA} for A, then {providerB} for B. Stopping during B preserves A.',
   'compareModels.confirmCostNote': 'Uses 2 sequential OpenCode Go calls. Stopping during B preserves A.',
   'compareModels.confirmRun': 'Run A vs B',
   'compareModels.entryStopped': 'Stopped before completion.',

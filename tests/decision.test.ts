@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   MODEL,
   FILE_LIMIT,
-  ENDPOINT,
   byteSize,
   chatPayload,
   draftOf,
@@ -20,11 +19,12 @@ import {
   type Run,
 } from '../src/lib/decision'
 import { examples, exampleRun } from '../src/lib/examples'
+import { decisionEndpoint } from '../src/lib/providers'
 
 describe('Formato do Google', () => {
   it('entrega perguntas no mesmo mapa e não inclui configurações ou credenciais', () => {
     expect(MODEL).toBe('gemini-decision-2')
-    expect(ENDPOINT).toBe('https://opencode.ai/inference/go/systemone/v1/systemone')
+    expect(decisionEndpoint('go')).toBe('https://opencode.ai/inference/go/systemone/v1/systemone')
     const scenario = examples()[0]
     const p = payloadOf(scenario)
     expect(Object.keys(p)).toEqual(['model', 'input', 'questions'])

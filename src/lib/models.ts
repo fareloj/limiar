@@ -1,78 +1,97 @@
+import providerModels from '../../src-tauri/data/provider_models.json' with { type: 'json' }
 import { getLocale, t } from './i18n'
+import type { TranslationKey } from './locales/en'
+import type { Provider } from './providers'
 
 export type DecisionMedia = 'image' | 'audio' | 'video' | 'document'
+
+export type DecisionMediaRule = {
+  readonly type: DecisionMedia
+  readonly mimes: readonly string[]
+}
 
 export type DecisionModelInfo = {
   readonly name: string
   readonly input: string
   readonly description: string
+  readonly provider: Provider
+  readonly remoteId: string
   readonly media: readonly DecisionMedia[]
-  readonly imageMimes?: readonly string[]
+  readonly mediaRules: readonly DecisionMediaRule[]
   readonly context: number
+  readonly pricePerMillion: number
+  readonly decisionIndex: number | null
 }
 
-const decisionModelData = {
-  'gemini-decision-2': {
-    name: 'Gemini Decision 2',
-    get input() {
-      return t('models.decision.gemini2.input')
-    },
-    get description() {
-      return t('models.decision.gemini2.description')
-    },
-    media: ['image', 'audio', 'video', 'document'],
-    context: 262144,
-  },
-  'gemini-decision-1': {
-    name: 'Gemini Decision 1',
-    get input() {
-      return t('models.decision.gemini1.input')
-    },
-    get description() {
-      return t('models.decision.gemini1.description')
-    },
-    media: ['image', 'audio', 'video', 'document'],
-    context: 262144,
-  },
-  'gpt-6-luna-decision': {
-    name: 'GPT-6 Luna Decision',
-    get input() {
-      return t('models.decision.gpt6.input')
-    },
-    get description() {
-      return t('models.decision.gpt6.description')
-    },
-    media: ['image'],
-    imageMimes: ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
-    context: 1050000,
-  },
-  'jev-1.16': {
-    name: 'Jev 1.16',
-    get input() {
-      return t('models.decision.jev116.input')
-    },
-    get description() {
-      return t('models.decision.jev116.description')
-    },
-    media: ['image'],
-    imageMimes: ['image/png', 'image/jpeg'],
-    context: 64000,
-  },
-  'jev-1.14': {
-    name: 'Jev 1.14',
-    get input() {
-      return t('models.decision.jev114.input')
-    },
-    get description() {
-      return t('models.decision.jev114.description')
-    },
-    media: ['image'],
-    imageMimes: ['image/png', 'image/jpeg'],
-    context: 64000,
-  },
-} satisfies Record<string, DecisionModelInfo>
+const goDecisionKeys = [
+  'gemini-decision-2',
+  'gemini-decision-1',
+  'gpt-6-luna-decision',
+  'jev-1.16',
+  'jev-1.14',
+] as const
 
-export type DecisionModel = keyof typeof decisionModelData
+const openRouterDecisionKeys = [
+  'openrouter:google/gemini-decision-2',
+  'openrouter:google/gemini-decision-1',
+  'openrouter:openai/gpt-6-luna-decisions',
+  'openrouter:typesafe/jev-1.16',
+  'openrouter:typesafe/jev-1.14',
+  'openrouter:liquid/d1.3',
+  'openrouter:microsoft/microsoft-decision-1.1',
+  'openrouter:subquadratic/subq-snap-1.3',
+] as const
+
+const decisionKeys = [...goDecisionKeys, ...openRouterDecisionKeys] as const
+
+export type GoDecisionModel = (typeof goDecisionKeys)[number]
+export type DecisionModel = (typeof decisionKeys)[number]
+
+type RegistryDecision = {
+  key: string
+  provider: Provider
+  remoteId: string
+  name: string
+  inputKey: string
+  descriptionKey: string
+  canonicalSlugs: string[]
+  media: { type: DecisionMedia; mimes: string[] }[]
+  questions: string[]
+  context: number
+  decisionIndex: number | null
+  pricePerMillion: number
+}
+
+const registry = providerModels as { decisions: RegistryDecision[] }
+const registryDecisions = new Map(registry.decisions.map((entry) => [entry.key, entry]))
+
+if (
+  registryDecisions.size !== decisionKeys.length ||
+  decisionKeys.some((key) => !registryDecisions.has(key))
+)
+  throw Error('Decision model registry does not match the TypeScript catalog.')
+
+const decisionModelData = {} as Record<DecisionModel, DecisionModelInfo>
+for (const key of decisionKeys) {
+  const entry = registryDecisions.get(key)!
+  decisionModelData[key] = {
+    name: entry.name,
+    get input() {
+      return t(entry.inputKey as TranslationKey)
+    },
+    get description() {
+      return t(entry.descriptionKey as TranslationKey)
+    },
+    provider: entry.provider,
+    remoteId: entry.remoteId,
+    media: entry.media.map((rule) => rule.type),
+    mediaRules: entry.media,
+    context: entry.context,
+    pricePerMillion: entry.pricePerMillion,
+    decisionIndex: entry.decisionIndex,
+  }
+}
+
 export const decisionModels: Record<DecisionModel, DecisionModelInfo> = decisionModelData
 export const DEFAULT_DECISION: DecisionModel = 'gemini-decision-2'
 
@@ -87,10 +106,13 @@ const mediaLabelKeys = {
   document: 'models.media.document',
 } as const
 
-const imageNames = (mimes: readonly string[]) =>
-  mimes.map((mime) =>
-    mime === 'image/jpeg' ? 'JPEG' : mime === 'image/png' ? 'PNG' : mime.split('/')[1].toUpperCase(),
-  )
+const formatNames = (mimes: readonly string[]) =>
+  mimes.map((mime) => {
+    if (mime === 'image/jpeg') return 'JPEG'
+    if (mime === 'image/png') return 'PNG'
+    if (mime === 'application/pdf') return 'PDF'
+    return mime.split('/')[1].toUpperCase()
+  })
 
 export function decisionMediaError(
   model: DecisionModel,
@@ -106,11 +128,12 @@ export function decisionMediaError(
       const accepted = getLocale() === 'pt-BR' ? info.input.toLowerCase() : info.input
       return t('models.error.mediaType', { model: info.name, media, accepted })
     }
-    if (type === 'image' && info.imageMimes && !info.imageMimes.includes(file.mime_type)) {
-      return t('models.error.imageFormat', {
+    const rule = info.mediaRules.find((item) => item.type === type)
+    if (rule && !rule.mimes.includes(file.mime_type)) {
+      return t(type === 'image' ? 'models.error.imageFormat' : 'models.error.fileFormat', {
         model: info.name,
         mime: file.mime_type,
-        formats: imageNames(info.imageMimes).join(', '),
+        formats: formatNames(rule.mimes).join(', '),
       })
     }
   }

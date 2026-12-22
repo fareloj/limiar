@@ -7,8 +7,8 @@ import {
 } from './chat-catalog'
 import { getLocale, intlLocale, t, type Locale } from './i18n'
 import type { TranslationKey } from './locales/en'
-import type { DecisionModel } from './models'
-import type { EmbeddingModel } from './embedding'
+import type { GoDecisionModel } from './models'
+import type { GoEmbeddingModel } from './embedding'
 
 export { AA_INDEX_VERSION, AA_LEADERBOARD_URL }
 
@@ -66,7 +66,7 @@ export const llmDocs: LlmDoc[] = fallbackChatModels.map((model) => {
 })
 
 export type EmbeddingDoc = {
-  model: EmbeddingModel
+  model: GoEmbeddingModel
   qualityRank: number
   dimensions: string
   pricePerMillion: number
@@ -78,7 +78,7 @@ export function embeddingQualityNote(): string {
 }
 
 const embeddingDetails: {
-  model: EmbeddingModel
+  model: GoEmbeddingModel
   qualityRank: number
   pricePerMillion: number
   dimensionsKey: TranslationKey
@@ -120,7 +120,7 @@ export const embeddingDocs: EmbeddingDoc[] = embeddingDetails.map((details) => (
 }))
 
 export type DecisionDoc = {
-  model: DecisionModel
+  model: GoDecisionModel
   qualityRank: number
   latencyMs: number
   summary: string
@@ -143,11 +143,11 @@ export const decisionLatency = {
     'gpt-6-luna-decision': [368, 350, 424],
     'jev-1.16': [1528, 239, 236],
     'jev-1.14': [249, 215, 244],
-  } satisfies Record<DecisionModel, number[]>,
+  } satisfies Record<GoDecisionModel, number[]>,
 }
 
 const decisionDetails: {
-  model: DecisionModel
+  model: GoDecisionModel
   qualityRank: number
   latencyMs: number
   summaryKey: TranslationKey
@@ -197,4 +197,4 @@ export const decisionLatencyRanks = Object.fromEntries(
   [...decisionDocs]
     .sort((a, b) => a.latencyMs - b.latencyMs)
     .map((item, index) => [item.model, index + 1]),
-) as Record<DecisionModel, number>
+) as Record<GoDecisionModel, number>

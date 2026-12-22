@@ -37,7 +37,7 @@ function audio(): Attachment {
 }
 
 describe('catálogo de modelos de decisão', () => {
-  it('inclui os cinco modelos do OpenCode Go e mantém Gemini Decision 2 como padrão', () => {
+  it('inclui os treze modelos (Go e OpenRouter) e mantém Gemini Decision 2 como padrão', () => {
     expect(Object.keys(decisionModels).sort()).toEqual(
       [
         'gemini-decision-2',
@@ -45,6 +45,14 @@ describe('catálogo de modelos de decisão', () => {
         'gpt-6-luna-decision',
         'jev-1.16',
         'jev-1.14',
+        'openrouter:google/gemini-decision-2',
+        'openrouter:google/gemini-decision-1',
+        'openrouter:openai/gpt-6-luna-decisions',
+        'openrouter:typesafe/jev-1.16',
+        'openrouter:typesafe/jev-1.14',
+        'openrouter:liquid/d1.3',
+        'openrouter:microsoft/microsoft-decision-1.1',
+        'openrouter:subquadratic/subq-snap-1.3',
       ].sort(),
     )
     expect(DEFAULT_DECISION).toBe('gemini-decision-2')
@@ -86,9 +94,17 @@ describe('catálogo de modelos de decisão', () => {
 })
 
 describe('catálogo de embeddings', () => {
-  it('lista três modelos e dimensões válidas por modelo', () => {
+  it('lista sete modelos e dimensões válidas por modelo', () => {
     expect(Object.keys(embeddingModels).sort()).toEqual(
-      ['gemini-embedding-2', 'text-embedding-3-small', 'qwen3-embedding-8b'].sort(),
+      [
+        'gemini-embedding-2',
+        'text-embedding-3-small',
+        'qwen3-embedding-8b',
+        'openrouter:google/gemini-embedding-2',
+        'openrouter:qwen/qwen3-embedding-8b',
+        'openrouter:openai/text-embedding-3-small',
+        'openrouter:openai/text-embedding-3-large',
+      ].sort(),
     )
     expect(DEFAULT_EMBEDDING_MODEL).toBe('gemini-embedding-2')
     expect(embeddingModels['gemini-embedding-2'].dimensions).toEqual([768, 1536, 3072])

@@ -14,6 +14,10 @@ export const en = {
   'common.copied': 'Copied',
   'common.open': 'Open',
 
+  // Providers
+  'provider.go': 'OpenCode Go',
+  'provider.openrouter': 'OpenRouter',
+
   // Language switcher
   'toolbar.language': 'Language',
   'toolbar.languageDescription': 'Interface language',
@@ -790,6 +794,30 @@ export const en = {
   'models.decision.jev114.input': 'Text and images (PNG and JPEG)',
   'models.decision.jev114.description':
     'Previous Jev version for low-cost typed decisions over text and images.',
+  'models.decision.openrouter.gemini2.input': 'Text, image, audio, video, and PDF',
+  'models.decision.openrouter.gemini2.description':
+    'Google Gemini Decision 2 via OpenRouter for calibrated probabilities on yes or no, choice, and scale questions.',
+  'models.decision.openrouter.gemini1.input': 'Text, image, audio, video, and PDF',
+  'models.decision.openrouter.gemini1.description':
+    "First generation of Google's decision model via OpenRouter, with the same multimodal support as Decision 2.",
+  'models.decision.openrouter.gpt6.input': 'Text and images (PNG, JPEG, and WebP)',
+  'models.decision.openrouter.gpt6.description':
+    'GPT-6 Luna via OpenRouter for typed questions over text and images.',
+  'models.decision.openrouter.jev116.input': 'Text and images (PNG and JPEG)',
+  'models.decision.openrouter.jev116.description':
+    'TypeSafe System One via OpenRouter for fast probabilistic decisions over text and images.',
+  'models.decision.openrouter.jev114.input': 'Text and images (PNG and JPEG)',
+  'models.decision.openrouter.jev114.description':
+    'Previous Jev version via OpenRouter for low-cost typed decisions over text and images.',
+  'models.decision.openrouter.liquid.input': 'Text and images (PNG, JPEG, and WebP)',
+  'models.decision.openrouter.liquid.description':
+    'Liquid d1.3 via OpenRouter for typed probabilistic decisions over text and images.',
+  'models.decision.openrouter.microsoft.input': 'Text and images (PNG and JPEG)',
+  'models.decision.openrouter.microsoft.description':
+    'Microsoft Decision 1.1 via OpenRouter for typed decisions over text and images.',
+  'models.decision.openrouter.subq.input': 'Text and images (PNG, JPEG, and WebP)',
+  'models.decision.openrouter.subq.description':
+    'SubQ Snap 1.3 via OpenRouter for typed decisions over text and images.',
   'models.media.image': 'images',
   'models.media.audio': 'audio',
   'models.media.video': 'video',
@@ -798,6 +826,8 @@ export const en = {
   'models.error.mediaType': '{model} does not accept {media}. Accepted input: {accepted}.',
   'models.error.imageFormat':
     '{model} does not accept this image format ({mime}). Accepted formats: {formats}.',
+  'models.error.fileFormat':
+    '{model} does not accept this file format ({mime}). Accepted formats: {formats}.',
 
   // Embedding catalog and helpers
   'embedding.gemini.description':
@@ -806,6 +836,14 @@ export const en = {
     'Multilingual Qwen embeddings with a native dimension of 4,096.',
   'embedding.openai.description':
     'Compact OpenAI embeddings with 512 or 1,536 dimensions.',
+  'embedding.openrouter.gemini.description':
+    'Google embeddings via OpenRouter for text with adjustable dimensions: 768, 1,536, or 3,072.',
+  'embedding.openrouter.qwen.description':
+    'Multilingual Qwen embeddings via OpenRouter with a native dimension of 4,096.',
+  'embedding.openrouter.openaiSmall.description':
+    'Compact OpenAI embeddings via OpenRouter with 512 or 1,536 dimensions.',
+  'embedding.openrouter.openaiLarge.description':
+    'OpenAI embeddings via OpenRouter with 1,024 or 3,072 dimensions.',
   'embedding.or': 'or',
   'embedding.error.draft': 'Invalid embedding draft.',
   'embedding.error.model': 'Choose an embedding model available in Limiar.',

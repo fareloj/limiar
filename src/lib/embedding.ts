@@ -1,52 +1,82 @@
+import providerModels from '../../src-tauri/data/provider_models.json' with { type: 'json' }
 import { formatNumber, getLocale, t, tFor, type Locale } from './i18n'
+import type { TranslationKey } from './locales/en'
+import type { Provider } from './providers'
 import type { RawUsage } from './usage'
 
 export type EmbeddingModelInfo = {
   readonly name: string
   readonly description: string
+  readonly provider: Provider
+  readonly remoteId: string
   readonly dimensions: readonly number[]
   readonly defaultDimensions: number | null
   readonly maxDimensions: number
   readonly context: number
+  readonly pricePerMillion: number
 }
 
-export type EmbeddingModel = 'gemini-embedding-2' | 'qwen3-embedding-8b' | 'text-embedding-3-small'
+const goEmbeddingKeys = [
+  'gemini-embedding-2',
+  'qwen3-embedding-8b',
+  'text-embedding-3-small',
+] as const
 
-export const embeddingModels: Record<EmbeddingModel, EmbeddingModelInfo> = {
-  'gemini-embedding-2': {
-    name: 'Gemini Embedding 2',
-    get description() {
-      return t('embedding.gemini.description')
-    },
-    dimensions: [768, 1536, 3072],
-    defaultDimensions: 768,
-    maxDimensions: 3072,
-    context: 8192,
-  },
-  'qwen3-embedding-8b': {
-    name: 'Qwen3 Embedding 8B',
-    get description() {
-      return t('embedding.qwen.description')
-    },
-    dimensions: [],
-    defaultDimensions: null,
-    maxDimensions: 4096,
-    context: 32768,
-  },
-  'text-embedding-3-small': {
-    name: 'text-embedding-3-small',
-    get description() {
-      return t('embedding.openai.description')
-    },
-    dimensions: [512, 1536],
-    defaultDimensions: 1536,
-    maxDimensions: 1536,
-    context: 8192,
-  },
+const openRouterEmbeddingKeys = [
+  'openrouter:google/gemini-embedding-2',
+  'openrouter:qwen/qwen3-embedding-8b',
+  'openrouter:openai/text-embedding-3-small',
+  'openrouter:openai/text-embedding-3-large',
+] as const
+
+const embeddingKeys = [...goEmbeddingKeys, ...openRouterEmbeddingKeys] as const
+
+export type GoEmbeddingModel = (typeof goEmbeddingKeys)[number]
+export type EmbeddingModel = (typeof embeddingKeys)[number]
+
+type RegistryEmbedding = {
+  key: string
+  provider: Provider
+  remoteId: string
+  name: string
+  descriptionKey: string
+  canonicalSlugs: string[]
+  dimensions: number[]
+  defaultDimensions: number | null
+  maxDimensions: number
+  context: number
+  pricePerMillion: number
 }
 
+const registry = providerModels as { embeddings: RegistryEmbedding[] }
+const registryEmbeddings = new Map(registry.embeddings.map((entry) => [entry.key, entry]))
+
+if (
+  registryEmbeddings.size !== embeddingKeys.length ||
+  embeddingKeys.some((key) => !registryEmbeddings.has(key))
+)
+  throw Error('Embedding model registry does not match the TypeScript catalog.')
+
+const embeddingModelData = {} as Record<EmbeddingModel, EmbeddingModelInfo>
+for (const key of embeddingKeys) {
+  const entry = registryEmbeddings.get(key)!
+  embeddingModelData[key] = {
+    name: entry.name,
+    get description() {
+      return t(entry.descriptionKey as TranslationKey)
+    },
+    provider: entry.provider,
+    remoteId: entry.remoteId,
+    dimensions: entry.dimensions,
+    defaultDimensions: entry.defaultDimensions,
+    maxDimensions: entry.maxDimensions,
+    context: entry.context,
+    pricePerMillion: entry.pricePerMillion,
+  }
+}
+
+export const embeddingModels: Record<EmbeddingModel, EmbeddingModelInfo> = embeddingModelData
 export const DEFAULT_EMBEDDING_MODEL: EmbeddingModel = 'gemini-embedding-2'
-export const EMBEDDING_ENDPOINT = 'https://opencode.ai/inference/go/openai/v1/embeddings'
 
 export type EmbeddingDraft = {
   model: EmbeddingModel

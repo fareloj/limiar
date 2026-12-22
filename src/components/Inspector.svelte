@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { ENDPOINT, shortError, type Payload, type Run } from '../lib/decision'
+  import { shortError, type Payload, type Run } from '../lib/decision'
   import { desktop, previewGo } from '../lib/api'
   import { t } from '../lib/i18n'
+  import { decisionEndpoint, providerOfDecisionModel } from '../lib/providers'
   import JsonBlock from './JsonBlock.svelte'
   let {
     run,
@@ -18,6 +19,9 @@
   })
   const source = $derived(run?.payload ?? payload)
   const tab = $derived(!run && mode === 'reply' ? 'google' : mode)
+  const endpoint = $derived(
+    decisionEndpoint(source ? providerOfDecisionModel(source.model) : 'go'),
+  )
   const preview = $derived(tab === 'go' && source && desktop ? previewGo(source) : undefined)
 </script>
 
@@ -41,7 +45,7 @@
   {:else if tab === 'google'}
     <JsonBlock value={source} label={t('inspector.googleFormat')} />
   {:else}
-    <code class="endpoint">POST {ENDPOINT}</code>
+    <code class="endpoint">POST {endpoint}</code>
     {#if !desktop}<p class="hint">{t('inspector.webOnly')}</p>
     {:else}
       {#await preview}<p class="hint">{t('inspector.preparing')}</p>

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { button, openDesktop } from './desktop'
-import { ENDPOINT, MODEL, type Payload } from '../src/lib/decision'
+import { MODEL, type Payload } from '../src/lib/decision'
+import { decisionEndpoint } from '../src/lib/providers'
 
 test('edita e executa pelo teclado, inspeciona o envio e diferencia resultados antigos', async ({
   page,
@@ -22,7 +23,7 @@ test('edita e executa pelo teclado, inspeciona o envio e diferencia resultados a
   await button(page, 'Google').click()
   await expect(json).toContainText('"input": "Pedido #123')
   await button(page, 'OpenCode Go').click()
-  await expect(page.getByText('POST ' + ENDPOINT)).toBeVisible()
+  await expect(page.getByText('POST ' + decisionEndpoint('go'))).toBeVisible()
   await expect(json).toContainText('"state": "Pedido #123')
   await expect(json).not.toContainText('Bearer')
   await button(page, 'Visual').click()

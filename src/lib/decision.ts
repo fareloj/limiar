@@ -3,7 +3,6 @@ import { formatNumber, intlLocale, t } from './i18n'
 import type { RawUsage } from './usage'
 
 export const MODEL = DEFAULT_DECISION
-export const ENDPOINT = 'https://opencode.ai/inference/go/systemone/v1/systemone'
 export const FILE_LIMIT = 8 * 1024 * 1024
 export type Kind = 'choice' | 'noul' | 'score'
 export const kinds: Record<Kind, string> = {

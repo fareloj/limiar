@@ -5,11 +5,11 @@
   import { billingSummary } from '../lib/usage'
   import {
     cosine,
-    EMBEDDING_ENDPOINT,
     embeddingDimensionOptions,
     embeddingModels,
     exampleEmbedding,
   } from '../lib/embedding'
+  import { embeddingEndpoint, providerOfEmbeddingModel } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
   import JsonBlock from './JsonBlock.svelte'
   import Select from './Select.svelte'
@@ -19,6 +19,7 @@
   const run = $derived(studio.embeddingRun)
   const billing = $derived(run ? billingSummary(run.usage) : undefined)
   const dimensionOptions = $derived(embeddingDimensionOptions(draft.model))
+  const endpoint = $derived(embeddingEndpoint(providerOfEmbeddingModel(draft.model)))
   const ranked = $derived(
     run?.vectors
       .slice(1)
@@ -242,7 +243,7 @@
       <code class="embedding-endpoint" title={t('embeddings.endpointTitle')}
         >{run?.model ?? draft.model}</code
       >
-      <span class="hint">{EMBEDDING_ENDPOINT}</span>
+      <span class="hint">{endpoint}</span>
     </div>
   </section>
 </div>

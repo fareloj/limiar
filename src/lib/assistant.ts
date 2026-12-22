@@ -139,9 +139,17 @@ function decodeAction(value: unknown): AssistantAction {
       allowed(value, ['kind', 'model', 'suite'])
       return { kind: value.kind, model: modelOf(value.model), suite: readSuite(value.suite) }
     case 'run_scenario':
+      allowed(value, ['kind', 'model'])
+      return {
+        kind: 'run_scenario',
+        model: value.model === undefined ? undefined : modelOf(value.model),
+      }
     case 'run_bench':
       allowed(value, ['kind', 'model'])
-      return { kind: value.kind, model: value.model === undefined ? undefined : modelOf(value.model) }
+      return {
+        kind: 'run_bench',
+        model: value.model === undefined ? undefined : modelOf(value.model),
+      }
     case 'draft_embeddings':
       allowed(value, ['kind', 'model', 'query', 'items', 'dimensions'])
       return {

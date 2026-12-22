@@ -3325,3 +3325,666 @@ async fn catalog_cache_and_fallback_are_reported() {
     assert_eq!(second.embeddings.source, catalog::CatalogSource::Fallback);
     assert!(second.embeddings.entries.is_empty());
 }
+
+fn live_openrouter_service() -> Service {
+    let key = Credential::local(Provider::OpenRouter)
+        .expect("Configure OPENROUTER_API_KEY para o teste live do OpenRouter.");
+    Service::new(
+        go_client(),
+        ProviderAuth {
+            go: None,
+            openrouter: Some(key),
+        },
+    )
+}
+
+fn live_account_error(error: &str) -> bool {
+    ["HTTP 401", "HTTP 402", "HTTP 403", "HTTP 429"]
+        .iter()
+        .any(|prefix| error.starts_with(prefix))
+}
+
+fn live_text_input() -> Value {
+    json!("A cobrança apareceu duas vezes. Preciso do estorno hoje.")
+}
+
+fn verify_live_text_decision(
+    spec: &'static providers::DecisionSpec,
+    body: &DecisionBody,
+    output: &decisions::Execution,
+) -> Result<String, String> {
+    let response = &output.response;
+    if !valid_response(body, response, spec) {
+        return Err("production validation rejected the response".into());
+    }
+    let model = response["model"]
+        .as_str()
+        .ok_or_else(|| "missing returned model".to_owned())?;
+    if !spec.matches_response_model(model) {
+        return Err(format!("returned model {model} did not match"));
+    }
+    let cost = response
+        .pointer("/usage/cost")
+        .and_then(Value::as_f64)
+        .filter(|cost| cost.is_finite() && *cost >= 0.0)
+        .ok_or_else(|| "missing or invalid usage.cost".to_owned())?;
+    let answers = response["answers"]
+        .as_object()
+        .ok_or_else(|| "missing answers".to_owned())?;
+    if answers.len() != 3 {
+        return Err(format!("expected 3 answers, got {}", answers.len()));
+    }
+    let noul = answers
+        .get("urgente")
+        .ok_or_else(|| "missing noul answer".to_owned())?;
+    if noul["type"] != "noul"
+        || !noul["noul"]
+            .as_f64()
+            .is_some_and(|p| (0.0..=1.0).contains(&p))
+    {
+        return Err(format!("invalid noul answer: {noul}"));
+    }
+    let choice = answers
+        .get("equipe")
+        .ok_or_else(|| "missing choice answer".to_owned())?;
+    if choice["type"] != "choice"
+        || !choice["choice"]
+            .as_str()
+            .is_some_and(|value| value == "Cobranças" || value == "Técnica")
+    {
+        return Err(format!("invalid choice answer: {choice}"));
+    }
+    let choice_probs = choice["probabilities"]
+        .as_object()
+        .ok_or_else(|| "missing choice probabilities".to_owned())?;
+    if choice_probs.len() != 2
+        || !choice_probs.contains_key("Cobranças")
+        || !choice_probs.contains_key("Técnica")
+        || choice_probs
+            .values()
+            .any(|p| !p.as_f64().is_some_and(|v| (0.0..=1.0).contains(&v)))
+    {
+        return Err(format!("incomplete choice probabilities: {choice_probs:?}"));
+    }
+    let score = answers
+        .get("impacto")
+        .ok_or_else(|| "missing score answer".to_owned())?;
+    if score["type"] != "score"
+        || !score["score"]
+            .as_f64()
+            .is_some_and(|value| (0.0..=2.0).contains(&value))
+    {
+        return Err(format!("invalid score answer: {score}"));
+    }
+    let score_probs = score["probabilities"]
+        .as_object()
+        .ok_or_else(|| "missing score probabilities".to_owned())?;
+    if score_probs.len() != 3
+        || !["0", "1", "2"]
+            .iter()
+            .all(|level| score_probs.contains_key(*level))
+        || score_probs
+            .values()
+            .any(|p| !p.as_f64().is_some_and(|v| (0.0..=1.0).contains(&v)))
+    {
+        return Err(format!("incomplete score probabilities: {score_probs:?}"));
+    }
+    let input_tokens = response
+        .pointer("/usage/input_tokens")
+        .and_then(Value::as_u64);
+    let output_tokens = response
+        .pointer("/usage/output_tokens")
+        .and_then(Value::as_u64);
+    Ok(format!(
+        "returned={model} cost={cost:.6} input_tokens={input_tokens:?} output_tokens={output_tokens:?} ms={}",
+        output.duration_ms
+    ))
+}
+
+fn verify_live_noul_decision(
+    spec: &'static providers::DecisionSpec,
+    body: &DecisionBody,
+    output: &decisions::Execution,
+    question: &str,
+) -> Result<(String, f64, u64), String> {
+    let response = &output.response;
+    if !valid_response(body, response, spec) {
+        return Err("production validation rejected the response".into());
+    }
+    let model = response["model"]
+        .as_str()
+        .ok_or_else(|| "missing returned model".to_owned())?;
+    if !spec.matches_response_model(model) {
+        return Err(format!("returned model {model} did not match"));
+    }
+    let cost = response
+        .pointer("/usage/cost")
+        .and_then(Value::as_f64)
+        .filter(|cost| cost.is_finite() && *cost >= 0.0)
+        .ok_or_else(|| "missing or invalid usage.cost".to_owned())?;
+    let answer = response["answers"]
+        .get(question)
+        .ok_or_else(|| format!("missing answer {question}"))?;
+    if answer["type"] != "noul"
+        || !answer["noul"]
+            .as_f64()
+            .is_some_and(|p| (0.0..=1.0).contains(&p))
+    {
+        return Err(format!("invalid noul answer: {answer}"));
+    }
+    Ok((model.to_owned(), cost, output.duration_ms))
+}
+
+fn live_png(width: u32, height: u32) -> Vec<u8> {
+    let row_bytes = width as usize * 3 + 1;
+    let mut raw = Vec::with_capacity(row_bytes * height as usize);
+    for y in 0..height {
+        raw.push(0);
+        for x in 0..width {
+            let pixel = if (80..320).contains(&x) && (80..560).contains(&y) {
+                [30, 90, 200]
+            } else if (320..560).contains(&x) && (200..440).contains(&y) {
+                [220, 50, 50]
+            } else {
+                [245, 245, 245]
+            };
+            raw.extend_from_slice(&pixel);
+        }
+    }
+    let mut zlib = vec![0x78, 0x01];
+    let mut position = 0;
+    while position < raw.len() {
+        let len = (raw.len() - position).min(65_535);
+        let last = position + len == raw.len();
+        zlib.push(u8::from(last));
+        let len16 = len as u16;
+        zlib.extend_from_slice(&len16.to_le_bytes());
+        zlib.extend_from_slice(&(!len16).to_le_bytes());
+        zlib.extend_from_slice(&raw[position..position + len]);
+        position += len;
+    }
+    zlib.extend_from_slice(&live_adler32(&raw).to_be_bytes());
+    let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+    let mut ihdr = Vec::with_capacity(13);
+    ihdr.extend_from_slice(&width.to_be_bytes());
+    ihdr.extend_from_slice(&height.to_be_bytes());
+    ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+    live_png_chunk(&mut out, b"IHDR", &ihdr);
+    live_png_chunk(&mut out, b"IDAT", &zlib);
+    live_png_chunk(&mut out, b"IEND", &[]);
+    out
+}
+
+fn live_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(kind);
+    out.extend_from_slice(data);
+    let mut crc = Vec::with_capacity(4 + data.len());
+    crc.extend_from_slice(kind);
+    crc.extend_from_slice(data);
+    out.extend_from_slice(&live_crc32(&crc).to_be_bytes());
+}
+
+fn live_crc32(bytes: &[u8]) -> u32 {
+    let mut crc = 0xffff_ffffu32;
+    for &byte in bytes {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xedb8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+fn live_adler32(bytes: &[u8]) -> u32 {
+    let mut a = 1u32;
+    let mut b = 0u32;
+    for &byte in bytes {
+        a = (a + u32::from(byte)) % 65_521;
+        b = (b + a) % 65_521;
+    }
+    (b << 16) | a
+}
+
+fn live_optional_media(env_var: &str) -> Option<Vec<u8>> {
+    std::env::var(env_var)
+        .ok()
+        .filter(|path| !path.trim().is_empty())
+        .map(|path| {
+            std::fs::read(&path).unwrap_or_else(|error| panic!("Could not read {env_var}: {error}"))
+        })
+}
+
+#[tokio::test]
+#[ignore = "Consulta GET /api/v1/key do OpenRouter (sem custo de inferência)"]
+async fn live_openrouter_key_usage() {
+    let service = live_openrouter_service();
+    let usage = service
+        .fetch_openrouter_usage()
+        .await
+        .unwrap_or_else(|error| panic!("OpenRouter key check failed: {error}"));
+    println!(
+        "key usage total={} limit={:?} remaining={:?} reset={:?} daily={:?} weekly={:?} monthly={:?} free_tier={} resets_at={:?}",
+        usage.usage,
+        usage.limit,
+        usage.limit_remaining,
+        usage.limit_reset,
+        usage.usage_daily,
+        usage.usage_weekly,
+        usage.usage_monthly,
+        usage.is_free_tier,
+        usage.budget_resets_at
+    );
+    assert!(usage.usage.is_finite() && usage.usage >= 0.0);
+    if let Some(limit) = usage.limit {
+        assert!(limit.is_finite() && limit >= 0.0);
+    }
+    if let Some(remaining) = usage.limit_remaining {
+        assert!(remaining.is_finite() && remaining >= 0.0);
+    }
+}
+
+#[tokio::test]
+#[ignore = "Envia texto sintético a todos os modelos de decisão curados do OpenRouter e usa créditos da chave"]
+async fn live_openrouter_decisions_text() {
+    let service = live_openrouter_service();
+    let specs: Vec<_> = providers::catalog()
+        .decisions
+        .iter()
+        .filter(|spec| spec.provider == Provider::OpenRouter)
+        .collect();
+    assert_eq!(specs.len(), 8);
+    let mut failures = Vec::new();
+    for spec in specs {
+        let body = decision_from(openrouter_scenario(&spec.key, live_text_input()))
+            .for_model(spec)
+            .unwrap();
+        let id = format!("live-text-{}-{}", spec.key, system_time_suffix());
+        match service.execute_decision(id, spec, body.clone()).await {
+            Ok(output) => match verify_live_text_decision(spec, &body, &output) {
+                Ok(summary) => println!("decision OK {} {summary}", spec.key),
+                Err(problem) => failures.push(format!("{}: {problem}", spec.key)),
+            },
+            Err(error) => {
+                if live_account_error(&error) {
+                    panic!("account-level OpenRouter failure for {}: {error}", spec.key);
+                }
+                failures.push(format!("{}: {error}", spec.key));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "OpenRouter decision checks failed: {failures:#?}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "Envia mídia sintética aos modelos curados do OpenRouter e usa créditos da chave"]
+async fn live_openrouter_decisions_media() {
+    use base64::prelude::*;
+    let service = live_openrouter_service();
+    let mut failures = Vec::new();
+
+    for model in [
+        "openrouter:google/gemini-decision-2",
+        "openrouter:google/gemini-decision-1",
+    ] {
+        let spec = providers::decision(model).unwrap();
+        let request = json!({
+            "model": model,
+            "input": [
+                {"type": "text", "text": "Observe os anexos."},
+                {"type": "image", "mime_type": "image/png", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/triangulo.png"))},
+                {"type": "document", "mime_type": "application/pdf", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/inspecao.pdf"))},
+                {"type": "audio", "mime_type": "audio/wav", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/codigo.wav"))},
+                {"type": "video", "mime_type": "video/mp4", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/quadrado.mp4"))}
+            ],
+            "questions": {
+                "anexos": {
+                    "type": "noul",
+                    "instructions": "Os anexos incluem mídia?",
+                    "criteria": {
+                        "true_description": "Incluem mídia.",
+                        "false_description": "Não incluem mídia."
+                    }
+                }
+            }
+        });
+        let body = decision_from(request).for_model(spec).unwrap();
+        let id = format!("live-media-{model}-{}", system_time_suffix());
+        match service.execute_decision(id, spec, body.clone()).await {
+            Ok(output) => match verify_live_noul_decision(spec, &body, &output, "anexos") {
+                Ok((returned, cost, ms)) => {
+                    println!(
+                        "media OK {model} parts=image,pdf,audio,video returned={returned} cost={cost:.6} ms={ms}"
+                    )
+                }
+                Err(problem) => failures.push(format!("{model}: {problem}")),
+            },
+            Err(error) => {
+                if live_account_error(&error) {
+                    panic!("account-level OpenRouter failure for {model}: {error}");
+                }
+                failures.push(format!("{model}: {error}"));
+            }
+        }
+    }
+
+    let large_png = live_png(640, 640);
+    let jpeg = live_optional_media("LIMIAR_LIVE_JPEG_PATH");
+    let webp = live_optional_media("LIMIAR_LIVE_WEBP_PATH");
+    if jpeg.is_none() || webp.is_none() {
+        println!(
+            "Optional LIMIAR_LIVE_JPEG_PATH / LIMIAR_LIVE_WEBP_PATH not supplied; verifying PNG only on image models."
+        );
+    }
+    let png_b64 = BASE64_STANDARD.encode(&large_png);
+    let image_models: Vec<_> = providers::catalog()
+        .decisions
+        .iter()
+        .filter(|spec| {
+            spec.provider == Provider::OpenRouter
+                && !spec.accepts_media("audio", "audio/wav")
+                && !spec.accepts_media("video", "video/mp4")
+        })
+        .collect();
+    if image_models.len() != 6 {
+        failures.push(format!(
+            "expected 6 image-only OpenRouter models, found {}",
+            image_models.len()
+        ));
+    }
+    for spec in image_models {
+        let mut parts = vec![json!({"type": "text", "text": "Observe as imagens."})];
+        parts.push(json!({"type": "image", "mime_type": "image/png", "data": png_b64}));
+        let mut formats = vec!["PNG"];
+        if spec.accepts_media("image", "image/jpeg")
+            && let Some(bytes) = &jpeg
+        {
+            parts.push(json!({
+                "type": "image",
+                "mime_type": "image/jpeg",
+                "data": BASE64_STANDARD.encode(bytes)
+            }));
+            formats.push("JPEG");
+        }
+        if spec.accepts_media("image", "image/webp")
+            && let Some(bytes) = &webp
+        {
+            parts.push(json!({
+                "type": "image",
+                "mime_type": "image/webp",
+                "data": BASE64_STANDARD.encode(bytes)
+            }));
+            formats.push("WebP");
+        }
+        let request = json!({
+            "model": spec.key,
+            "input": parts,
+            "questions": {
+                "imagens": {"type": "noul", "instructions": "Há imagens nos anexos?"}
+            }
+        });
+        let body = decision_from(request).for_model(spec).unwrap();
+        let id = format!("live-image-{}-{}", spec.key, system_time_suffix());
+        match service.execute_decision(id, spec, body.clone()).await {
+            Ok(output) => match verify_live_noul_decision(spec, &body, &output, "imagens") {
+                Ok((returned, cost, ms)) => println!(
+                    "image OK {} formats={} returned={returned} cost={cost:.6} ms={ms}",
+                    spec.key,
+                    formats.join(",")
+                ),
+                Err(problem) => failures.push(format!("{}: {problem}", spec.key)),
+            },
+            Err(error) => {
+                if live_account_error(&error) {
+                    panic!("account-level OpenRouter failure for {}: {error}", spec.key);
+                }
+                failures.push(format!("{}: {error}", spec.key));
+            }
+        }
+    }
+
+    assert!(
+        failures.is_empty(),
+        "OpenRouter media checks failed: {failures:#?}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "Envia textos sintéticos a todos os modelos de embedding curados do OpenRouter e usa créditos da chave"]
+async fn live_openrouter_embeddings() {
+    let service = live_openrouter_service();
+    let specs: Vec<_> = providers::catalog()
+        .embeddings
+        .iter()
+        .filter(|spec| spec.provider == Provider::OpenRouter)
+        .collect();
+    assert_eq!(specs.len(), 4);
+    let input = || {
+        vec![
+            "How to get a refund for a duplicate payment?".to_owned(),
+            "A duplicate payment can be reversed by billing support.".to_owned(),
+        ]
+    };
+    let mut failures = Vec::new();
+    for spec in specs {
+        let dimensions: Vec<Option<usize>> = if spec.dimensions.is_empty() {
+            vec![None]
+        } else {
+            spec.dimensions.iter().copied().map(Some).collect()
+        };
+        for size in dimensions {
+            let expected = size.unwrap_or(spec.max_dimensions);
+            let id = format!(
+                "live-embed-{}-{expected}-{}",
+                spec.key,
+                system_time_suffix()
+            );
+            match embeddings::embed(&service, id, input(), spec, size).await {
+                Ok(reply) => {
+                    let mut problems = Vec::new();
+                    if reply.dimensions != expected {
+                        problems.push(format!(
+                            "reported dimensions {} != {expected}",
+                            reply.dimensions
+                        ));
+                    }
+                    if reply.vectors.len() != 2 {
+                        problems.push(format!("expected 2 vectors, got {}", reply.vectors.len()));
+                    }
+                    let lengths: Vec<usize> = reply.vectors.iter().map(Vec::len).collect();
+                    if lengths.iter().any(|length| *length != expected) {
+                        problems.push(format!("vector lengths {lengths:?} != {expected}"));
+                    }
+                    let usage = reply.usage.as_ref();
+                    let cost = usage
+                        .and_then(|value| value.get("cost"))
+                        .and_then(Value::as_f64);
+                    if !cost.is_some_and(|cost| cost.is_finite() && cost >= 0.0) {
+                        problems.push(format!("missing or invalid usage.cost: {usage:?}"));
+                    }
+                    let prompt_tokens = usage
+                        .and_then(|value| value.get("prompt_tokens"))
+                        .and_then(Value::as_f64);
+                    if !prompt_tokens.is_some_and(|tokens| tokens >= 0.0) {
+                        problems.push(format!("missing usage.prompt_tokens: {usage:?}"));
+                    }
+                    let total_tokens = usage
+                        .and_then(|value| value.get("total_tokens"))
+                        .and_then(Value::as_f64);
+                    if !total_tokens.is_some_and(|tokens| tokens >= 0.0) {
+                        problems.push(format!("missing usage.total_tokens: {usage:?}"));
+                    }
+                    if problems.is_empty() {
+                        println!(
+                            "embedding OK {} requested={size:?} dimensions={} ms={} cost={cost:?} prompt_tokens={prompt_tokens:?} total_tokens={total_tokens:?}",
+                            spec.key, reply.dimensions, reply.duration_ms
+                        );
+                    } else {
+                        failures.push(format!("{} {size:?}: {}", spec.key, problems.join("; ")));
+                    }
+                }
+                Err(error) => {
+                    if live_account_error(&error) {
+                        panic!(
+                            "account-level OpenRouter failure for {} {size:?}: {error}",
+                            spec.key
+                        );
+                    }
+                    failures.push(format!("{} {size:?}: {error}", spec.key));
+                }
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "OpenRouter embedding checks failed: {failures:#?}"
+    );
+}
+
+#[tokio::test]
+#[ignore = "Consulta os catálogos públicos do OpenRouter (sem custo de inferência)"]
+async fn live_openrouter_catalog_matches_snapshot() {
+    let service = Service::new(go_client(), ProviderAuth::default());
+    let catalog = service.load_model_catalog().await;
+    assert_eq!(
+        catalog.decisions.source,
+        catalog::CatalogSource::Live,
+        "OpenRouter decision catalog did not load live"
+    );
+    assert_eq!(
+        catalog.embeddings.source,
+        catalog::CatalogSource::Live,
+        "OpenRouter embedding catalog did not load live"
+    );
+    let mut failures = Vec::new();
+    for spec in providers::catalog()
+        .decisions
+        .iter()
+        .filter(|spec| spec.provider == Provider::OpenRouter)
+    {
+        let Some(entry) = catalog.decisions.entries.get(&spec.key) else {
+            failures.push(format!("decision {} missing from overlay", spec.key));
+            continue;
+        };
+        if !entry.available {
+            failures.push(format!("decision {} unavailable in live catalog", spec.key));
+        }
+        let expected_slug = spec.canonical_slugs.first().map(String::as_str);
+        if entry.canonical_slug.as_deref() != expected_slug {
+            failures.push(format!(
+                "decision {} canonical_slug {:?} != snapshot {:?}",
+                spec.key, entry.canonical_slug, expected_slug
+            ));
+        }
+        if entry.context_length != Some(spec.context) {
+            failures.push(format!(
+                "decision {} context {:?} != snapshot {}",
+                spec.key, entry.context_length, spec.context
+            ));
+        }
+        match entry.input_price_per_million {
+            Some(price) if (price - spec.price_per_million).abs() < 1e-9 => {}
+            other => failures.push(format!(
+                "decision {} input price {:?} != snapshot {}",
+                spec.key, other, spec.price_per_million
+            )),
+        }
+        if entry.decision_index != spec.decision_index {
+            failures.push(format!(
+                "decision {} decision_index {:?} != snapshot {:?}",
+                spec.key, entry.decision_index, spec.decision_index
+            ));
+        }
+        let modalities = entry.input_modalities.as_deref().unwrap_or(&[]);
+        if !modalities.iter().any(|modality| modality == "text") {
+            failures.push(format!(
+                "decision {} live input modalities {modalities:?} missing text",
+                spec.key
+            ));
+        }
+        for rule in &spec.media {
+            let expected_kind = if rule.r#type == "document" {
+                "file"
+            } else {
+                rule.r#type.as_str()
+            };
+            if !modalities.iter().any(|modality| modality == expected_kind) {
+                failures.push(format!(
+                    "decision {} live input modalities {modalities:?} missing {expected_kind}",
+                    spec.key
+                ));
+            }
+        }
+        println!(
+            "catalog decision {}: available={} canonical={:?} context={:?} price={:?} decision_index={:?} modalities={:?}",
+            spec.key,
+            entry.available,
+            entry.canonical_slug,
+            entry.context_length,
+            entry.input_price_per_million,
+            entry.decision_index,
+            entry.input_modalities
+        );
+    }
+    for spec in providers::catalog()
+        .embeddings
+        .iter()
+        .filter(|spec| spec.provider == Provider::OpenRouter)
+    {
+        let Some(entry) = catalog.embeddings.entries.get(&spec.key) else {
+            failures.push(format!("embedding {} missing from overlay", spec.key));
+            continue;
+        };
+        if !entry.available {
+            failures.push(format!(
+                "embedding {} unavailable in live catalog",
+                spec.key
+            ));
+        }
+        if entry.canonical_slug.as_deref() != Some(spec.remote_id.as_str()) {
+            failures.push(format!(
+                "embedding {} canonical_slug {:?} != remote {}",
+                spec.key, entry.canonical_slug, spec.remote_id
+            ));
+        }
+        if entry.context_length != Some(spec.context) {
+            failures.push(format!(
+                "embedding {} context {:?} != snapshot {}",
+                spec.key, entry.context_length, spec.context
+            ));
+        }
+        match entry.input_price_per_million {
+            Some(price) if (price - spec.price_per_million).abs() < 1e-9 => {}
+            other => failures.push(format!(
+                "embedding {} input price {:?} != snapshot {}",
+                spec.key, other, spec.price_per_million
+            )),
+        }
+        if entry.decision_index.is_some() {
+            failures.push(format!(
+                "embedding {} unexpectedly has decision_index {:?}",
+                spec.key, entry.decision_index
+            ));
+        }
+        println!(
+            "catalog embedding {}: available={} canonical={:?} context={:?} price={:?} decision_index={:?}",
+            spec.key,
+            entry.available,
+            entry.canonical_slug,
+            entry.context_length,
+            entry.input_price_per_million,
+            entry.decision_index
+        );
+    }
+    assert!(
+        failures.is_empty(),
+        "OpenRouter catalog snapshot differences: {failures:#?}"
+    );
+}

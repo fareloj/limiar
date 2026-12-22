@@ -52,6 +52,7 @@ const registry = providerModels as { embeddings: RegistryEmbedding[] }
 const registryEmbeddings = new Map(registry.embeddings.map((entry) => [entry.key, entry]))
 
 if (
+  registry.embeddings.length !== embeddingKeys.length ||
   registryEmbeddings.size !== embeddingKeys.length ||
   embeddingKeys.some((key) => !registryEmbeddings.has(key))
 )

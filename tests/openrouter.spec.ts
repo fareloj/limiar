@@ -574,6 +574,15 @@ test('Embeddings OR troca dimensões, mostra endpoint/preview remotos e preserva
   const picker = page.getByRole('dialog')
   await expect(picker.locator('.provider-group[data-provider="go"] .model-card')).toHaveCount(3)
   await expect(picker.locator('.provider-group[data-provider="openrouter"] .model-card')).toHaveCount(4)
+  await expect(picker.locator('[data-model="gemini-embedding-2"]')).toContainText(
+    '768 / 1,5 mil / 3 mil dimensões',
+  )
+  await expect(
+    picker.locator('[data-model="openrouter:qwen/qwen3-embedding-8b"]'),
+  ).toContainText('nativa 4 mil dimensões')
+  await expect(picker.locator(`[data-model="${OR_EMBEDDING_LARGE}"]`)).toContainText(
+    '1 mil / 3 mil dimensões',
+  )
   await picker.locator(`[data-model="${OR_EMBEDDING_LARGE}"]`).click()
   await expect(
     button(page, /text-embedding-3-large via OpenRouter · Modelos de embedding/),
@@ -687,6 +696,75 @@ test('Ajuda com IA exige chave OR para executar proposta OR mesmo com chave Go p
   )
   await expect(dialog).toContainText('Adicione uma chave do OpenRouter')
   expect((await calls(page)).decide).toHaveLength(0)
+
+  await dialog.locator('input[type=password]').fill('or-help-key')
+  await button(page, 'Usar chave').click()
+  await expect(dialog).toContainText('Somente nesta sessão')
+  await button(page, 'Concluir').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(proposal).toBeVisible()
+  await expect(proposal).toContainText('Gemini Decision 2')
+  await expect(proposal).toContainText('OpenRouter')
+  expect((await calls(page)).decide).toHaveLength(0)
+
+  await panel.getByRole('button', { name: 'Aplicar e executar' }).click()
+  const result = panel.getByRole('region', { name: 'Resultado do teste' })
+  await expect(result).toContainText('Execução 1 · Gemini Decision 2 · OpenRouter')
+  await expect(panel.getByText('Cenário criado no Laboratório.')).toBeVisible()
+  const state = await calls(page)
+  expect(state.decide).toHaveLength(1)
+  expect(state.decide[0]).toMatchObject({ provider: 'openrouter', model: OR_GEMINI_DECISION })
+})
+
+test('Ajuda com IA preserva proposta Go depois de adicionar chave Go ausente', async ({
+  page,
+}) => {
+  await openDesktop(page, 'ok', { origins: { go: 'session', openrouter: 'session' } })
+  await button(page, 'Ajuda com IA').click()
+  const panel = await askAssistant(page, {
+    kind: 'run_scenario',
+    model: 'gemini-decision-2',
+  })
+  const proposal = panel.getByRole('region', { name: 'Proposta para aprovação' })
+  await expect(proposal).toContainText('Gemini Decision 2')
+  await expect(proposal).toContainText('OpenCode Go')
+
+  await page.locator('button.key').click()
+  let dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('tab', { name: /OpenCode Go/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await button(page, 'Desconectar').click()
+  await expect(dialog).toContainText('Chave removida desta sessão.')
+  await button(page, 'Concluir').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(await origins(page)).toEqual({ go: null, openrouter: 'session' })
+
+  await panel.getByRole('button', { name: 'Executar teste' }).click()
+  dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('tab', { name: /OpenCode Go/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(dialog).toContainText('Adicione uma chave do OpenCode Go')
+  expect((await calls(page)).decide).toHaveLength(0)
+
+  await dialog.locator('input[type=password]').fill('go-session-key')
+  await button(page, 'Usar chave').click()
+  await expect(dialog).toContainText('Somente nesta sessão')
+  await button(page, 'Concluir').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(proposal).toBeVisible()
+  await expect(proposal).toContainText('Gemini Decision 2')
+  await expect(proposal).toContainText('OpenCode Go')
+
+  await panel.getByRole('button', { name: 'Executar teste' }).click()
+  const result = panel.getByRole('region', { name: 'Resultado do teste' })
+  await expect(result).toContainText('Execução 1 · Gemini Decision 2 · OpenCode Go')
+  const state = await calls(page)
+  expect(state.decide).toHaveLength(1)
+  expect(state.decide[0]).toMatchObject({ provider: 'go', model: 'gemini-decision-2' })
 })
 
 test('Ajuda com IA exige Go para perguntar e executa proposta OR com apenas chave OR presente', async ({

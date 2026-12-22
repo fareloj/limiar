@@ -23,7 +23,12 @@
   import { t } from '../lib/i18n'
   import { embeddingModels, type EmbeddingRun } from '../lib/embedding'
   import { decisionModels, type DecisionModel } from '../lib/models'
-  import { providerLabel } from '../lib/providers'
+  import {
+    providerLabel,
+    providerOfDecisionModel,
+    providerOfEmbeddingModel,
+    type Provider,
+  } from '../lib/providers'
   import type { Notebook, Studio } from '../lib/studio.svelte'
   import JsonBlock from './JsonBlock.svelte'
 
@@ -288,6 +293,14 @@
     }
   }
 
+  function requiredProvider(current: Plan): Provider {
+    return current.target === 'lab'
+      ? providerOfDecisionModel(current.payload.model)
+      : current.target === 'bench'
+        ? providerOfDecisionModel(current.model)
+        : providerOfEmbeddingModel(current.draft.model)
+  }
+
   async function approve(execute: boolean) {
     const current = plan
     if (!current || work || studio.busy || studio.checking || studio.modal) return
@@ -296,7 +309,11 @@
       return
     }
     if (!execute && !current.action.kind.startsWith('draft_')) return
-    // A execução passa pelo Studio, que abre a aba de chave do provedor do modelo.
+    if (execute) {
+      // A execução passa pelo Studio, que abre a aba de chave do provedor do modelo.
+      // Verificar a chave antes de consumir a proposta preserva a aprovação para depois da configuração.
+      if (!studio.requireKey(requiredProvider(current))) return
+    }
     // Consumir a aprovação antes do primeiro await impede clique duplo ou reexecução pelo modelo.
     plan = undefined
     error = ''

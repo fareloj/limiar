@@ -597,6 +597,7 @@ export const ptBR = {
   'modelCards.decisionIndex': 'Índice de decisão {n}',
   'modelCards.pricePerMillion': '{price} / 1M tokens de entrada',
   'modelCards.context': 'contexto {context}',
+  'modelCards.dims': '{value} dimensões',
   'modelCards.nativeDimensions': 'nativa {dimensions}',
   'modelCards.aaLabel': 'AA {version}',
   'modelCards.speedLabel': 'tok/s',

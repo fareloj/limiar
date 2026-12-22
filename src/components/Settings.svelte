@@ -5,7 +5,7 @@
   import { shortError } from '../lib/decision'
   import { formatNumber, t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
-  import { envKey, providerLabel, type Provider } from '../lib/providers'
+  import { envKey, modelLabel, providerLabel, type Provider } from '../lib/providers'
   import {
     formatResetTime,
     formatUsd,
@@ -501,8 +501,8 @@
   <Dialog title={t('compareModels.confirmDecisionTitle')} {close}>
     <p>
       {t('compareModels.confirmDecisionBody', {
-        modelA: `${decisionModels[studio.compareDecisionA].name} · ${providerLabel(decisionModels[studio.compareDecisionA].provider)}`,
-        modelB: `${decisionModels[studio.compareDecisionB].name} · ${providerLabel(decisionModels[studio.compareDecisionB].provider)}`,
+        modelA: modelLabel(decisionModels[studio.compareDecisionA]),
+        modelB: modelLabel(decisionModels[studio.compareDecisionB]),
       })}
     </p>
     <p class="hint">

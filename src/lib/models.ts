@@ -66,6 +66,7 @@ const registry = providerModels as { decisions: RegistryDecision[] }
 const registryDecisions = new Map(registry.decisions.map((entry) => [entry.key, entry]))
 
 if (
+  registry.decisions.length !== decisionKeys.length ||
   registryDecisions.size !== decisionKeys.length ||
   decisionKeys.some((key) => !registryDecisions.has(key))
 )

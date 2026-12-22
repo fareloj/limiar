@@ -157,9 +157,14 @@
       : formatNumber(value / 1024, { maximumFractionDigits: 1 }) + t('docs.thousand')
 
   function dimensionsSummary(model: EmbeddingCatalogItem) {
-    if (model.dimensions.length) return model.dimensions.map(dimensionLabel).join(' / ')
+    if (model.dimensions.length)
+      return t('modelCards.dims', {
+        value: model.dimensions.map(dimensionLabel).join(' / '),
+      })
     const native = model.maxDimensions || model.defaultDimensions || 0
-    return t('modelCards.nativeDimensions', { dimensions: dimensionLabel(native) })
+    return t('modelCards.nativeDimensions', {
+      dimensions: t('modelCards.dims', { value: dimensionLabel(native) }),
+    })
   }
 </script>
 

@@ -573,6 +573,7 @@ export const en = {
   'modelCards.decisionIndex': 'Decision Index {n}',
   'modelCards.pricePerMillion': '{price} / 1M input tokens',
   'modelCards.context': '{context} context',
+  'modelCards.dims': '{value} dims',
   'modelCards.nativeDimensions': 'native {dimensions}',
   'modelCards.aaLabel': 'AA {version}',
   'modelCards.speedLabel': 'tok/s',

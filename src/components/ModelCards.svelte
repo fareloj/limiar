@@ -10,11 +10,19 @@
     protocolLabel,
     type ChatSort,
   } from '../lib/chat-catalog'
-  import { embeddingModels, type EmbeddingModel } from '../lib/embedding'
+  import {
+    resolveDecisionCatalog,
+    resolveEmbeddingCatalog,
+    type CatalogSource,
+    type EmbeddingCatalogItem,
+  } from '../lib/catalog'
   import { formatNumber, t } from '../lib/i18n'
-  import { decisionModels, type DecisionModel } from '../lib/models'
+  import type { DecisionModel } from '../lib/models'
+  import { providerLabel, type Provider } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
+  import { formatUsd } from '../lib/usage'
   import { desktop } from '../lib/api'
+  import ProviderMark from './ProviderMark.svelte'
   import Select from './Select.svelte'
 
   let { studio, mode, close }: { studio: Studio; mode: 'decision' | 'text' | 'embedding'; close: () => void } =
@@ -25,6 +33,7 @@
 
   onMount(() => {
     if (mode === 'text') void studio.ensureChatCatalog()
+    else void studio.ensureModelCatalog()
   })
 
   const activeDecisionId = $derived(
@@ -73,6 +82,37 @@
         : t('modelCards.embeddingGroup'),
   )
 
+  const providerOrder: readonly Provider[] = ['go', 'openrouter']
+
+  const decisionCatalog = $derived(resolveDecisionCatalog(studio.modelCatalog))
+  const embeddingCatalog = $derived(resolveEmbeddingCatalog(studio.modelCatalog))
+
+  const decisionGroups = $derived(
+    providerOrder
+      .map((provider) => ({
+        provider,
+        models: decisionCatalog.models.filter(
+          (model) =>
+            model.provider === provider &&
+            (provider === 'go' || model.available || model.id === activeDecisionId),
+        ),
+      }))
+      .filter((group) => group.models.length > 0),
+  )
+
+  const embeddingGroups = $derived(
+    providerOrder
+      .map((provider) => ({
+        provider,
+        models: embeddingCatalog.models.filter(
+          (model) =>
+            model.provider === provider &&
+            (provider === 'go' || model.available || model.id === studio.embedding.model),
+        ),
+      }))
+      .filter((group) => group.models.length > 0),
+  )
+
   function pickDecision(id: DecisionModel) {
     if (studio.modelTarget === 'decision-a') {
       studio.compareDecisionA = id
@@ -98,9 +138,40 @@
     formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
   const speedText = (value: number) =>
     formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+  const sourceLabel = (source: CatalogSource) =>
+    t(
+      source === 'live' || source === 'cache'
+        ? 'modelCards.liveCatalog'
+        : 'modelCards.offlineSnapshot',
+    )
+
+  const contextLabel = (tokens: number) =>
+    tokens >= 1_000_000
+      ? formatNumber(tokens / 1_000_000, { maximumFractionDigits: 2 }) + t('docs.million')
+      : formatNumber(tokens / 1_000, { maximumFractionDigits: 0 }) + t('docs.thousand')
+
+  const dimensionLabel = (value: number) =>
+    value < 1024
+      ? formatNumber(value)
+      : formatNumber(value / 1024, { maximumFractionDigits: 1 }) + t('docs.thousand')
+
+  function dimensionsSummary(model: EmbeddingCatalogItem) {
+    if (model.dimensions.length) return model.dimensions.map(dimensionLabel).join(' / ')
+    const native = model.maxDimensions || model.defaultDimensions || 0
+    return t('modelCards.nativeDimensions', { dimensions: dimensionLabel(native) })
+  }
 </script>
 
-<p class="hint">{t('modelCards.hint')}</p>
+<p class="hint">
+  {#if mode === 'decision'}
+    {t('modelCards.decisionHint')}
+  {:else if mode === 'text'}
+    {t('modelCards.hint')}
+  {:else}
+    {t('modelCards.embeddingHint')}
+  {/if}
+</p>
 
 {#if mode === 'text'}
   <div class="chat-catalog-controls">
@@ -146,107 +217,171 @@
   </div>
 {/if}
 
-<div class="model-cards" class:chat-cards={mode === 'text'} role="group" aria-label={label}>
-  {#if mode === 'decision'}
-    {#each Object.entries(decisionModels) as [id, model], i}
-      {@const selected = activeDecisionId === id}
-      <button
-        class="model-card"
-        data-model={id}
-        data-initial={i === 0 ? '' : undefined}
-        aria-pressed={selected}
-        onclick={() => pickDecision(id as DecisionModel)}
-      >
-        <span class="row">
-          <SlidersHorizontal size={17} /><strong>{model.name}</strong>{#if selected}<Check
-              class="end"
-              size={17}
-            />{/if}
-        </span>
-        <code>{id}</code>
-        <small>{model.input}</small>
-      </button>
-    {/each}
-  {:else if mode === 'embedding'}
-    {#each Object.entries(embeddingModels) as [id, model], i}
-      {@const selected = studio.embedding.model === id}
-      <button
-        class="model-card"
-        data-model={id}
-        data-initial={i === 0 ? '' : undefined}
-        aria-pressed={selected}
-        onclick={() => {
-          studio.selectEmbeddingModel(id as EmbeddingModel)
-          close()
-        }}
-      >
-        <span class="row">
-          <Layers3 size={17} /><strong>{model.name}</strong>{#if selected}<Check
-              class="end"
-              size={17}
-            />{/if}
-        </span>
-        <code>{id}</code>
-        <small>{model.description}</small>
-      </button>
-    {/each}
-  {:else if chatList.items.length}
-    {#each chatList.items as model (model.id)}
-      {@const selected = activeTextId === model.id}
-      <button
-        class="model-card chat-model-card"
-        data-model={model.id}
-        aria-pressed={selected}
-        onclick={() => pickText(model.id)}
-      >
-        <span class="row">
-          <MessageSquare size={16} /><strong>{model.name}</strong>{#if selected}<Check
-              class="end"
-              size={16}
-            />{/if}
-        </span>
-        <code>{model.id}</code>
-        <span class="chat-card-price">
-          <span>{formatModelPricePair(model)}</span>
-        </span>
-        <span class="chat-card-metrics">
-          <span>
-            {t('modelCards.aaLabel', { version: AA_INDEX_VERSION })}
-            <b>{model.aaIndex === null ? '—' : aaScore(model.aaIndex)}</b>
+{#if mode === 'text'}
+  <div class="model-cards chat-cards" role="group" aria-label={label}>
+    {#if chatList.items.length}
+      {#each chatList.items as model (model.id)}
+        {@const selected = activeTextId === model.id}
+        <button
+          class="model-card chat-model-card"
+          data-model={model.id}
+          aria-pressed={selected}
+          onclick={() => pickText(model.id)}
+        >
+          <span class="row">
+            <MessageSquare size={16} /><strong>{model.name}</strong>{#if selected}<Check
+                class="end"
+                size={16}
+              />{/if}
           </span>
-          <span>
-            {t('modelCards.speedLabel')}
-            <b>{model.outputSpeed === null ? '—' : speedText(model.outputSpeed)}</b>
+          <code>{model.id}</code>
+          <span class="chat-card-price">
+            <span>{formatModelPricePair(model)}</span>
           </span>
-          <span class="chat-card-tags">
-            {#if model.hasPeakMultiplier}
-              <span class="peak-badge">
-                {model.peakFactor != null
-                  ? t('modelCards.peakBadge', { factor: model.peakFactor })
-                  : t('modelCards.peakBadgeGeneric')}
+          <span class="chat-card-metrics">
+            <span>
+              {t('modelCards.aaLabel', { version: AA_INDEX_VERSION })}
+              <b>{model.aaIndex === null ? '—' : aaScore(model.aaIndex)}</b>
+            </span>
+            <span>
+              {t('modelCards.speedLabel')}
+              <b>{model.outputSpeed === null ? '—' : speedText(model.outputSpeed)}</b>
+            </span>
+            <span class="chat-card-tags">
+              {#if model.hasPeakMultiplier}
+                <span class="peak-badge">
+                  {model.peakFactor != null
+                    ? t('modelCards.peakBadge', { factor: model.peakFactor })
+                    : t('modelCards.peakBadgeGeneric')}
+                </span>
+              {/if}
+              <span class="protocol-pill">{protocolLabel(model.protocol)}</span>
+            </span>
+          </span>
+        </button>
+      {/each}
+    {:else}
+      <div class="catalog-empty">
+        <p class="hint">{t('modelCards.noMatches')}</p>
+        <button
+          type="button"
+          class="plain"
+          onclick={() => {
+            query = ''
+            sort = 'defaults'
+          }}
+        >
+          {t('modelCards.clearFilter')}
+        </button>
+      </div>
+    {/if}
+  </div>
+{:else if mode === 'decision'}
+  <div class="provider-picker" role="group" aria-label={label}>
+    {#each decisionGroups as group (group.provider)}
+      <section
+        class="provider-group"
+        data-provider={group.provider}
+        aria-labelledby={`${mode}-${group.provider}-heading`}
+      >
+        <div class="provider-group-head">
+          <h3 id={`${mode}-${group.provider}-heading`}>{providerLabel(group.provider)}</h3>
+          {#if group.provider === 'openrouter'}
+            <span class="hint">{sourceLabel(decisionCatalog.source)}</span>
+          {/if}
+        </div>
+        <div class="model-cards">
+          {#each group.models as model, i (model.id)}
+            {@const selected = activeDecisionId === model.id}
+            <button
+              class="model-card provider-model-card"
+              data-model={model.id}
+              data-provider={model.provider}
+              data-initial={group.provider === 'go' && i === 0 ? '' : undefined}
+              aria-pressed={selected}
+              disabled={!model.available}
+              onclick={() => pickDecision(model.id)}
+            >
+              <ProviderMark provider={model.provider} />
+              <span class="row">
+                <SlidersHorizontal size={17} /><strong>{model.name}</strong>{#if selected}<Check
+                    class="end"
+                    size={17}
+                  />{/if}
               </span>
-            {/if}
-            <span class="protocol-pill">{protocolLabel(model.protocol)}</span>
-          </span>
-        </span>
-      </button>
+              <code>{model.remoteId}</code>
+              <small>{model.input}</small>
+              {#if !model.available}
+                <span class="unavailable-badge">{t('modelCards.unavailable')}</span>
+              {/if}
+              <span class="model-meta">
+                {t('modelCards.pricePerMillion', { price: formatUsd(model.pricePerMillion) })}
+                {' · '}
+                {t('modelCards.context', { context: contextLabel(model.context) })}
+                {#if model.decisionIndex !== null}
+                  {' · '}
+                  {t('modelCards.decisionIndex', { n: formatNumber(model.decisionIndex) })}
+                {/if}
+              </span>
+            </button>
+          {/each}
+        </div>
+      </section>
     {/each}
-  {:else}
-    <div class="catalog-empty">
-      <p class="hint">{t('modelCards.noMatches')}</p>
-      <button
-        type="button"
-        class="plain"
-        onclick={() => {
-          query = ''
-          sort = 'defaults'
-        }}
+  </div>
+{:else}
+  <div class="provider-picker" role="group" aria-label={label}>
+    {#each embeddingGroups as group (group.provider)}
+      <section
+        class="provider-group"
+        data-provider={group.provider}
+        aria-labelledby={`${mode}-${group.provider}-heading`}
       >
-        {t('modelCards.clearFilter')}
-      </button>
-    </div>
-  {/if}
-</div>
+        <div class="provider-group-head">
+          <h3 id={`${mode}-${group.provider}-heading`}>{providerLabel(group.provider)}</h3>
+          {#if group.provider === 'openrouter'}
+            <span class="hint">{sourceLabel(embeddingCatalog.source)}</span>
+          {/if}
+        </div>
+        <div class="model-cards">
+          {#each group.models as model, i (model.id)}
+            {@const selected = studio.embedding.model === model.id}
+            <button
+              class="model-card provider-model-card"
+              data-model={model.id}
+              data-provider={model.provider}
+              data-initial={group.provider === 'go' && i === 0 ? '' : undefined}
+              aria-pressed={selected}
+              disabled={!model.available}
+              onclick={() => {
+                studio.selectEmbeddingModel(model.id)
+                close()
+              }}
+            >
+              <ProviderMark provider={model.provider} />
+              <span class="row">
+                <Layers3 size={17} /><strong>{model.name}</strong>{#if selected}<Check
+                    class="end"
+                    size={17}
+                  />{/if}
+              </span>
+              <code>{model.remoteId}</code>
+              <small>{model.description}</small>
+              {#if !model.available}
+                <span class="unavailable-badge">{t('modelCards.unavailable')}</span>
+              {/if}
+              <span class="model-meta">
+                {dimensionsSummary(model)}
+                {' · '}
+                {t('modelCards.pricePerMillion', { price: formatUsd(model.pricePerMillion) })}
+              </span>
+            </button>
+          {/each}
+        </div>
+      </section>
+    {/each}
+  </div>
+{/if}
 {#if mode === 'decision' && studio.modelTarget === 'current' && studio.book.error}
   <p role="alert" class="error">{studio.book.error}</p>
 {/if}

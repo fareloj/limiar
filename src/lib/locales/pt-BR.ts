@@ -68,12 +68,12 @@ export const ptBR = {
   'toolbar.multimodal': 'Multimodal',
   'toolbar.backToEditor': 'Voltar ao editor',
   'toolbar.embeddingModelsAria':
-    '{model} via OpenCode Go · Modelos de embedding',
+    '{model} via {provider} · Modelos de embedding',
   'toolbar.embeddingModelsTitle': 'Modelos de embedding',
   'toolbar.textModelsAria': '{model} via OpenCode Go · Modelos de conversa',
   'toolbar.textModelsTitle': 'Modelos de conversa',
   'toolbar.decisionModelsAria':
-    '{model} via OpenCode Go · Modelos de decisão',
+    '{model} via {provider} · Modelos de decisão',
   'toolbar.stopTitle': 'Interromper execução',
   'toolbar.runTitle': 'Executar uma vez (Ctrl+Enter)',
   'toolbar.repeatLabel': 'Repetir e comparar',
@@ -565,6 +565,10 @@ export const ptBR = {
   // Model cards dialog
   'modelCards.hint':
     'Use sua chave do OpenCode Go. A escolha vale para o cenário atual.',
+  'modelCards.decisionHint':
+    'O OpenCode Go e o OpenRouter usam chaves próprias. A escolha vale para o cenário atual ou para o modelo A/B da comparação.',
+  'modelCards.embeddingHint':
+    'O OpenCode Go e o OpenRouter usam chaves próprias. A escolha vale para a aba Embeddings.',
   'modelCards.decisionGroup': 'Modelos de decisão',
   'modelCards.textGroup': 'Modelos de conversa',
   'modelCards.embeddingGroup': 'Modelos de embedding',
@@ -584,6 +588,13 @@ export const ptBR = {
   'modelCards.showingFiltered': 'Mostrando {shown} de {total}',
   'modelCards.aaSnapshot': 'AA {version} · {date}',
   'modelCards.offlineFallback': 'Snapshot offline',
+  'modelCards.offlineSnapshot': 'Snapshot offline',
+  'modelCards.liveCatalog': 'Catálogo ao vivo do OpenRouter',
+  'modelCards.unavailable': 'Indisponível',
+  'modelCards.decisionIndex': 'Índice de decisão {n}',
+  'modelCards.pricePerMillion': '{price} / 1M tokens de entrada',
+  'modelCards.context': 'contexto {context}',
+  'modelCards.nativeDimensions': 'nativa {dimensions}',
   'modelCards.aaLabel': 'AA {version}',
   'modelCards.speedLabel': 'tok/s',
   'modelCards.freePrice': '$0 (grátis)',

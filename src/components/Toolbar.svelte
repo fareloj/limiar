@@ -28,9 +28,11 @@
   import WorkspaceMenu from './WorkspaceMenu.svelte'
   import { embeddingModels } from '../lib/embedding'
   import { DEFAULT_DECISION, decisionModels } from '../lib/models'
+  import { providerLabel } from '../lib/providers'
   let { studio }: { studio: Studio } = $props()
   const fixedGemini = $derived(studio.view === 'lab' && studio.labMode === 'media')
   const model = $derived(decisionModels[fixedGemini ? DEFAULT_DECISION : studio.book.decisionModel])
+  const embeddingModel = $derived(embeddingModels[studio.embedding.model])
   const links: { id: View; labelKey: TranslationKey; icon: typeof FlaskConical }[] = [
     { id: 'lab', labelKey: 'toolbar.navLab', icon: FlaskConical },
     { id: 'compare', labelKey: 'toolbar.navCompare', icon: ChartColumn },
@@ -215,12 +217,13 @@
       disabled={studio.busy}
       onclick={() => (studio.modal = 'embedding-models')}
       aria-label={t('toolbar.embeddingModelsAria', {
-        model: embeddingModels[studio.embedding.model].name,
+        model: embeddingModel.name,
+        provider: providerLabel(embeddingModel.provider),
       })}
       title={t('toolbar.embeddingModelsTitle')}
     >
-      <Layers3 size={17} />{embeddingModels[studio.embedding.model].name} <span class="provider"
-        >via OpenCode Go</span
+      <Layers3 size={17} />{embeddingModel.name} <span class="provider"
+        >via {providerLabel(embeddingModel.provider)}</span
       >
     </button>
   {:else if studio.view === 'chat' && studio.chatMode === 'text'}
@@ -242,14 +245,17 @@
       class:end={studio.view === 'compare'}
       disabled={studio.busy || fixedGemini}
       onclick={() => studio.openModelPicker('model', 'current')}
-      aria-label={t('toolbar.decisionModelsAria', { model: model.name })}
+      aria-label={t('toolbar.decisionModelsAria', {
+        model: model.name,
+        provider: providerLabel(model.provider),
+      })}
     >
       <svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true">
         <path
           d="M11.2 1a.82.82 0 0 1 1.6 0c.98 6.8 3.42 9.24 10.2 10.2a.82.82 0 0 1 0 1.6c-6.78.97-9.22 3.41-10.2 10.2a.82.82 0 0 1-1.6 0C10.21 16.21 7.77 13.77 1 12.8a.82.82 0 0 1 0-1.6C7.77 10.24 10.21 7.8 11.2 1"
         />
       </svg>
-      {model.name} <span class="provider">via OpenCode Go</span>
+      {model.name} <span class="provider">via {providerLabel(model.provider)}</span>
     </button>
   {/if}
   {#if studio.view === 'compare' || (studio.view === 'lab' && studio.labMode === 'editor')}

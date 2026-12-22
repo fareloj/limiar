@@ -64,11 +64,11 @@ export const en = {
   'toolbar.games': 'Games',
   'toolbar.multimodal': 'Multimodal',
   'toolbar.backToEditor': 'Back to editor',
-  'toolbar.embeddingModelsAria': '{model} via OpenCode Go · Embedding models',
+  'toolbar.embeddingModelsAria': '{model} via {provider} · Embedding models',
   'toolbar.embeddingModelsTitle': 'Embedding models',
   'toolbar.textModelsAria': '{model} via OpenCode Go · Chat models',
   'toolbar.textModelsTitle': 'Chat models',
-  'toolbar.decisionModelsAria': '{model} via OpenCode Go · Decision models',
+  'toolbar.decisionModelsAria': '{model} via {provider} · Decision models',
   'toolbar.stopTitle': 'Stop run',
   'toolbar.runTitle': 'Run once (Ctrl+Enter)',
   'toolbar.repeatLabel': 'Repeat and compare',
@@ -543,6 +543,10 @@ export const en = {
 
   // Model cards dialog
   'modelCards.hint': 'Use your OpenCode Go key. The choice applies to the current scenario.',
+  'modelCards.decisionHint':
+    'OpenCode Go and OpenRouter each use their own key. The choice applies to the current scenario or to model A/B in the comparison.',
+  'modelCards.embeddingHint':
+    'OpenCode Go and OpenRouter each use their own key. The choice applies to the Embeddings tab.',
   'modelCards.decisionGroup': 'Decision models',
   'modelCards.textGroup': 'Chat models',
   'modelCards.embeddingGroup': 'Embedding models',
@@ -561,6 +565,13 @@ export const en = {
   'modelCards.showingFiltered': 'Showing {shown} of {total}',
   'modelCards.aaSnapshot': 'AA {version} · {date}',
   'modelCards.offlineFallback': 'Offline snapshot',
+  'modelCards.offlineSnapshot': 'Offline snapshot',
+  'modelCards.liveCatalog': 'Live OpenRouter catalog',
+  'modelCards.unavailable': 'Unavailable',
+  'modelCards.decisionIndex': 'Decision Index {n}',
+  'modelCards.pricePerMillion': '{price} / 1M input tokens',
+  'modelCards.context': '{context} context',
+  'modelCards.nativeDimensions': 'native {dimensions}',
   'modelCards.aaLabel': 'AA {version}',
   'modelCards.speedLabel': 'tok/s',
   'modelCards.freePrice': '$0 (free)',

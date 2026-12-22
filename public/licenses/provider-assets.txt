@@ -1,0 +1,13 @@
+Provider marks bundled with Limiar
+Retrieved: 2026-12-22
+The SVG files in public/providers/ are unmodified, used per brand guidelines.
+
+OpenCode light-background logo
+- Source: https://opencode.ai/brand/files/opencode-logo-transparent-light.svg
+- Local file: public/providers/opencode-logo-light.svg
+- Brand guidelines: https://opencode.ai/brand
+
+OpenRouter light-background glyph
+- Source: https://openrouter.ai/brand/logos/transparent/glyph/svg/glyph-ink.svg
+- Local file: public/providers/openrouter-glyph-ink.svg
+- Brand guidelines: https://openrouter.ai/brand

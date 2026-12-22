@@ -2,9 +2,11 @@ use crate::chat;
 use crate::decisions::{self, Credential, Service, extract_key, go_client};
 use crate::embeddings::{self, EmbeddingModel};
 use crate::protocol::{Decision, GO_ENDPOINT, GO_USAGE, GoBody, MODEL, valid_response};
+use crate::providers::{self, ModelKind, Provider};
 use reqwest::{Client, redirect::Policy};
 use serde_json::{Value, json};
 use std::{
+    collections::HashSet,
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
     thread,
@@ -21,6 +23,446 @@ fn sample() -> Value {
             "impacto":{"type":"score","instructions":"Qual o impacto?","criteria":["Baixo","Médio","Alto"]}
         }
     })
+}
+
+#[test]
+fn registry_loads_curated_providers_and_keys() {
+    let catalog = providers::catalog();
+    assert_eq!(catalog.decisions.len(), 13);
+    assert_eq!(catalog.embeddings.len(), 7);
+    assert_eq!(
+        catalog
+            .decisions
+            .iter()
+            .filter(|spec| spec.provider == Provider::Go)
+            .count(),
+        5
+    );
+    assert_eq!(
+        catalog
+            .decisions
+            .iter()
+            .filter(|spec| spec.provider == Provider::OpenRouter)
+            .count(),
+        8
+    );
+    assert_eq!(
+        catalog
+            .embeddings
+            .iter()
+            .filter(|spec| spec.provider == Provider::Go)
+            .count(),
+        3
+    );
+    assert_eq!(
+        catalog
+            .embeddings
+            .iter()
+            .filter(|spec| spec.provider == Provider::OpenRouter)
+            .count(),
+        4
+    );
+
+    let mut decision_keys = HashSet::new();
+    for spec in &catalog.decisions {
+        assert!(
+            decision_keys.insert(spec.key.as_str()),
+            "duplicate decision key {}",
+            spec.key
+        );
+        let found = providers::decision(&spec.key).expect("decision lookup");
+        assert!(std::ptr::eq(found, spec));
+        assert_eq!(
+            spec.questions,
+            ["noul", "choice", "score"].map(String::from)
+        );
+        if spec.provider == Provider::OpenRouter {
+            assert!(spec.key.starts_with("openrouter:"));
+            assert_eq!(
+                spec.key.strip_prefix("openrouter:").unwrap(),
+                spec.remote_id
+            );
+        } else {
+            assert_eq!(spec.key, spec.remote_id);
+        }
+    }
+    let mut embedding_keys = HashSet::new();
+    for spec in &catalog.embeddings {
+        assert!(
+            embedding_keys.insert(spec.key.as_str()),
+            "duplicate embedding key {}",
+            spec.key
+        );
+        let found = providers::embedding(&spec.key).expect("embedding lookup");
+        assert!(std::ptr::eq(found, spec));
+        if spec.provider == Provider::OpenRouter {
+            assert!(spec.key.starts_with("openrouter:"));
+            assert_eq!(
+                spec.key.strip_prefix("openrouter:").unwrap(),
+                spec.remote_id
+            );
+        } else {
+            assert_eq!(spec.key, spec.remote_id);
+        }
+    }
+    assert!(providers::decision("missing").is_none());
+    assert!(providers::embedding("missing").is_none());
+
+    for (key, remote_id, context, price, decision_index) in [
+        (
+            "openrouter:google/gemini-decision-2",
+            "google/gemini-decision-2",
+            262144,
+            0.1,
+            Some(79.0),
+        ),
+        (
+            "openrouter:google/gemini-decision-1",
+            "google/gemini-decision-1",
+            262144,
+            0.1,
+            Some(66.0),
+        ),
+        (
+            "openrouter:openai/gpt-6-luna-decisions",
+            "openai/gpt-6-luna-decisions",
+            1050000,
+            0.1,
+            Some(60.0),
+        ),
+        (
+            "openrouter:typesafe/jev-1.16",
+            "typesafe/jev-1.16",
+            262144,
+            0.021,
+            None,
+        ),
+        (
+            "openrouter:typesafe/jev-1.14",
+            "typesafe/jev-1.14",
+            262144,
+            0.042,
+            Some(66.0),
+        ),
+        (
+            "openrouter:liquid/d1.3",
+            "liquid/d1.3",
+            65536,
+            0.02,
+            Some(75.0),
+        ),
+        (
+            "openrouter:microsoft/microsoft-decision-1.1",
+            "microsoft/microsoft-decision-1.1",
+            32768,
+            0.042,
+            Some(68.0),
+        ),
+        (
+            "openrouter:subquadratic/subq-snap-1.3",
+            "subquadratic/subq-snap-1.3",
+            393216,
+            0.02,
+            Some(77.0),
+        ),
+    ] {
+        let spec = providers::decision(key).expect(key);
+        assert_eq!(spec.provider, Provider::OpenRouter);
+        assert_eq!(spec.remote_id, remote_id);
+        assert_eq!(spec.context, context);
+        assert!((spec.price_per_million - price).abs() < 1e-9);
+        assert_eq!(spec.decision_index, decision_index);
+    }
+    for (key, remote_id, dimensions, default, max, context, price) in [
+        (
+            "openrouter:google/gemini-embedding-2",
+            "google/gemini-embedding-2",
+            vec![768usize, 1536, 3072],
+            Some(768usize),
+            3072usize,
+            8192u64,
+            0.2,
+        ),
+        (
+            "openrouter:qwen/qwen3-embedding-8b",
+            "qwen/qwen3-embedding-8b",
+            Vec::new(),
+            None,
+            4096usize,
+            40960u64,
+            0.01,
+        ),
+        (
+            "openrouter:openai/text-embedding-3-small",
+            "openai/text-embedding-3-small",
+            vec![512usize, 1536],
+            Some(1536usize),
+            1536usize,
+            8192u64,
+            0.02,
+        ),
+        (
+            "openrouter:openai/text-embedding-3-large",
+            "openai/text-embedding-3-large",
+            vec![1024usize, 3072],
+            Some(3072usize),
+            3072usize,
+            8192u64,
+            0.13,
+        ),
+    ] {
+        let spec = providers::embedding(key).expect(key);
+        assert_eq!(spec.provider, Provider::OpenRouter);
+        assert_eq!(spec.remote_id, remote_id);
+        assert_eq!(spec.dimensions, dimensions);
+        assert_eq!(spec.default_dimensions, default);
+        assert_eq!(spec.max_dimensions, max);
+        assert_eq!(spec.context, context);
+        assert!((spec.price_per_million - price).abs() < 1e-9);
+    }
+
+    // Existing Go context values remain unchanged.
+    assert_eq!(
+        providers::decision("gemini-decision-2").unwrap().context,
+        262144
+    );
+    assert_eq!(
+        providers::decision("gpt-6-luna-decision").unwrap().context,
+        1050000
+    );
+    assert_eq!(providers::decision("jev-1.16").unwrap().context, 64000);
+    assert_eq!(providers::decision("jev-1.14").unwrap().context, 64000);
+    assert_eq!(
+        providers::embedding("qwen3-embedding-8b").unwrap().context,
+        32768
+    );
+
+    let go = Provider::Go;
+    assert_eq!(go.env_key(), "OPENCODE_GO_KEY");
+    assert_eq!(
+        go.decision_endpoint(),
+        "https://opencode.ai/inference/go/systemone/v1/systemone"
+    );
+    assert_eq!(
+        go.embedding_endpoint(),
+        "https://opencode.ai/inference/go/openai/v1/embeddings"
+    );
+    assert_eq!(
+        go.key_status_endpoint(),
+        "https://opencode.ai/inference/go/v1/usage"
+    );
+    assert_eq!(go.catalog_endpoint(ModelKind::Decision), None);
+    assert_eq!(go.catalog_endpoint(ModelKind::Embedding), None);
+
+    let openrouter = Provider::OpenRouter;
+    assert_eq!(openrouter.env_key(), "OPENROUTER_API_KEY");
+    assert_eq!(
+        openrouter.decision_endpoint(),
+        "https://openrouter.ai/api/v1/decisions"
+    );
+    assert_eq!(
+        openrouter.embedding_endpoint(),
+        "https://openrouter.ai/api/v1/embeddings"
+    );
+    assert_eq!(
+        openrouter.key_status_endpoint(),
+        "https://openrouter.ai/api/v1/key"
+    );
+    assert_eq!(
+        openrouter.catalog_endpoint(ModelKind::Decision),
+        Some("https://openrouter.ai/api/v1/models?output_modalities=decisions")
+    );
+    assert_eq!(
+        openrouter.catalog_endpoint(ModelKind::Embedding),
+        Some("https://openrouter.ai/api/v1/embeddings/models")
+    );
+
+    assert_eq!(serde_json::to_value(Provider::Go).unwrap(), json!("go"));
+    assert_eq!(
+        serde_json::to_value(Provider::OpenRouter).unwrap(),
+        json!("openrouter")
+    );
+    assert_eq!(
+        serde_json::from_value::<Provider>(json!("openrouter")).unwrap(),
+        Provider::OpenRouter
+    );
+}
+
+#[test]
+fn registry_media_rules_differ_by_provider() {
+    let go_gpt = providers::decision("gpt-6-luna-decision").unwrap();
+    let or_gpt = providers::decision("openrouter:openai/gpt-6-luna-decisions").unwrap();
+    assert!(go_gpt.accepts_media("image", "image/gif"));
+    assert!(!or_gpt.accepts_media("image", "image/gif"));
+    assert!(or_gpt.accepts_media("image", "image/png"));
+    assert!(or_gpt.accepts_media("image", "image/jpeg"));
+    assert!(or_gpt.accepts_media("image", "image/webp"));
+    assert!(!or_gpt.accepts_media("document", "application/pdf"));
+    assert!(!or_gpt.accepts_media("audio", "audio/wav"));
+
+    let go_gemini = providers::decision("gemini-decision-2").unwrap();
+    let or_gemini = providers::decision("openrouter:google/gemini-decision-2").unwrap();
+    for mime in ["audio/l16", "audio/alaw", "audio/mulaw"] {
+        assert!(go_gemini.accepts_media("audio", mime));
+        assert!(!or_gemini.accepts_media("audio", mime));
+    }
+    for mime in ["audio/wav", "audio/mpeg", "audio/opus", "audio/webm"] {
+        assert!(or_gemini.accepts_media("audio", mime));
+    }
+    for mime in ["image/heic", "video/mp4", "application/pdf"] {
+        let kind = if mime.starts_with("image/") {
+            "image"
+        } else if mime.starts_with("video/") {
+            "video"
+        } else {
+            "document"
+        };
+        assert!(or_gemini.accepts_media(kind, mime));
+    }
+
+    let or_jev = providers::decision("openrouter:typesafe/jev-1.16").unwrap();
+    assert!(or_jev.accepts_media("image", "image/png"));
+    assert!(or_jev.accepts_media("image", "image/jpeg"));
+    assert!(!or_jev.accepts_media("image", "image/webp"));
+    assert!(!or_jev.accepts_media("image", "image/gif"));
+
+    let or_jev_114 = providers::decision("openrouter:typesafe/jev-1.14").unwrap();
+    assert!(or_jev_114.accepts_media("image", "image/jpeg"));
+    assert!(!or_jev_114.accepts_media("image", "image/webp"));
+
+    for key in [
+        "openrouter:liquid/d1.3",
+        "openrouter:subquadratic/subq-snap-1.3",
+    ] {
+        let spec = providers::decision(key).unwrap();
+        assert!(spec.accepts_media("image", "image/webp"));
+        assert!(!spec.accepts_media("image", "image/gif"));
+    }
+    let or_microsoft = providers::decision("openrouter:microsoft/microsoft-decision-1.1").unwrap();
+    assert!(or_microsoft.accepts_media("image", "image/jpeg"));
+    assert!(!or_microsoft.accepts_media("image", "image/webp"));
+    assert!(!go_gpt.accepts_media("image", "image/heic"));
+    assert!(!go_gpt.accepts_media("document", "application/pdf"));
+}
+
+#[test]
+fn registry_matches_canonical_response_models() {
+    let gemini = providers::decision("openrouter:google/gemini-decision-2").unwrap();
+    assert!(gemini.matches_response_model("google/gemini-decision-2"));
+    assert!(gemini.matches_response_model("google/gemini-decision-2-20261215"));
+    let canonical = gemini
+        .canonical_slugs
+        .first()
+        .expect("registry canonical slug");
+    assert!(gemini.matches_response_model(canonical));
+    assert!(!gemini.matches_response_model("google/gemini-decision-1-20261215"));
+    assert!(!gemini.matches_response_model("google/gemini-decision-2-2026121"));
+    assert!(!gemini.matches_response_model("google/gemini-decision-2-202612150"));
+    assert!(!gemini.matches_response_model("google/gemini-decision-2-2026121a"));
+    assert!(!gemini.matches_response_model("openai/google/gemini-decision-2"));
+    assert!(!gemini.matches_response_model("gemini-decision-2"));
+
+    let jev = providers::decision("openrouter:typesafe/jev-1.14").unwrap();
+    assert!(jev.matches_response_model("typesafe/jev-1.14-20261014"));
+    assert!(!jev.matches_response_model("typesafe/jev-1.16-20261216"));
+
+    let go = providers::decision("gemini-decision-1").unwrap();
+    assert!(go.matches_response_model("gemini-decision-1"));
+    assert!(!go.matches_response_model("gemini-decision-1-20261111"));
+    assert!(!go.matches_response_model("gemini-decision-2"));
+
+    let or_embedding = providers::embedding("openrouter:google/gemini-embedding-2").unwrap();
+    assert!(or_embedding.matches_response_model("google/gemini-embedding-2"));
+    assert!(!or_embedding.matches_response_model("google/gemini-embedding-1"));
+    assert!(!or_embedding.matches_response_model("openrouter:google/gemini-embedding-2"));
+
+    let go_embedding = providers::embedding("gemini-embedding-2").unwrap();
+    assert!(go_embedding.matches_response_model("gemini-embedding-2"));
+    assert!(!go_embedding.matches_response_model("other/gemini-embedding-2"));
+}
+
+#[test]
+fn registry_validates_embedding_dimensions() {
+    let or_gemini = providers::embedding("openrouter:google/gemini-embedding-2").unwrap();
+    for size in [768, 1536, 3072] {
+        assert_eq!(
+            or_gemini.requested_dimensions(Some(size)).unwrap(),
+            Some(size)
+        );
+    }
+    for bad in [None, Some(1024), Some(4096)] {
+        let error = or_gemini.requested_dimensions(bad).unwrap_err();
+        assert!(error.contains("OpenRouter Gemini Embedding 2"), "{error}");
+    }
+
+    let or_qwen = providers::embedding("openrouter:qwen/qwen3-embedding-8b").unwrap();
+    assert_eq!(or_qwen.requested_dimensions(None).unwrap(), None);
+    for bad in [Some(1024), Some(4096)] {
+        let error = or_qwen.requested_dimensions(bad).unwrap_err();
+        assert!(error.contains("OpenRouter Qwen3 Embedding 8B"), "{error}");
+        assert!(error.contains("dimensions"), "{error}");
+    }
+
+    let or_small = providers::embedding("openrouter:openai/text-embedding-3-small").unwrap();
+    for size in [512, 1536] {
+        assert_eq!(
+            or_small.requested_dimensions(Some(size)).unwrap(),
+            Some(size)
+        );
+    }
+    for bad in [None, Some(1), Some(1024)] {
+        let error = or_small.requested_dimensions(bad).unwrap_err();
+        assert!(
+            error.contains("OpenRouter text-embedding-3-small"),
+            "{error}"
+        );
+    }
+
+    let or_large = providers::embedding("openrouter:openai/text-embedding-3-large").unwrap();
+    for size in [1024, 3072] {
+        assert_eq!(
+            or_large.requested_dimensions(Some(size)).unwrap(),
+            Some(size)
+        );
+    }
+    for bad in [None, Some(512), Some(1536), Some(2048)] {
+        let error = or_large.requested_dimensions(bad).unwrap_err();
+        assert!(
+            error.contains("OpenRouter text-embedding-3-large"),
+            "{error}"
+        );
+    }
+
+    // Go keeps its existing rules and error messages.
+    let go_gemini = providers::embedding("gemini-embedding-2").unwrap();
+    assert_eq!(
+        go_gemini.requested_dimensions(Some(768)).unwrap(),
+        Some(768)
+    );
+    assert_eq!(
+        go_gemini.requested_dimensions(None).unwrap_err(),
+        "Escolha 768, 1.536 ou 3.072 dimensões para Gemini Embedding 2."
+    );
+    assert!(go_gemini.requested_dimensions(Some(2048)).is_err());
+
+    let go_qwen = providers::embedding("qwen3-embedding-8b").unwrap();
+    assert_eq!(go_qwen.requested_dimensions(None).unwrap(), None);
+    let error = go_qwen.requested_dimensions(Some(1024)).unwrap_err();
+    assert!(error.starts_with("Qwen3 Embedding 8B"), "{error}");
+    assert!(!error.contains("OpenRouter"), "{error}");
+
+    let go_small = providers::embedding("text-embedding-3-small").unwrap();
+    assert_eq!(go_small.requested_dimensions(Some(1)).unwrap(), Some(1));
+    assert_eq!(go_small.requested_dimensions(Some(512)).unwrap(), Some(512));
+    assert_eq!(
+        go_small.requested_dimensions(Some(1536)).unwrap(),
+        Some(1536)
+    );
+    assert_eq!(
+        go_small.requested_dimensions(Some(1537)).unwrap_err(),
+        "Use de 1 a 1.536 dimensões para text-embedding-3-small."
+    );
+    assert!(go_small.requested_dimensions(None).is_err());
 }
 
 #[test]

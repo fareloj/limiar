@@ -5,6 +5,7 @@ mod decisions;
 mod embeddings;
 mod i18n;
 mod protocol;
+mod providers;
 #[cfg(test)]
 mod tests;
 mod workspace;

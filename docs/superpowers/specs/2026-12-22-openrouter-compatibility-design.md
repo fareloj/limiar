@@ -213,8 +213,9 @@ The embedding UI stays text-only. Before the registry is finalized, live probes 
   - Require an `answers` object with exactly the requested question IDs.
   - Each answer is either a refusal (optional string `message`; omission is valid) or the matching type:
     - `noul`: number in `[0,1]`; optional `confidence` in `[0,1]`;
-    - `choice`: `choice` key must be in `criteria`; require a full `probabilities` map whose keys match criteria and values are in `[0,1]`; optional confidence in `[0,1]`;
-    - `score`: numeric `score` in `[0, levels-1]`; require a full `probabilities` map keyed by every level index (`0..n-1`) with values in `[0,1]`; optional `legend` and confidence preserved; missing partial maps are invalid.
+    - `choice`: `choice` key must be in `criteria`; OpenRouter requires a full `probabilities` map whose keys match criteria and values are in `[0,1]`; optional confidence in `[0,1]`; Go keeps its existing subset/key checks;
+    - `score`: numeric `score` in `[0, levels-1]`; OpenRouter requires a full `probabilities` map keyed by every level index (`0..n-1`) with values in `[0,1]`; Go keeps its existing key-subset checks; optional `legend` and confidence preserved; missing/partial maps are invalid for OpenRouter.
+  - Go keeps exact remote ID equality and its existing validation behavior otherwise; any tightening described here as "OpenRouter requires" applies only to OpenRouter.
   - Model identity check: Go keeps exact remote ID equality. OpenRouter accepts the returned model if it equals the requested remote ID, a canonical slug recorded in the registry at verification time, or matches `remoteId + "-" + 8 digits` (date-versioned canonical form). Any other model is rejected as an invalid response. Go still rejects exact mismatches.
   - **Response validation never depends on the live catalog and never fetches it during a run.** The registry's verified canonical slugs plus the date-versioned pattern make `decide` and embedding calls deterministic even when the app is offline or the catalog was never loaded. The live catalog cache is used only for picker metadata/availability.
   - Go's `prompt_feedback/block_reason` rejection stays Go-only; OpenRouter moderation/refusal is represented by HTTP errors or per-question refusals.

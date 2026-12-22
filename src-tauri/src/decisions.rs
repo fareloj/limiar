@@ -426,6 +426,7 @@ impl Service {
         header.ok_or_else(|| missing_key_error(provider))
     }
 
+    #[allow(dead_code)]
     pub(crate) async fn post_json(
         &self,
         url: &str,

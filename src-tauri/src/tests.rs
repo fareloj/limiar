@@ -1,7 +1,7 @@
 use crate::chat;
 use crate::credentials::{Credential, ProviderAuth, extract_key};
 use crate::decisions::{self, Service, go_client};
-use crate::embeddings::{self, EmbeddingModel};
+use crate::embeddings;
 use crate::i18n::{Locale, current, tr};
 use crate::protocol::{Decision, DecisionBody, GO_ENDPOINT, GO_USAGE, MODEL, valid_response};
 use crate::providers::{self, ModelKind, Provider};
@@ -739,135 +739,385 @@ fn embedding_input() -> Vec<String> {
     vec!["consulta".into(), "texto".into()]
 }
 
-#[test]
-fn embeddings_validate_models_dimensions_and_vectors() {
-    assert_eq!(
-        EmbeddingModel::parse("gemini-embedding-2"),
-        Some(EmbeddingModel::GeminiEmbedding2)
-    );
-    assert_eq!(
-        EmbeddingModel::parse("qwen3-embedding-8b"),
-        Some(EmbeddingModel::Qwen3Embedding8b)
-    );
-    assert_eq!(
-        EmbeddingModel::parse("text-embedding-3-small"),
-        Some(EmbeddingModel::TextEmbedding3Small)
-    );
-    assert_eq!(EmbeddingModel::parse("outro"), None);
+fn embedding_spec(key: &str) -> &'static providers::EmbeddingSpec {
+    providers::embedding(key).expect("embedding spec")
+}
 
-    let gemini = embeddings::embedding_body(
-        EmbeddingModel::GeminiEmbedding2,
-        embedding_input(),
-        Some(768),
-    )
-    .unwrap();
+#[test]
+fn embeddings_validate_specs_inputs_and_vectors() {
+    let go_gemini = embedding_spec("gemini-embedding-2");
+    assert_eq!(go_gemini.remote_id, "gemini-embedding-2");
+    assert_eq!(
+        embedding_spec("qwen3-embedding-8b").remote_id,
+        "qwen3-embedding-8b"
+    );
+    assert_eq!(
+        embedding_spec("text-embedding-3-small").remote_id,
+        "text-embedding-3-small"
+    );
+    assert!(providers::embedding("outro").is_none());
+
+    let gemini = embeddings::embedding_body(go_gemini, embedding_input(), Some(768)).unwrap();
     assert_eq!(gemini["model"], "gemini-embedding-2");
     assert_eq!(gemini["dimensions"], 768);
     assert_eq!(gemini["encoding_format"], "float");
     assert_eq!(gemini["input"][0], "consulta");
-    assert!(
-        embeddings::embedding_body(
-            EmbeddingModel::GeminiEmbedding2,
-            embedding_input(),
-            Some(2048)
-        )
-        .is_err()
-    );
-    assert!(
-        embeddings::embedding_body(EmbeddingModel::GeminiEmbedding2, embedding_input(), None)
-            .is_err()
-    );
+    assert!(embeddings::embedding_body(go_gemini, embedding_input(), Some(2048)).is_err());
+    assert!(embeddings::embedding_body(go_gemini, embedding_input(), None).is_err());
 
-    let openai = embeddings::embedding_body(
-        EmbeddingModel::TextEmbedding3Small,
-        embedding_input(),
-        Some(512),
-    )
-    .unwrap();
+    let go_small = embedding_spec("text-embedding-3-small");
+    let openai = embeddings::embedding_body(go_small, embedding_input(), Some(512)).unwrap();
     assert_eq!(openai["model"], "text-embedding-3-small");
     assert_eq!(openai["dimensions"], 512);
-    let openai1536 = embeddings::embedding_body(
-        EmbeddingModel::TextEmbedding3Small,
-        embedding_input(),
-        Some(1536),
-    )
-    .unwrap();
+    let openai1536 = embeddings::embedding_body(go_small, embedding_input(), Some(1536)).unwrap();
     assert_eq!(openai1536["dimensions"], 1536);
-    assert!(
-        embeddings::embedding_body(
-            EmbeddingModel::TextEmbedding3Small,
-            embedding_input(),
-            Some(1537)
-        )
-        .is_err()
-    );
+    assert!(embeddings::embedding_body(go_small, embedding_input(), Some(1537)).is_err());
 
-    let qwen =
-        embeddings::embedding_body(EmbeddingModel::Qwen3Embedding8b, embedding_input(), None)
-            .unwrap();
+    let go_qwen = embedding_spec("qwen3-embedding-8b");
+    let qwen = embeddings::embedding_body(go_qwen, embedding_input(), None).unwrap();
     assert_eq!(qwen["model"], "qwen3-embedding-8b");
     assert!(qwen.get("dimensions").is_none());
-    assert!(
-        embeddings::embedding_body(
-            EmbeddingModel::Qwen3Embedding8b,
-            embedding_input(),
-            Some(1024)
-        )
-        .is_err()
-    );
+    assert!(embeddings::embedding_body(go_qwen, embedding_input(), Some(1024)).is_err());
 
-    assert!(
-        embeddings::embedding_body(
-            EmbeddingModel::GeminiEmbedding2,
-            vec!["consulta".into(), " ".into()],
-            Some(768)
-        )
-        .is_err()
-    );
-    assert!(
-        embeddings::embedding_body(
-            EmbeddingModel::GeminiEmbedding2,
-            vec!["a".repeat(8193), "texto".into()],
-            Some(768)
-        )
-        .is_err()
-    );
-    assert!(
-        embeddings::embedding_body(
-            EmbeddingModel::GeminiEmbedding2,
-            vec!["consulta".into()],
-            Some(768)
-        )
-        .is_err()
-    );
+    let invalid_inputs: [Vec<String>; 5] = [
+        vec!["consulta".to_owned()],
+        (0..10).map(|index| format!("texto {index}")).collect(),
+        vec!["consulta".to_owned(), " ".to_owned()],
+        vec!["consulta".to_owned(), "a".repeat(8193)],
+        Vec::new(),
+    ];
+    for input in invalid_inputs {
+        assert!(embeddings::embedding_body(go_gemini, input, Some(768)).is_err());
+    }
 
+    let spec = embedding_spec("gemini-embedding-2");
     let response = json!({"data":[
         {"index":1,"embedding":[0.0,1.0]},
         {"index":0,"embedding":[1.0,0.0]}
     ]});
     assert_eq!(
-        embeddings::decode_vectors(&response, 2, 3072).unwrap(),
+        embeddings::decode_vectors(&response, 2, spec).unwrap(),
         (vec![vec![1.0, 0.0], vec![0.0, 1.0]], 2)
     );
     let mut duplicate = response.clone();
     duplicate["data"][1]["index"] = json!(1);
-    assert!(embeddings::decode_vectors(&duplicate, 2, 3072).is_err());
+    let duplicate_error = embeddings::decode_vectors(&duplicate, 2, spec).unwrap_err();
+    assert_eq!(
+        duplicate_error,
+        tr(
+            "O Go devolveu vetores com formato ou dimensões inesperados.",
+            "Go returned vectors with unexpected format or dimensions."
+        )
+    );
     let mut zero = response.clone();
-    zero["data"][1] = json!({"index":1,"embedding":[0,0]});
-    assert!(embeddings::decode_vectors(&zero, 2, 3072).is_err());
+    zero["data"][1] = json!({"index":0,"embedding":[0,0]});
+    let zero_error = embeddings::decode_vectors(&zero, 2, spec).unwrap_err();
+    assert_eq!(
+        zero_error,
+        tr(
+            "O Go devolveu um vetor nulo. Não foi possível comparar por cosseno.",
+            "Go returned a zero vector. Could not compare by cosine."
+        )
+    );
     let mut mixed = response.clone();
     mixed["data"][1]["embedding"] = json!([1.0]);
-    assert!(embeddings::decode_vectors(&mixed, 2, 3072).is_err());
-    assert!(embeddings::decode_vectors(&response, 3, 3072).is_err());
-    let mut too_wide = response.clone();
-    too_wide["data"] = json!([
-        {"index":0,"embedding":[1.0,0.0,0.0]},
-        {"index":1,"embedding":[0.0,1.0,0.0]}
-    ]);
-    assert!(embeddings::decode_vectors(&too_wide, 2, 2).is_err());
+    assert!(embeddings::decode_vectors(&mixed, 2, spec).is_err());
+    assert!(embeddings::decode_vectors(&response, 3, spec).is_err());
+    let mut string_embedding = response.clone();
+    string_embedding["data"][0]["embedding"] = json!("AQID");
+    assert!(embeddings::decode_vectors(&string_embedding, 2, spec).is_err());
+    let mut wide_a = vec![0.0_f64; 3073];
+    wide_a[0] = 1.0;
+    let mut wide_b = vec![0.0_f64; 3073];
+    wide_b[1] = 1.0;
+    let too_wide = json!({"data": [
+        {"index":0,"embedding":wide_a},
+        {"index":1,"embedding":wide_b}
+    ]});
+    assert!(embeddings::decode_vectors(&too_wide, 2, spec).is_err());
     let mut missing = response.clone();
     missing["data"] = json!([{"index":1,"embedding":[0.0,1.0]}]);
-    assert!(embeddings::decode_vectors(&missing, 2, 2).is_err());
+    assert!(embeddings::decode_vectors(&missing, 2, spec).is_err());
+
+    let or_spec = embedding_spec("openrouter:google/gemini-embedding-2");
+    assert_eq!(
+        embeddings::decode_vectors(&duplicate, 2, or_spec).unwrap_err(),
+        tr(
+            "O OpenRouter devolveu vetores com formato ou dimensões inesperados.",
+            "OpenRouter returned vectors with unexpected format or dimensions."
+        )
+    );
+    assert_eq!(
+        embeddings::decode_vectors(&zero, 2, or_spec).unwrap_err(),
+        tr(
+            "O OpenRouter devolveu um vetor nulo. Não foi possível comparar por cosseno.",
+            "OpenRouter returned a zero vector. Could not compare by cosine."
+        )
+    );
+}
+
+#[test]
+fn openrouter_embedding_bodies_use_remote_ids_and_dimensions() {
+    let gemini = embedding_spec("openrouter:google/gemini-embedding-2");
+    for size in [768, 1536, 3072] {
+        let body = embeddings::embedding_body(gemini, embedding_input(), Some(size)).unwrap();
+        assert_eq!(body["model"], "google/gemini-embedding-2");
+        assert_eq!(body["dimensions"], size);
+        assert_eq!(body["encoding_format"], "float");
+        assert_eq!(body["input"], json!(["consulta", "texto"]));
+    }
+    for bad in [None, Some(512), Some(2048)] {
+        assert!(embeddings::embedding_body(gemini, embedding_input(), bad).is_err());
+    }
+
+    let qwen = embedding_spec("openrouter:qwen/qwen3-embedding-8b");
+    let body = embeddings::embedding_body(qwen, embedding_input(), None).unwrap();
+    assert_eq!(body["model"], "qwen/qwen3-embedding-8b");
+    assert!(body.get("dimensions").is_none());
+    assert!(embeddings::embedding_body(qwen, embedding_input(), Some(1024)).is_err());
+
+    let small = embedding_spec("openrouter:openai/text-embedding-3-small");
+    let body = embeddings::embedding_body(small, embedding_input(), Some(512)).unwrap();
+    assert_eq!(body["model"], "openai/text-embedding-3-small");
+    assert_eq!(body["dimensions"], 512);
+    let body = embeddings::embedding_body(small, embedding_input(), Some(1536)).unwrap();
+    assert_eq!(body["dimensions"], 1536);
+    for bad in [None, Some(1), Some(1024)] {
+        assert!(embeddings::embedding_body(small, embedding_input(), bad).is_err());
+    }
+
+    let large = embedding_spec("openrouter:openai/text-embedding-3-large");
+    for size in [1024, 3072] {
+        let body = embeddings::embedding_body(large, embedding_input(), Some(size)).unwrap();
+        assert_eq!(body["model"], "openai/text-embedding-3-large");
+        assert_eq!(body["dimensions"], size);
+    }
+    for bad in [None, Some(512), Some(1536), Some(2048)] {
+        assert!(embeddings::embedding_body(large, embedding_input(), bad).is_err());
+    }
+
+    for input in [
+        vec!["consulta".to_owned()],
+        (0..10).map(|index| format!("texto {index}")).collect(),
+        vec!["consulta".to_owned(), " ".to_owned()],
+        vec!["consulta".to_owned(), "a".repeat(8193)],
+    ] {
+        assert!(embeddings::embedding_body(gemini, input, Some(768)).is_err());
+    }
+}
+
+fn embedding_reply_with(model: Option<&str>) -> Value {
+    let mut reply = json!({
+        "id": "gen-embedding-1",
+        "data": [
+            {"index": 1, "embedding": [0.0, 1.0]},
+            {"index": 0, "embedding": [1.0, 0.0]}
+        ],
+        "usage": {
+            "prompt_tokens": 12,
+            "total_tokens": 12,
+            "cost": 0.000042,
+            "input_tokens_details": {"text_tokens": 12}
+        }
+    });
+    if let Some(model) = model {
+        reply["model"] = json!(model);
+    }
+    reply
+}
+
+#[tokio::test]
+async fn openrouter_embedding_decoding_checks_model_dated_slug_and_usage() {
+    let spec = embedding_spec("openrouter:google/gemini-embedding-2");
+    let expected_body = json!({
+        "model": "google/gemini-embedding-2",
+        "input": ["consulta", "texto"],
+        "encoding_format": "float",
+        "dimensions": 768
+    });
+    let expected_usage = json!({
+        "prompt_tokens": 12,
+        "total_tokens": 12,
+        "cost": 0.000042,
+        "input_tokens_details": {"text_tokens": 12}
+    });
+    let service = openrouter_client("local-test-only");
+
+    for (id, model) in [
+        ("canonical", "google/gemini-embedding-2"),
+        ("dated", "google/gemini-embedding-2-20261215"),
+    ] {
+        let (url, server) = endpoint_for(
+            200,
+            embedding_reply_with(Some(model)),
+            "/embeddings",
+            expected_body.clone(),
+            "local-test-only",
+        );
+        let output = embeddings::embed_at(
+            &service,
+            id.to_owned(),
+            embedding_input(),
+            spec,
+            Some(768),
+            &url,
+        )
+        .await
+        .unwrap();
+        server.join().unwrap();
+        assert_eq!(output.vectors, vec![vec![1.0, 0.0], vec![0.0, 1.0]]);
+        assert_eq!(output.dimensions, 2);
+        assert_eq!(output.usage, Some(expected_usage.clone()));
+    }
+
+    for (id, model) in [
+        ("mismatch", Some("google/gemini-embedding-1")),
+        ("malformed-date", Some("google/gemini-embedding-2-2026121")),
+        ("missing", None),
+    ] {
+        let (url, server) = endpoint_for(
+            200,
+            embedding_reply_with(model),
+            "/embeddings",
+            expected_body.clone(),
+            "local-test-only",
+        );
+        let error = embeddings::embed_at(
+            &service,
+            id.to_owned(),
+            embedding_input(),
+            spec,
+            Some(768),
+            &url,
+        )
+        .await
+        .unwrap_err();
+        server.join().unwrap();
+        assert_eq!(
+            error,
+            tr(
+                "O OpenRouter respondeu com um modelo de embedding diferente do solicitado.",
+                "OpenRouter responded with a different embedding model than requested."
+            ),
+            "{id}"
+        );
+    }
+
+    let mut non_string = embedding_reply_with(None);
+    non_string["model"] = json!(42);
+    let (url, server) = endpoint_for(
+        200,
+        non_string,
+        "/embeddings",
+        expected_body.clone(),
+        "local-test-only",
+    );
+    let error = embeddings::embed_at(
+        &service,
+        "non-string".into(),
+        embedding_input(),
+        spec,
+        Some(768),
+        &url,
+    )
+    .await
+    .unwrap_err();
+    server.join().unwrap();
+    assert_eq!(
+        error,
+        tr(
+            "O OpenRouter respondeu com um modelo de embedding diferente do solicitado.",
+            "OpenRouter responded with a different embedding model than requested."
+        )
+    );
+
+    let invalid = json!({"model": "google/gemini-embedding-2", "data": "AQID"});
+    let (url, server) = endpoint_for(
+        200,
+        invalid,
+        "/embeddings",
+        expected_body.clone(),
+        "local-test-only",
+    );
+    let error = embeddings::embed_at(
+        &service,
+        "invalid".into(),
+        embedding_input(),
+        spec,
+        Some(768),
+        &url,
+    )
+    .await
+    .unwrap_err();
+    server.join().unwrap();
+    assert_eq!(
+        error,
+        tr(
+            "O OpenRouter devolveu vetores com formato ou dimensões inesperados.",
+            "OpenRouter returned vectors with unexpected format or dimensions."
+        )
+    );
+}
+
+#[tokio::test]
+async fn go_embedding_keeps_optional_model_match_and_usage() {
+    let spec = embedding_spec("gemini-embedding-2");
+    let expected_body = json!({
+        "model": "gemini-embedding-2",
+        "input": ["consulta", "texto"],
+        "encoding_format": "float",
+        "dimensions": 768
+    });
+    let service = client();
+
+    for (id, model) in [("matching", Some("gemini-embedding-2")), ("missing", None)] {
+        let (url, server) = endpoint_for(
+            200,
+            embedding_reply_with(model),
+            "/embeddings",
+            expected_body.clone(),
+            "local-test-only",
+        );
+        let output = embeddings::embed_at(
+            &service,
+            id.to_owned(),
+            embedding_input(),
+            spec,
+            Some(768),
+            &url,
+        )
+        .await
+        .unwrap();
+        server.join().unwrap();
+        assert_eq!(output.vectors, vec![vec![1.0, 0.0], vec![0.0, 1.0]]);
+        assert_eq!(output.usage.unwrap()["cost"], json!(0.000042));
+    }
+
+    let (url, server) = endpoint_for(
+        200,
+        embedding_reply_with(Some("gemini-embedding-1")),
+        "/embeddings",
+        expected_body,
+        "local-test-only",
+    );
+    let error = embeddings::embed_at(
+        &service,
+        "mismatch".into(),
+        embedding_input(),
+        spec,
+        Some(768),
+        &url,
+    )
+    .await
+    .unwrap_err();
+    server.join().unwrap();
+    assert_eq!(
+        error,
+        tr(
+            "O Go respondeu com um modelo de embedding diferente do solicitado.",
+            "Go responded with a different embedding model than requested."
+        )
+    );
 }
 
 #[tokio::test]
@@ -878,13 +1128,14 @@ async fn live_embeddings() {
         ProviderAuth::from_go(Credential::local(Provider::Go)),
     );
     for (model, dimensions) in [
-        (EmbeddingModel::GeminiEmbedding2, Some(768)),
-        (EmbeddingModel::GeminiEmbedding2, Some(1536)),
-        (EmbeddingModel::GeminiEmbedding2, Some(3072)),
-        (EmbeddingModel::TextEmbedding3Small, Some(512)),
-        (EmbeddingModel::TextEmbedding3Small, Some(1536)),
-        (EmbeddingModel::Qwen3Embedding8b, None),
+        ("gemini-embedding-2", Some(768)),
+        ("gemini-embedding-2", Some(1536)),
+        ("gemini-embedding-2", Some(3072)),
+        ("text-embedding-3-small", Some(512)),
+        ("text-embedding-3-small", Some(1536)),
+        ("qwen3-embedding-8b", None),
     ] {
+        let spec = providers::embedding(model).unwrap();
         let reply = embeddings::embed(
             &service,
             format!("embed-{}", system_time_suffix()),
@@ -893,7 +1144,7 @@ async fn live_embeddings() {
                 "A duplicate credit card payment can be reversed by billing support.".into(),
                 "A blue square moves from left to right.".into(),
             ],
-            model,
+            spec,
             dimensions,
         )
         .await
@@ -909,9 +1160,7 @@ async fn live_embeddings() {
         let unrelated = cosine(&reply.vectors[2]);
         println!(
             "{} · {} dimensões · {} ms · cossenos {relevant:.4} / {unrelated:.4}",
-            model.id(),
-            reply.dimensions,
-            reply.duration_ms
+            spec.key, reply.dimensions, reply.duration_ms
         );
         assert!(relevant > unrelated);
     }

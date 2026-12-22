@@ -14,6 +14,35 @@ export type GoUsage = {
   monthly: UsageMeter
 }
 
+export type GoKeyStatus = GoUsage & { provider: 'go' }
+
+export type OpenRouterLimitReset = 'daily' | 'weekly' | 'monthly'
+
+export type OpenRouterKeyStatus = {
+  provider: 'openrouter'
+  usage: number
+  limit: number | null
+  limitRemaining: number | null
+  limitReset: OpenRouterLimitReset | null
+  usageDaily: number | null
+  usageWeekly: number | null
+  usageMonthly: number | null
+  isFreeTier: boolean
+  budgetResetsAt: string | null
+}
+
+export type KeyStatus = GoKeyStatus | OpenRouterKeyStatus
+
+export type OpenRouterLimitKind = 'total' | OpenRouterLimitReset
+
+export type OpenRouterLimit = {
+  kind: OpenRouterLimitKind
+  limit: number
+  spent?: number
+  remaining?: number
+  percent?: number
+}
+
 export type OpencodeTokens = {
   input?: number
   output?: number
@@ -40,6 +69,9 @@ export type RawUsage = {
   total_tokens?: number
   cost?: number
   opencode?: OpencodeUsage
+  cost_details?: Record<string, unknown>
+  is_byok?: boolean
+  input_tokens_details?: Record<string, unknown>
 }
 
 export type NormalizedUsage = {
@@ -254,6 +286,40 @@ export function aggregateBillingSummary(
   return agg.reported < agg.total
     ? tFor(locale, 'usage.partialSummary', { summary, reported: agg.reported, total: agg.total })
     : summary
+}
+
+export function openRouterLimit(status: OpenRouterKeyStatus): OpenRouterLimit | undefined {
+  if (status.limit == null) return undefined
+  const limit = status.limit
+  const kind: OpenRouterLimitKind = status.limitReset ?? 'total'
+  const windowSpend =
+    kind === 'daily'
+      ? status.usageDaily
+      : kind === 'weekly'
+        ? status.usageWeekly
+        : kind === 'monthly'
+          ? status.usageMonthly
+          : status.usage
+  const spent =
+    status.limitRemaining != null
+      ? Math.max(0, limit - status.limitRemaining)
+      : windowSpend != null
+        ? windowSpend
+        : undefined
+  const remaining =
+    status.limitRemaining ??
+    (windowSpend != null ? Math.max(0, limit - windowSpend) : undefined)
+  const percent =
+    limit > 0 && spent != null
+      ? Math.min(100, Math.max(0, (spent / limit) * 100))
+      : undefined
+  return {
+    kind,
+    limit,
+    ...(spent != null && { spent }),
+    ...(remaining != null && { remaining }),
+    ...(percent != null && { percent }),
+  }
 }
 
 export function formatResetTime(iso: string, locale?: Locale): string {

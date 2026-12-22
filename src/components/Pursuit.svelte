@@ -13,6 +13,7 @@
   import { onMount, tick } from 'svelte'
   import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
+  import { providerOfDecisionModel } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
   import {
     arena,
@@ -76,10 +77,7 @@
 
   function start() {
     if (studio.busy || studio.checking || studio.modal) return
-    if (!studio.origin) {
-      studio.modal = 'key'
-      return
-    }
+    if (!studio.requireKey(providerOfDecisionModel(studio.book.decisionModel))) return
     studio.book.error = ''
     player = playerStart
     enemy = geminiStart
@@ -93,10 +91,7 @@
 
   function resume() {
     if (studio.busy || studio.checking || studio.modal) return
-    if (!studio.origin) {
-      studio.modal = 'key'
-      return
-    }
+    if (!studio.requireKey(providerOfDecisionModel(studio.book.decisionModel))) return
     studio.book.error = ''
     const now = performance.now()
     nextRequest = now
@@ -124,7 +119,13 @@
   }
 
   async function ask() {
-    if (studio.busy || studio.checking || studio.modal || !studio.origin) return
+    if (
+      studio.busy ||
+      studio.checking ||
+      studio.modal ||
+      !studio.hasKey(providerOfDecisionModel(studio.book.decisionModel))
+    )
+      return
     const options = pursuitRoutes(enemy, player, heading, beaconsLeft)
     const payload = gameRequest(
       {
@@ -188,7 +189,7 @@
         !studio.busy &&
         !studio.modal &&
         !studio.checking &&
-        studio.origin &&
+        studio.hasKey(providerOfDecisionModel(studio.book.decisionModel)) &&
         now >= nextRequest
       ) {
         if (total >= limit) finish('ended')

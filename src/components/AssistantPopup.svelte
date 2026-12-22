@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ArrowUp, ArrowUpRight, Check, Play, Sparkles, Square, X } from '@lucide/svelte'
   import { tick } from 'svelte'
-  import { desktop, textModels } from '../lib/api'
+  import { textModels } from '../lib/api'
   import {
     ASSISTANT_MODEL,
     assistantPrompt,
@@ -228,10 +228,7 @@
   async function send() {
     const question = draft.trim()
     if (!question || studio.busy || studio.checking || studio.modal || work) return
-    if (!desktop || !studio.origin) {
-      studio.modal = 'key'
-      return
-    }
+    if (!studio.requireKey('go')) return
     const prompt = assistantPrompt(question, context)
     const index = turns.length
     turns.push({ question })
@@ -296,10 +293,7 @@
       return
     }
     if (!execute && !current.action.kind.startsWith('draft_')) return
-    if (execute && (!desktop || !studio.origin)) {
-      studio.modal = 'key'
-      return
-    }
+    // A execução passa pelo Studio, que abre a aba de chave do provedor do modelo.
     // Consumir a aprovação antes do primeiro await impede clique duplo ou reexecução pelo modelo.
     plan = undefined
     error = ''

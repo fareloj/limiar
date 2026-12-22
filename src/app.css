@@ -364,7 +364,8 @@ b {
   font-size: 0.875rem;
   gap: 6px;
 }
-.segmented button[aria-pressed='true'] {
+.segmented button[aria-pressed='true'],
+.segmented button[aria-selected='true'] {
   background: white;
   color: #223452;
   box-shadow: 0 1px 4px #182e4d20;
@@ -1571,6 +1572,18 @@ dialog .field-label {
   margin: 14px 0 6px;
   font-weight: 635;
 }
+.key-providers {
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.key-providers button {
+  flex: 1 1 auto;
+  gap: 6px;
+}
+.key-providers .dot {
+  width: 6px;
+  height: 6px;
+}
 .key-state {
   background: var(--wash);
   border-radius: 10px;
@@ -1658,6 +1671,52 @@ dialog .usage-hint {
   font-size: 0.76rem;
 }
 dialog .usage-hint {
+  margin-top: 10px;
+}
+.usage-total {
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+}
+.usage-total > span:first-child {
+  font-weight: 600;
+}
+.usage-badge {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--action);
+  background: var(--hover);
+}
+.usage-cap {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.usage-breakdown {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+}
+.usage-row {
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+.usage-row span:first-child {
+  color: var(--secondary);
+}
+.usage-row span:last-child {
+  font-family: var(--mono);
+  color: var(--secondary);
+}
+.usage-nolimit {
+  font-size: 0.84rem;
+  font-weight: 600;
   margin-top: 10px;
 }
 .usage-error {

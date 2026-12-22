@@ -4,12 +4,14 @@ import {
   decide,
   desktop,
   fetchChatModels,
+  fetchModelCatalog,
   generateEmbeddings,
   generateText,
   type ChatCatalogSource,
   type ChatModelInfo,
   type ChatProtocol,
   type Message,
+  type ModelCatalogResponse,
   type TextModel,
   type TextReply,
 } from './api'
@@ -28,6 +30,12 @@ import {
 } from './embedding'
 import type { MediaCase } from './multimodal'
 import { decisionMediaError, decisionModels, DEFAULT_DECISION, type DecisionModel } from './models'
+import {
+  providerOfDecisionModel,
+  providerOfEmbeddingModel,
+  type Provider,
+  type ProviderOrigins,
+} from './providers'
 import { WorkspaceStore } from './workspace.svelte'
 import type { TextTurn, Workspace } from './workspace'
 import {
@@ -433,6 +441,9 @@ export class Studio {
   chatCatalogSource = $state<ChatCatalogSource>('fallback')
   chatCatalogLoading = $state(false)
   private chatCatalogFetched = false
+  modelCatalog = $state.raw<ModelCatalogResponse | undefined>(undefined)
+  modelCatalogLoading = $state(false)
+  private modelCatalogFetched = false
   embedding = $state(exampleEmbedding())
   embeddingRun = $state.raw<EmbeddingRun | undefined>()
   mediaReports = $state.raw<Record<string, MediaReport>>({})
@@ -445,7 +456,8 @@ export class Studio {
     (state) => this.restoreWorkspace(state),
   )
   modal = $state<Dialog>(null)
-  origin = $state<string | null>(null)
+  origins = $state<ProviderOrigins>({ go: null, openrouter: null })
+  keyProvider = $state<Provider>('go')
   checking = $state(true)
   waiting = $state(false)
   loadingFile = $state(false)
@@ -485,6 +497,47 @@ export class Studio {
     }
   }
 
+  async ensureModelCatalog(force = false): Promise<void> {
+    if (this.modelCatalogLoading || (this.modelCatalogFetched && !force)) return
+    this.modelCatalogLoading = true
+    try {
+      const response = await fetchModelCatalog()
+      this.modelCatalog = response
+      this.modelCatalogFetched =
+        response.decisions.source !== 'fallback' && response.embeddings.source !== 'fallback'
+    } catch {
+      this.modelCatalogFetched = false
+    } finally {
+      this.modelCatalogLoading = false
+    }
+  }
+
+  hasKey(provider: Provider): boolean {
+    return this.origins[provider] !== null
+  }
+
+  requireKey(provider: Provider): boolean {
+    if (desktop && this.hasKey(provider)) return true
+    this.keyProvider = provider
+    this.modal = 'key'
+    return false
+  }
+
+  contextProvider(): Provider {
+    if (this.view === 'embeddings') return providerOfEmbeddingModel(this.embedding.model)
+    if (this.view === 'chat' && this.chatMode === 'text') return 'go'
+    if (this.view === 'docs') return 'go'
+    if (this.view === 'bench') return providerOfDecisionModel(this.bench.model)
+    if (this.view === 'compare') return providerOfDecisionModel(this.compareDecisionA)
+    if (this.view === 'lab' && this.labMode === 'media') return 'go'
+    return providerOfDecisionModel(this.book.decisionModel)
+  }
+
+  openKeyDialog(provider?: Provider) {
+    this.keyProvider = provider ?? this.contextProvider()
+    this.modal = 'key'
+  }
+
   openModelPicker(modal: 'model' | 'text-models', target: ModelPickerTarget = 'current') {
     this.modelTarget = target
     this.modal = modal
@@ -511,10 +564,10 @@ export class Studio {
   requestDecisionCompare() {
     if (this.busy || this.checking || this.modal) return
     if (!this.validateDecisionCompare()) return
-    if (!desktop || !this.origin) {
-      this.modal = 'key'
-      return
-    }
+    const providerA = providerOfDecisionModel(this.compareDecisionA)
+    const providerB = providerOfDecisionModel(this.compareDecisionB)
+    if (!this.requireKey(providerA)) return
+    if (providerB !== providerA && !this.requireKey(providerB)) return
     this.modal = 'compare-decisions'
   }
 
@@ -525,10 +578,10 @@ export class Studio {
     if (this.busy || this.checking || this.modal) return
     const validated = this.validateDecisionCompare(a, b)
     if (!validated) return
-    if (!desktop || !this.origin) {
-      this.modal = 'key'
-      return
-    }
+    const providerA = providerOfDecisionModel(a)
+    const providerB = providerOfDecisionModel(b)
+    if (!this.requireKey(providerA)) return
+    if (providerB !== providerA && !this.requireKey(providerB)) return
     const book = this.book
     const pairs: [DecisionModel, Payload][] = [
       [a, validated.payloadA],
@@ -577,10 +630,7 @@ export class Studio {
     const book = this.book
     book.error = ''
     if (!book.textDraft.trim()) return
-    if (!desktop || !this.origin) {
-      this.modal = 'key'
-      return
-    }
+    if (!this.requireKey('go')) return
     this.modal = 'compare-text'
   }
 
@@ -592,10 +642,7 @@ export class Studio {
     const book = this.book
     const question = book.textDraft.trim()
     if (!question) return
-    if (!desktop || !this.origin) {
-      this.modal = 'key'
-      return
-    }
+    if (!this.requireKey('go')) return
     const includeScenario = book.includeScenario && !!book.draft.text.trim()
     const scenario = includeScenario ? book.draft.text.trim() : ''
     const content = scenario ? t('studio.textContext', { scenario, question }) : question
@@ -759,9 +806,9 @@ export class Studio {
       this.embedding.dimensions = defaultEmbeddingDimensions(model)
   }
 
-  async refreshKey() {
+  async refreshKeys() {
     try {
-      this.origin = await credentialStatus()
+      this.origins = await credentialStatus()
     } catch {
       this.book.error = t('studio.keyCheckError')
     } finally {
@@ -875,10 +922,7 @@ export class Studio {
       book.error = shortError(e)
       return
     }
-    if (!desktop || !this.origin) {
-      this.modal = 'key'
-      return
-    }
+    if (!this.requireKey(providerOfDecisionModel(payload.model))) return
     this.waiting = true
     this.stopped = false
     try {
@@ -913,12 +957,10 @@ export class Studio {
     label: string,
     send: (id: string) => Promise<T>,
     onError?: (message: string) => void,
+    provider: Provider = 'go',
   ): Promise<T | undefined> {
     if (this.busy || this.checking || this.modal) return
-    if (!desktop || !this.origin) {
-      this.modal = 'key'
-      return
-    }
+    if (!this.requireKey(provider)) return
     const book = this.book
     book.error = ''
     this.waiting = true
@@ -958,6 +1000,7 @@ export class Studio {
       t('studio.runningApproved'),
       (id) => decide(id, payload),
       onError,
+      providerOfDecisionModel(payload.model),
     )
     if (!output) return
     const run = { ...output, payload, seq: ++book.count, at: Date.now() }
@@ -984,6 +1027,8 @@ export class Studio {
     return this.request(
       t('studio.modelChoosing', { model: decisionModels[payload.model].name }),
       (id) => decide(id, payload),
+      undefined,
+      providerOfDecisionModel(payload.model),
     )
   }
 
@@ -1065,6 +1110,7 @@ export class Studio {
           if (!this.stopped && results.length === suite.cases.length) publish('complete')
         },
         onError,
+        providerOfDecisionModel(model),
       )
     } finally {
       this.benchActive = ''
@@ -1091,6 +1137,7 @@ export class Studio {
       t('studio.generatingVectors'),
       (id) => generateEmbeddings(id, input, valid.model, valid.dimensions),
       onError,
+      providerOfEmbeddingModel(valid.model),
     )
     if (!result) return
     const run: EmbeddingRun = {
@@ -1106,36 +1153,41 @@ export class Studio {
   async runMedia(cases: MediaCase[]) {
     const reports = { ...this.mediaReports }
     try {
-      await this.request(t('studio.preparingMedia'), async (id) => {
-        const { casePayload } = await import('./multimodal')
-        for (const test of cases) delete reports[test.id]
-        this.mediaReports = { ...reports }
-        for (const [index, test] of cases.entries()) {
-          if (this.stopped) break
-          this.mediaActive = test.id
-          this.progress = t('studio.mediaProgress', {
-            current: index + 1,
-            total: cases.length,
-            title: test.title,
-          })
-          try {
-            const payload = await casePayload(test)
-            if (this.stopped) break
-            const output = await decide(id, payload)
-            if (this.stopped) break
-            reports[test.id] = { payload, output }
-          } catch (err) {
-            if (this.stopped) break
-            const error = shortError(err)
-            reports[test.id] = { error }
-            if (/^HTTP (401|402|403|429)\b/.test(error)) {
-              this.mediaReports = { ...reports }
-              throw Error(error)
-            }
-          }
+      await this.request(
+        t('studio.preparingMedia'),
+        async (id) => {
+          const { casePayload } = await import('./multimodal')
+          for (const test of cases) delete reports[test.id]
           this.mediaReports = { ...reports }
-        }
-      })
+          for (const [index, test] of cases.entries()) {
+            if (this.stopped) break
+            this.mediaActive = test.id
+            this.progress = t('studio.mediaProgress', {
+              current: index + 1,
+              total: cases.length,
+              title: test.title,
+            })
+            try {
+              const payload = await casePayload(test)
+              if (this.stopped) break
+              const output = await decide(id, payload)
+              if (this.stopped) break
+              reports[test.id] = { payload, output }
+            } catch (err) {
+              if (this.stopped) break
+              const error = shortError(err)
+              reports[test.id] = { error }
+              if (/^HTTP (401|402|403|429)\b/.test(error)) {
+                this.mediaReports = { ...reports }
+                throw Error(error)
+              }
+            }
+            this.mediaReports = { ...reports }
+          }
+        },
+        undefined,
+        'go',
+      )
     } finally {
       this.mediaActive = ''
     }

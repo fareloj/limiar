@@ -2,6 +2,7 @@
   import { RotateCcw, Square } from '@lucide/svelte'
   import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
+  import { providerOfDecisionModel } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
   import { gameRequest, gridChoices, readMove, winningLine, type GameMove, type Mark } from '../lib/games'
   import MoveReport from './MoveReport.svelte'
@@ -28,10 +29,7 @@
 
   async function ask() {
     if (studio.busy || studio.checking || studio.modal) return
-    if (!studio.origin) {
-      studio.modal = 'key'
-      return
-    }
+    if (!studio.requireKey(providerOfDecisionModel(studio.book.decisionModel))) return
     studio.book.error = ''
     interrupted = false
     const options = gridChoices(board)
@@ -69,10 +67,7 @@
 
   function place(index: number) {
     if (studio.busy || studio.checking || waitingForModel || board[index] || winner || draw) return
-    if (!studio.origin) {
-      studio.modal = 'key'
-      return
-    }
+    if (!studio.requireKey(providerOfDecisionModel(studio.book.decisionModel))) return
     studio.book.error = ''
     const next = board.map((mark, i) => (i === index ? 'X' : mark))
     board = next

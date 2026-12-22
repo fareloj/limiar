@@ -6,8 +6,28 @@ import {
   billingSummary,
   formatResetTime,
   formatUsd,
+  openRouterLimit,
   parseUsage,
+  type OpenRouterKeyStatus,
 } from '../src/lib/usage'
+
+function openRouterStatus(
+  overrides: Partial<OpenRouterKeyStatus> = {},
+): OpenRouterKeyStatus {
+  return {
+    provider: 'openrouter',
+    usage: 0,
+    limit: null,
+    limitRemaining: null,
+    limitReset: null,
+    usageDaily: null,
+    usageWeekly: null,
+    usageMonthly: null,
+    isFreeTier: false,
+    budgetResetsAt: null,
+    ...overrides,
+  }
+}
 
 beforeAll(async () => {
   await Promise.all([loadLocale('en'), loadLocale('pt-BR')])
@@ -148,5 +168,112 @@ describe('usage normalization and billing summaries', () => {
     const formatted = formatResetTime('2026-12-19T15:00:00.000Z', 'en')
     expect(formatted).toContain('2026')
     expect(formatResetTime('not-a-date', 'en')).toBe('not-a-date')
+  })
+
+  it('summarizes OpenRouter costs and mixed Go + OpenRouter aggregates', () => {
+    expect(
+      parseUsage({
+        input_tokens: 120,
+        output_tokens: 0,
+        cost: 0.0000123,
+        cost_details: { upstream_inference_cost: 0.0000123 },
+        is_byok: false,
+        input_tokens_details: { cached_tokens: 0 },
+      }),
+    ).toEqual({ inputTokens: 120, outputTokens: 0, cost: 0.0000123 })
+
+    expect(
+      billingSummary({ input_tokens: 120, output_tokens: 0, cost: 0.0000123 }, 'en'),
+    ).toBe('cost $0.000012')
+    expect(
+      billingSummary({ prompt_tokens: 30, total_tokens: 30, cost: 0.0000042 }, 'en'),
+    ).toBe('cost $0.000004')
+    expect(
+      aggregateBillingSummary(
+        [
+          { opencode: { billing_source: 'go', allowance: 0.01 } },
+          { input_tokens: 120, output_tokens: 0, cost: 0.0000123 },
+        ],
+        'en',
+      ),
+    ).toBe('Go allowance $0.01 · cost $0.000012')
+  })
+
+  it('computes windowed OpenRouter limit progress from window spend', () => {
+    expect(openRouterLimit(openRouterStatus())).toBeUndefined()
+    expect(openRouterLimit(openRouterStatus({ usage: 420, limit: null }))).toBeUndefined()
+
+    const weekly = openRouterLimit(
+      openRouterStatus({
+        usage: 420,
+        limit: 500,
+        limitRemaining: 406.54,
+        limitReset: 'weekly',
+        usageDaily: 4.25,
+        usageWeekly: 93.46,
+        usageMonthly: 210,
+      }),
+    )
+    expect(weekly).toMatchObject({ kind: 'weekly', limit: 500 })
+    expect(weekly?.spent).toBeCloseTo(93.46, 6)
+    expect(weekly?.remaining).toBeCloseTo(406.54, 6)
+    expect(weekly?.percent).toBeCloseTo(18.692, 6)
+    expect(weekly?.percent).not.toBeCloseTo(84, 0)
+
+    const weeklyFallback = openRouterLimit(
+      openRouterStatus({
+        usage: 420,
+        limit: 500,
+        limitReset: 'weekly',
+        usageWeekly: 93.46,
+      }),
+    )
+    expect(weeklyFallback).toMatchObject({ kind: 'weekly', limit: 500 })
+    expect(weeklyFallback?.spent).toBeCloseTo(93.46, 6)
+    expect(weeklyFallback?.remaining).toBeCloseTo(406.54, 6)
+    expect(weeklyFallback?.percent).toBeCloseTo(18.692, 6)
+
+    expect(
+      openRouterLimit(
+        openRouterStatus({ usage: 420, limit: 500, limitReset: 'daily' }),
+      ),
+    ).toEqual({ kind: 'daily', limit: 500 })
+
+    const total = openRouterLimit(
+      openRouterStatus({ usage: 125, limit: 500, limitRemaining: 375 }),
+    )
+    expect(total).toEqual({
+      kind: 'total',
+      limit: 500,
+      spent: 125,
+      remaining: 375,
+      percent: 25,
+    })
+    expect(
+      openRouterLimit(openRouterStatus({ usage: 125, limit: 500 })),
+    ).toEqual({
+      kind: 'total',
+      limit: 500,
+      spent: 125,
+      remaining: 375,
+      percent: 25,
+    })
+
+    expect(
+      openRouterLimit(
+        openRouterStatus({ usage: 0, limit: 0, limitRemaining: 0 }),
+      ),
+    ).toEqual({ kind: 'total', limit: 0, spent: 0, remaining: 0 })
+
+    expect(
+      openRouterLimit(
+        openRouterStatus({ usage: 600, limit: 500, limitRemaining: 0 }),
+      ),
+    ).toEqual({ kind: 'total', limit: 500, spent: 500, remaining: 0, percent: 100 })
+    expect(
+      openRouterLimit(
+        openRouterStatus({ usage: 0, limit: 500, limitRemaining: 600 }),
+      ),
+    ).toEqual({ kind: 'total', limit: 500, spent: 0, remaining: 600, percent: 0 })
   })
 })

@@ -65,6 +65,9 @@ export type Answer =
   | { type: 'refusal'; message?: string }
 export type Reply = {
   model?: string
+  id?: string
+  provider?: string
+  annotations?: unknown
   answers: Record<string, Answer>
   usage?: RawUsage
 }

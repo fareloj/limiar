@@ -88,11 +88,16 @@
       <button
         class="button key"
         disabled={studio.busy || studio.checking}
-        title={studio.origin ? t('toolbar.keyLoadedTitle') : t('toolbar.keyUnloadedTitle')}
-        onclick={() => (studio.modal = 'key')}
+        title={studio.hasKey(studio.contextProvider())
+          ? t('toolbar.keyLoadedTitle')
+          : t('toolbar.keyUnloadedTitle')}
+        onclick={() => studio.openKeyDialog()}
       >
         <KeyRound size={17} /><span>{t('toolbar.key')}</span>
-        {#if studio.origin}<span class="dot" aria-label={t('toolbar.keyLoaded')}></span>{/if}
+        {#if studio.hasKey(studio.contextProvider())}<span
+            class="dot"
+            aria-label={t('toolbar.keyLoaded')}
+          ></span>{/if}
       </button>
     </div>
   </div>

@@ -44,7 +44,7 @@
   })
 
   onMount(() => {
-    studio.refreshKey()
+    studio.refreshKeys()
     void studio.workspace.load()
     let unlisten: (() => void) | undefined
     let disposed = false
@@ -117,7 +117,7 @@
     <div class="error-banner row" role="alert">
       <CircleAlert size={18} /><span>{studio.book.error}</span>
       {#if /401|403|chave|key/i.test(studio.book.error)}
-        <button class="plain" onclick={() => (studio.modal = 'key')}>{t('app.configureKey')}</button>
+        <button class="plain" onclick={() => studio.openKeyDialog()}>{t('app.configureKey')}</button>
       {/if}
       <button
         class="icon mini end"

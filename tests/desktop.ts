@@ -187,7 +187,7 @@ export function defaultLiveCatalog(): ModelCatalogResponse {
     embeddings[entry.key] = {
       key: entry.key,
       available: true,
-      ...(entry.canonicalSlugs?.[0] && { canonicalSlug: entry.canonicalSlugs[0] }),
+      canonicalSlug: entry.remoteId,
       contextLength: entry.context,
       inputModalities: ['text'],
       inputPricePerMillion: entry.pricePerMillion,

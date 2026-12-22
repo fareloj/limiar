@@ -380,8 +380,31 @@ fn registry_matches_canonical_response_models() {
 
     let or_embedding = providers::embedding("openrouter:google/gemini-embedding-2").unwrap();
     assert!(or_embedding.matches_response_model("google/gemini-embedding-2"));
+    assert!(or_embedding.matches_response_model("gemini-embedding-2"));
     assert!(!or_embedding.matches_response_model("google/gemini-embedding-1"));
+    assert!(!or_embedding.matches_response_model("gemini-embedding-1"));
     assert!(!or_embedding.matches_response_model("openrouter:google/gemini-embedding-2"));
+
+    for (key, canonical) in [
+        ("openrouter:google/gemini-embedding-2", "gemini-embedding-2"),
+        (
+            "openrouter:qwen/qwen3-embedding-8b",
+            "Qwen/Qwen3-Embedding-8B",
+        ),
+        (
+            "openrouter:openai/text-embedding-3-small",
+            "text-embedding-3-small",
+        ),
+        (
+            "openrouter:openai/text-embedding-3-large",
+            "text-embedding-3-large",
+        ),
+    ] {
+        let spec = providers::embedding(key).unwrap();
+        assert!(spec.matches_response_model(canonical), "{key}");
+        assert!(spec.matches_response_model(&spec.remote_id), "{key}");
+        assert!(!spec.matches_response_model("wrong/model"), "{key}");
+    }
 
     let go_embedding = providers::embedding("gemini-embedding-2").unwrap();
     assert!(go_embedding.matches_response_model("gemini-embedding-2"));
@@ -951,6 +974,7 @@ async fn openrouter_embedding_decoding_checks_model_dated_slug_and_usage() {
     for (id, model) in [
         ("canonical", "google/gemini-embedding-2"),
         ("dated", "google/gemini-embedding-2-20261215"),
+        ("upstream-short", "gemini-embedding-2"),
     ] {
         let (url, server) = endpoint_for(
             200,
@@ -977,6 +1001,7 @@ async fn openrouter_embedding_decoding_checks_model_dated_slug_and_usage() {
 
     for (id, model) in [
         ("mismatch", Some("google/gemini-embedding-1")),
+        ("upstream-mismatch", Some("gemini-embedding-1")),
         ("malformed-date", Some("google/gemini-embedding-2-2026121")),
         ("missing", None),
     ] {
@@ -3348,6 +3373,15 @@ fn live_text_input() -> Value {
     json!("A cobrança apareceu duas vezes. Preciso do estorno hoje.")
 }
 
+fn live_text_scenario(model: &str) -> Value {
+    let mut scenario = openrouter_scenario(model, live_text_input());
+    scenario["questions"]["equipe"]["criteria"] = json!({
+        "Cobranças": "Cobranças, pagamentos e estornos",
+        "Técnica": "Acesso e problemas técnicos"
+    });
+    scenario
+}
+
 fn verify_live_text_decision(
     spec: &'static providers::DecisionSpec,
     body: &DecisionBody,
@@ -3600,7 +3634,7 @@ async fn live_openrouter_decisions_text() {
     assert_eq!(specs.len(), 8);
     let mut failures = Vec::new();
     for spec in specs {
-        let body = decision_from(openrouter_scenario(&spec.key, live_text_input()))
+        let body = decision_from(live_text_scenario(&spec.key))
             .for_model(spec)
             .unwrap();
         let id = format!("live-text-{}-{}", spec.key, system_time_suffix());
@@ -3624,7 +3658,7 @@ async fn live_openrouter_decisions_text() {
 }
 
 #[tokio::test]
-#[ignore = "Envia mídia sintética aos modelos curados do OpenRouter e usa créditos da chave"]
+#[ignore = "Envia imagens sintéticas aos modelos curados do OpenRouter e usa créditos da chave"]
 async fn live_openrouter_decisions_media() {
     use base64::prelude::*;
     let service = live_openrouter_service();
@@ -3638,30 +3672,27 @@ async fn live_openrouter_decisions_media() {
         let request = json!({
             "model": model,
             "input": [
-                {"type": "text", "text": "Observe os anexos."},
-                {"type": "image", "mime_type": "image/png", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/triangulo.png"))},
-                {"type": "document", "mime_type": "application/pdf", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/inspecao.pdf"))},
-                {"type": "audio", "mime_type": "audio/wav", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/codigo.wav"))},
-                {"type": "video", "mime_type": "video/mp4", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/quadrado.mp4"))}
+                {"type": "text", "text": "Observe o anexo."},
+                {"type": "image", "mime_type": "image/png", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/triangulo.png"))}
             ],
             "questions": {
                 "anexos": {
                     "type": "noul",
-                    "instructions": "Os anexos incluem mídia?",
+                    "instructions": "O anexo inclui uma imagem?",
                     "criteria": {
-                        "true_description": "Incluem mídia.",
-                        "false_description": "Não incluem mídia."
+                        "true_description": "Inclui uma imagem.",
+                        "false_description": "Não inclui uma imagem."
                     }
                 }
             }
         });
         let body = decision_from(request).for_model(spec).unwrap();
-        let id = format!("live-media-{model}-{}", system_time_suffix());
+        let id = format!("live-media-image-{model}-{}", system_time_suffix());
         match service.execute_decision(id, spec, body.clone()).await {
             Ok(output) => match verify_live_noul_decision(spec, &body, &output, "anexos") {
                 Ok((returned, cost, ms)) => {
                     println!(
-                        "media OK {model} parts=image,pdf,audio,video returned={returned} cost={cost:.6} ms={ms}"
+                        "media OK {model} parts=image returned={returned} cost={cost:.6} ms={ms}"
                     )
                 }
                 Err(problem) => failures.push(format!("{model}: {problem}")),
@@ -3753,6 +3784,66 @@ async fn live_openrouter_decisions_media() {
     assert!(
         failures.is_empty(),
         "OpenRouter media checks failed: {failures:#?}"
+    );
+}
+
+// Live verification on 2026-12-22 observed OpenRouter HTTP 402 minimum-balance
+// requirements for non-image media on a free-tier account: US$0.50 for files
+// (PDF) and audio, and US$1.00 for video. Image inputs were accepted.
+#[tokio::test]
+#[ignore = "Envia áudio, vídeo e PDF sintéticos do Gemini ao OpenRouter; exige saldo mínimo da conta e usa créditos da chave"]
+async fn live_openrouter_decisions_media_audio_video_pdf() {
+    use base64::prelude::*;
+    let service = live_openrouter_service();
+    let mut failures = Vec::new();
+
+    for model in [
+        "openrouter:google/gemini-decision-2",
+        "openrouter:google/gemini-decision-1",
+    ] {
+        let spec = providers::decision(model).unwrap();
+        let request = json!({
+            "model": model,
+            "input": [
+                {"type": "text", "text": "Observe os anexos."},
+                {"type": "document", "mime_type": "application/pdf", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/inspecao.pdf"))},
+                {"type": "audio", "mime_type": "audio/wav", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/codigo.wav"))},
+                {"type": "video", "mime_type": "video/mp4", "data": BASE64_STANDARD.encode(include_bytes!("../../fixtures/media/quadrado.mp4"))}
+            ],
+            "questions": {
+                "anexos": {
+                    "type": "noul",
+                    "instructions": "Os anexos incluem mídia?",
+                    "criteria": {
+                        "true_description": "Incluem mídia.",
+                        "false_description": "Não incluem mídia."
+                    }
+                }
+            }
+        });
+        let body = decision_from(request).for_model(spec).unwrap();
+        let id = format!("live-media-restricted-{model}-{}", system_time_suffix());
+        match service.execute_decision(id, spec, body.clone()).await {
+            Ok(output) => match verify_live_noul_decision(spec, &body, &output, "anexos") {
+                Ok((returned, cost, ms)) => {
+                    println!(
+                        "media OK {model} parts=pdf,audio,video returned={returned} cost={cost:.6} ms={ms}"
+                    )
+                }
+                Err(problem) => failures.push(format!("{model}: {problem}")),
+            },
+            Err(error) => {
+                if live_account_error(&error) {
+                    panic!("account-level OpenRouter failure for {model}: {error}");
+                }
+                failures.push(format!("{model}: {error}"));
+            }
+        }
+    }
+
+    assert!(
+        failures.is_empty(),
+        "OpenRouter restricted media checks failed: {failures:#?}"
     );
 }
 

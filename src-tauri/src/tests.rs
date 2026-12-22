@@ -1,6 +1,8 @@
 use crate::chat;
-use crate::decisions::{self, Credential, Service, extract_key, go_client};
+use crate::credentials::{Credential, ProviderAuth, extract_key};
+use crate::decisions::{self, Service, go_client};
 use crate::embeddings::{self, EmbeddingModel};
+use crate::i18n::{Locale, current, tr};
 use crate::protocol::{Decision, GO_ENDPOINT, GO_USAGE, GoBody, MODEL, valid_response};
 use crate::providers::{self, ModelKind, Provider};
 use reqwest::{Client, redirect::Policy};
@@ -467,17 +469,270 @@ fn registry_validates_embedding_dimensions() {
 
 #[test]
 fn reads_only_the_explicit_go_key() {
-    assert_eq!(extract_key("ENDPOINT_OPENCODE=https://invalid"), None);
-    assert_eq!(extract_key("OPENCODE_API_KEY=other"), None);
-    assert_eq!(extract_key("# OPENCODE_GO_KEY=ignored"), None);
+    let key = "OPENCODE_GO_KEY";
+    assert_eq!(extract_key("ENDPOINT_OPENCODE=https://invalid", key), None);
+    assert_eq!(extract_key("OPENCODE_API_KEY=other", key), None);
+    assert_eq!(extract_key("# OPENCODE_GO_KEY=ignored", key), None);
     assert_eq!(
-        extract_key("export OPENCODE_GO_KEY='abc=123' # local"),
+        extract_key("export OPENCODE_GO_KEY='abc=123' # local", key),
         Some("abc=123")
     );
     assert_eq!(
-        extract_key("\u{feff}OPENCODE_GO_KEY = abc # local"),
+        extract_key("\u{feff}OPENCODE_GO_KEY = abc # local", key),
         Some("abc")
     );
+}
+
+#[test]
+fn extracts_each_provider_key_from_env_lines() {
+    let go = Provider::Go.env_key();
+    let openrouter = Provider::OpenRouter.env_key();
+    assert_eq!(go, "OPENCODE_GO_KEY");
+    assert_eq!(openrouter, "OPENROUTER_API_KEY");
+
+    assert_eq!(
+        extract_key("OPENCODE_GO_KEY=go-local-token", openrouter),
+        None
+    );
+    assert_eq!(extract_key("OPENROUTER_API_KEY=or-local-token", go), None);
+    assert_eq!(extract_key("OTHER_VARIABLE=ignored", go), None);
+    assert_eq!(extract_key("OTHER_VARIABLE=ignored", openrouter), None);
+    assert_eq!(
+        extract_key("OPENCODE_GO_KEY=go-local-token # local", go),
+        Some("go-local-token")
+    );
+    assert_eq!(
+        extract_key(
+            "export OPENROUTER_API_KEY=\"or-local-token\" # local",
+            openrouter
+        ),
+        Some("or-local-token")
+    );
+    assert_eq!(
+        extract_key("export OPENROUTER_API_KEY='or=token' # local", openrouter),
+        Some("or=token")
+    );
+    assert_eq!(
+        extract_key("OPENCODE_GO_KEY = 'go=token'", go),
+        Some("go=token")
+    );
+    assert_eq!(
+        extract_key(
+            "\u{feff}OPENROUTER_API_KEY = or-local-token # local",
+            openrouter
+        ),
+        Some("or-local-token")
+    );
+    assert_eq!(
+        extract_key("  # OPENROUTER_API_KEY=ignored", openrouter),
+        None
+    );
+    assert_eq!(extract_key("OPENROUTER_API_KEY=", openrouter), None);
+}
+
+#[test]
+fn serializes_provider_origins_and_reads_auth_by_provider() {
+    let auth = ProviderAuth {
+        go: Some(Credential::new("go-local-token", "session").unwrap()),
+        openrouter: Some(Credential::new("or-local-token", "OPENROUTER_API_KEY").unwrap()),
+    };
+    assert_eq!(
+        auth.get(Provider::Go).map(|key| key.origin),
+        Some("session")
+    );
+    assert_eq!(
+        auth.get(Provider::OpenRouter).map(|key| key.origin),
+        Some("OPENROUTER_API_KEY")
+    );
+    assert_eq!(
+        serde_json::to_value(auth.origins()).unwrap(),
+        json!({ "go": "session", "openrouter": "OPENROUTER_API_KEY" })
+    );
+    assert_eq!(
+        serde_json::to_value(ProviderAuth::from_go(None).origins()).unwrap(),
+        json!({ "go": null, "openrouter": null })
+    );
+}
+
+#[test]
+fn parses_openrouter_key_usage_and_window_limits() {
+    let body = json!({
+        "data": {
+            "label": "local-test-label",
+            "usage": 420.5,
+            "limit": 500,
+            "limit_remaining": 79.5,
+            "limit_reset": "weekly",
+            "usage_daily": 4.25,
+            "usage_weekly": 93.46,
+            "usage_monthly": 200,
+            "is_free_tier": true,
+            "byok_usage": 3,
+            "effective_budget": {
+                "resets_at": " 2027-01-04T00:00:00.000Z ",
+                "other": true
+            }
+        }
+    });
+    let usage = decisions::parse_openrouter_usage(&body).unwrap();
+    assert_eq!(usage.usage, 420.5);
+    assert_eq!(usage.limit, Some(500.0));
+    assert_eq!(usage.limit_remaining, Some(79.5));
+    assert_eq!(usage.limit_reset, Some(decisions::LimitReset::Weekly));
+    assert_eq!(usage.usage_daily, Some(4.25));
+    assert_eq!(usage.usage_weekly, Some(93.46));
+    assert_eq!(usage.usage_monthly, Some(200.0));
+    assert!(usage.is_free_tier);
+    assert_eq!(
+        usage.budget_resets_at.as_deref(),
+        Some("2027-01-04T00:00:00.000Z")
+    );
+    assert_eq!(
+        serde_json::to_value(&usage).unwrap(),
+        json!({
+            "usage": 420.5,
+            "limit": 500.0,
+            "limitRemaining": 79.5,
+            "limitReset": "weekly",
+            "usageDaily": 4.25,
+            "usageWeekly": 93.46,
+            "usageMonthly": 200.0,
+            "isFreeTier": true,
+            "budgetResetsAt": "2027-01-04T00:00:00.000Z"
+        })
+    );
+
+    for (raw, expected) in [
+        ("daily", decisions::LimitReset::Daily),
+        ("weekly", decisions::LimitReset::Weekly),
+        ("monthly", decisions::LimitReset::Monthly),
+    ] {
+        let parsed =
+            decisions::parse_openrouter_usage(&json!({"data": {"usage": 1, "limit_reset": raw}}))
+                .unwrap();
+        assert_eq!(parsed.limit_reset, Some(expected));
+        assert_eq!(
+            serde_json::to_value(&parsed).unwrap()["limitReset"],
+            json!(raw)
+        );
+    }
+
+    let minimal = decisions::parse_openrouter_usage(&json!({
+        "data": {
+            "usage": 0,
+            "limit": null,
+            "limit_remaining": null,
+            "limit_reset": null,
+            "usage_daily": null,
+            "usage_weekly": null,
+            "usage_monthly": null,
+            "is_free_tier": null,
+            "effective_budget": null
+        }
+    }))
+    .unwrap();
+    assert_eq!(minimal.usage, 0.0);
+    assert_eq!(minimal.limit, None);
+    assert_eq!(minimal.limit_remaining, None);
+    assert_eq!(minimal.limit_reset, None);
+    assert_eq!(minimal.usage_daily, None);
+    assert_eq!(minimal.usage_weekly, None);
+    assert_eq!(minimal.usage_monthly, None);
+    assert!(!minimal.is_free_tier);
+    assert_eq!(minimal.budget_resets_at, None);
+    assert_eq!(
+        serde_json::to_value(&minimal).unwrap(),
+        json!({
+            "usage": 0.0,
+            "limit": null,
+            "limitRemaining": null,
+            "limitReset": null,
+            "usageDaily": null,
+            "usageWeekly": null,
+            "usageMonthly": null,
+            "isFreeTier": false,
+            "budgetResetsAt": null
+        })
+    );
+
+    let blank_reset = decisions::parse_openrouter_usage(&json!({
+        "data": {"usage": 2, "effective_budget": {"resets_at": "   "}}
+    }))
+    .unwrap();
+    assert_eq!(blank_reset.budget_resets_at, None);
+}
+
+#[test]
+fn rejects_malformed_openrouter_key_usage() {
+    let cases = [
+        json!({}),
+        json!({"data": null}),
+        json!({"data": []}),
+        json!({"data": "unexpected"}),
+        json!({"data": {}}),
+        json!({"data": {"usage": null}}),
+        json!({"data": {"usage": "1"}}),
+        json!({"data": {"usage": true}}),
+        json!({"data": {"usage": -0.01}}),
+        json!({"data": {"usage": "NaN"}}),
+        json!({"data": {"usage": "Infinity"}}),
+        json!({"data": {"usage": 1, "limit": -1}}),
+        json!({"data": {"usage": 1, "limit": "10"}}),
+        json!({"data": {"usage": 1, "limit_remaining": -0.1}}),
+        json!({"data": {"usage": 1, "limit_remaining": "NaN"}}),
+        json!({"data": {"usage": 1, "usage_daily": -1}}),
+        json!({"data": {"usage": 1, "usage_weekly": "1"}}),
+        json!({"data": {"usage": 1, "usage_monthly": false}}),
+        json!({"data": {"usage": 1, "limit_reset": "yearly"}}),
+        json!({"data": {"usage": 1, "limit_reset": "Weekly"}}),
+        json!({"data": {"usage": 1, "limit_reset": 5}}),
+        json!({"data": {"usage": 1, "is_free_tier": "true"}}),
+        json!({"data": {"usage": 1, "is_free_tier": 1}}),
+        json!({"data": {"usage": 1, "effective_budget": "soon"}}),
+        json!({"data": {"usage": 1, "effective_budget": {"resets_at": 42}}}),
+        json!({"data": {"usage": 1, "effective_budget": {"resets_at": ["soon"]}}}),
+    ];
+    let expected = tr(
+        "O OpenRouter retornou um formato de uso inesperado.",
+        "OpenRouter returned an unexpected usage format.",
+    );
+    for body in cases {
+        let error = decisions::parse_openrouter_usage(&body).unwrap_err();
+        assert_eq!(error, expected, "payload: {body}");
+    }
+}
+
+#[test]
+fn key_status_serializes_tagged_provider_shapes() {
+    let go = decisions::KeyStatus::Go {
+        meters: decisions::parse_go_usage(&usage_sample()).unwrap(),
+    };
+    let go_value = serde_json::to_value(&go).unwrap();
+    assert_eq!(go_value["provider"], json!("go"));
+    assert_eq!(go_value["rolling"]["status"], json!("ok"));
+    assert_eq!(go_value["rolling"]["percent"], json!(30.0));
+    assert_eq!(go_value["weekly"]["status"], json!("rate-limited"));
+    assert_eq!(go_value["monthly"]["percent"], json!(50.5));
+    assert!(go_value.get("usage").is_none());
+
+    let openrouter = decisions::KeyStatus::OpenRouter {
+        usage: decisions::parse_openrouter_usage(&json!({
+            "data": {"usage": 1.5, "limit": 10, "limit_reset": "daily"}
+        }))
+        .unwrap(),
+    };
+    let or_value = serde_json::to_value(&openrouter).unwrap();
+    assert_eq!(or_value["provider"], json!("openrouter"));
+    assert_eq!(or_value["usage"], json!(1.5));
+    assert_eq!(or_value["limit"], json!(10.0));
+    assert_eq!(or_value["limitRemaining"], Value::Null);
+    assert_eq!(or_value["limitReset"], json!("daily"));
+    assert_eq!(or_value["usageDaily"], Value::Null);
+    assert_eq!(or_value["usageWeekly"], Value::Null);
+    assert_eq!(or_value["usageMonthly"], Value::Null);
+    assert_eq!(or_value["isFreeTier"], json!(false));
+    assert_eq!(or_value["budgetResetsAt"], Value::Null);
+    assert!(or_value.get("rolling").is_none());
 }
 
 fn embedding_input() -> Vec<String> {
@@ -618,7 +873,10 @@ fn embeddings_validate_models_dimensions_and_vectors() {
 #[tokio::test]
 #[ignore = "Envia consultas e trechos sintéticos e usa a cota do Go"]
 async fn live_embeddings() {
-    let service = Service::new(go_client(), Credential::local());
+    let service = Service::new(
+        go_client(),
+        ProviderAuth::from_go(Credential::local(Provider::Go)),
+    );
     for (model, dimensions) in [
         (EmbeddingModel::GeminiEmbedding2, Some(768)),
         (EmbeddingModel::GeminiEmbedding2, Some(1536)),
@@ -671,7 +929,10 @@ fn system_time_suffix() -> u128 {
 async fn live_multimodal_cases() {
     use base64::prelude::*;
     let cases: Value = serde_json::from_str(include_str!("../../fixtures/decisions.json")).unwrap();
-    let service = Service::new(go_client(), Credential::local());
+    let service = Service::new(
+        go_client(),
+        ProviderAuth::from_go(Credential::local(Provider::Go)),
+    );
     let mut failures = Vec::new();
     for case in cases.as_array().unwrap() {
         let id = case["id"].as_str().unwrap();
@@ -755,8 +1016,8 @@ async fn live_multimodal_cases() {
 #[ignore = "Envia uma pergunta de programação por modelo e usa a cota do Go"]
 async fn live_text_chat() {
     use crate::chat::{Message, Role, generate};
-    let key = Credential::local().expect("Configure OPENCODE_GO_KEY para este teste.");
-    let service = Service::new(go_client(), Some(key));
+    let key = Credential::local(Provider::Go).expect("Configure OPENCODE_GO_KEY para este teste.");
+    let service = Service::new(go_client(), ProviderAuth::from_go(Some(key)));
     for model in [
         "glm-5.3-flash",
         "mimo-v2.6-flash",
@@ -790,7 +1051,10 @@ async fn live_text_chat() {
 #[ignore = "Usa a cota do Go com uma pergunta sintética"]
 async fn live_qwen_messages() {
     use crate::chat::{Message, Role, generate};
-    let service = Service::new(go_client(), Credential::local());
+    let service = Service::new(
+        go_client(),
+        ProviderAuth::from_go(Credential::local(Provider::Go)),
+    );
     let reply = generate(
         &service,
         "qwen".into(),
@@ -814,8 +1078,8 @@ async fn live_qwen_messages() {
 #[tokio::test]
 #[ignore = "Envia uma requisição real e usa a cota do Go"]
 async fn live_go() {
-    let key = Credential::local().expect("Configure OPENCODE_GO_KEY para este teste.");
-    let service = Service::new(go_client(), Some(key));
+    let key = Credential::local(Provider::Go).expect("Configure OPENCODE_GO_KEY para este teste.");
+    let service = Service::new(go_client(), ProviderAuth::from_go(Some(key)));
     let output = service
         .execute("live".into(), body(sample()), GO_ENDPOINT)
         .await
@@ -842,7 +1106,7 @@ async fn live_go() {
 #[ignore = "Envia somente o ícone público do app como mídia e usa a cota do Go"]
 async fn live_image() {
     use base64::prelude::*;
-    let key = Credential::local().expect("Configure OPENCODE_GO_KEY para este teste.");
+    let key = Credential::local(Provider::Go).expect("Configure OPENCODE_GO_KEY para este teste.");
     let image = BASE64_STANDARD.encode(include_bytes!("../icons/128x128.png"));
     let request = json!({
         "model": MODEL,
@@ -852,7 +1116,7 @@ async fn live_image() {
         ],
         "questions":{"icone":{"type":"noul","instructions":"A imagem contém formas geométricas?"}}
     });
-    let output = Service::new(go_client(), Some(key))
+    let output = Service::new(go_client(), ProviderAuth::from_go(Some(key)))
         .execute("image".into(), body(request), GO_ENDPOINT)
         .await
         .unwrap();
@@ -1083,7 +1347,7 @@ fn client() -> Service {
             .timeout(Duration::from_secs(4))
             .build()
             .unwrap(),
-        Some(Credential::new("local-test-only", "session").unwrap()),
+        ProviderAuth::from_go(Some(Credential::new("local-test-only", "session").unwrap())),
     )
 }
 
@@ -1238,6 +1502,95 @@ async fn go_usage_maps_http_errors_without_leaking_body() {
         assert!(error.contains(&code.to_string()));
         assert!(!error.contains("local-test-only"));
     }
+}
+
+#[tokio::test]
+async fn key_status_errors_name_the_provider() {
+    let service = Service::new(
+        Client::builder()
+            .no_proxy()
+            .redirect(Policy::none())
+            .timeout(Duration::from_secs(4))
+            .build()
+            .unwrap(),
+        ProviderAuth {
+            go: Some(Credential::new("local-test-only", "session").unwrap()),
+            openrouter: Some(Credential::new("local-test-only", "session").unwrap()),
+        },
+    );
+    let locale = current();
+
+    let (url, server) = get_endpoint(401, json!({"error":{"message":"local-test-only"}}));
+    let error = service.fetch_openrouter_usage_at(&url).await.unwrap_err();
+    server.join().unwrap();
+    let expected = decisions::status_error_message(Provider::OpenRouter, 401, locale);
+    assert_eq!(error, format!("HTTP 401 · {expected}"));
+    assert!(error.contains("OpenRouter"), "{error}");
+    assert!(!error.contains("local-test-only"));
+    assert_eq!(
+        decisions::status_error_message(Provider::OpenRouter, 401, Locale::En),
+        "Invalid or expired key. Update your OpenRouter key."
+    );
+    assert_eq!(
+        decisions::status_error_message(Provider::OpenRouter, 401, Locale::PtBr),
+        "Chave inválida ou expirada. Atualize a chave do OpenRouter."
+    );
+
+    let (url, server) = get_endpoint(401, json!({"error":{"message":"local-test-only"}}));
+    let error = service.fetch_usage(&url).await.unwrap_err();
+    server.join().unwrap();
+    let expected_go = decisions::status_error_message(Provider::Go, 401, locale);
+    assert_eq!(error, format!("HTTP 401 · {expected_go}"));
+    assert!(!error.contains("OpenRouter"), "{error}");
+    assert!(!error.contains("local-test-only"));
+    assert_eq!(
+        decisions::status_error_message(Provider::Go, 401, Locale::En),
+        "Invalid or expired key. Update your OpenCode Go key."
+    );
+    assert_eq!(
+        decisions::status_error_message(Provider::Go, 401, Locale::PtBr),
+        "Chave inválida ou expirada. Atualize a chave do OpenCode Go."
+    );
+}
+
+#[tokio::test]
+async fn missing_key_errors_name_the_provider() {
+    let service = Service::new(go_client(), ProviderAuth::from_go(None));
+    let body = json!({});
+    let go_error = service
+        .post_json_for(
+            Provider::Go,
+            "https://example.invalid/go",
+            &body,
+            None,
+            false,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        go_error,
+        tr(
+            "Configure a chave do OpenCode Go para continuar.",
+            "Configure your OpenCode Go key to continue."
+        )
+    );
+    let openrouter_error = service
+        .post_json_for(
+            Provider::OpenRouter,
+            "https://example.invalid/openrouter",
+            &body,
+            None,
+            false,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(
+        openrouter_error,
+        tr(
+            "Configure a chave do OpenRouter para continuar.",
+            "Configure your OpenRouter key to continue."
+        )
+    );
 }
 
 #[test]
@@ -1744,8 +2097,8 @@ async fn chat_protocols_extract_text_finish_reason_usage_and_redact_errors() {
 #[ignore = "Smoke test live de todos os novos endpoints, /usage, catálogo e 5 modelos de decisão (consome cota do Go)"]
 async fn live_all_new_endpoints_and_decisions() {
     use crate::chat::{Message, Role, generate};
-    let key = Credential::local().expect("Configure OPENCODE_GO_KEY para este teste.");
-    let service = Service::new(go_client(), Some(key));
+    let key = Credential::local(Provider::Go).expect("Configure OPENCODE_GO_KEY para este teste.");
+    let service = Service::new(go_client(), ProviderAuth::from_go(Some(key)));
 
     // 1. Live /usage
     let usage = service

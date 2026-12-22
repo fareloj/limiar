@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 #[cfg(test)]
 pub const MODEL: &str = "gemini-decision-2";
 pub const GO_ENDPOINT: &str = "https://opencode.ai/inference/go/systemone/v1/systemone";
+#[cfg_attr(not(test), allow(dead_code))]
 pub const GO_USAGE: &str = "https://opencode.ai/inference/go/v1/usage";
 
 // Limite do aplicativo para o corpo serializado, incluindo a expansão de base64.

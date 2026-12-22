@@ -1,18 +1,15 @@
-use crate::i18n::tr;
-use crate::protocol::{Decision, GO_ENDPOINT, GO_USAGE, GoBody, MAX_BYTES, valid_response};
+use crate::credentials::{Credential, ProviderAuth, ProviderOrigins};
+use crate::i18n::{Locale, current, tr, tr_for};
+use crate::protocol::{Decision, GO_ENDPOINT, GoBody, MAX_BYTES, valid_response};
+use crate::providers::Provider;
 use reqwest::{
     Client, Response,
     header::{AUTHORIZATION, HeaderValue},
     redirect::Policy,
 };
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::{
-    env, fs,
-    io::{BufRead, BufReader},
-    path::PathBuf,
-    time::{Duration, Instant},
-};
+use serde::Serialize;
+use serde_json::{Map, Value};
+use std::time::{Duration, Instant};
 use tauri::{Manager, State};
 use tokio::sync::{Mutex, oneshot};
 
@@ -22,79 +19,9 @@ const CHAT_CATALOG_TTL: Duration = Duration::from_secs(600);
 
 pub(crate) struct Service {
     http: Client,
-    auth: Mutex<Option<Credential>>,
+    auth: Mutex<ProviderAuth>,
     running: Mutex<Option<(String, oneshot::Sender<()>)>>,
     chat_catalog: Mutex<Option<(Instant, Vec<crate::chat::ChatModelInfo>)>>,
-}
-
-pub(crate) struct Credential {
-    header: HeaderValue,
-    origin: &'static str,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LocalConfig {
-    key_file: PathBuf,
-}
-
-const KEY_NAME: &str = "OPENCODE_GO_KEY";
-
-pub(crate) fn extract_key(line: &str) -> Option<&str> {
-    let line = line.trim_start_matches('\u{feff}').trim();
-    let (name, value) = line
-        .strip_prefix("export ")
-        .unwrap_or(line)
-        .split_once('=')?;
-    if name.trim() != KEY_NAME {
-        return None;
-    }
-    let value = value.trim();
-    if let Some(quote @ ('\'' | '"')) = value.chars().next() {
-        value[1..].split_once(quote).map(|(key, _)| key)
-    } else {
-        value.split_whitespace().next()
-    }
-}
-
-impl Credential {
-    pub(crate) fn new(key: &str, origin: &'static str) -> ApiResult<Self> {
-        let key = key.trim();
-        if key.is_empty() || key.len() > 4096 || !key.bytes().all(|b| b.is_ascii_graphic()) {
-            return Err(tr(
-                "Cole somente a chave, sem espaços ou o prefixo Bearer.",
-                "Paste only the key, with no spaces or the Bearer prefix.",
-            )
-            .into());
-        }
-        let mut header = HeaderValue::from_str(&format!("Bearer {key}")).map_err(|_| {
-            tr(
-                "A chave tem caracteres inválidos.",
-                "The key contains invalid characters.",
-            )
-        })?;
-        header.set_sensitive(true);
-        Ok(Self { header, origin })
-    }
-
-    // Importação restrita a uma variável. Não carrega o .env no ambiente do processo.
-    pub(crate) fn local() -> Option<Self> {
-        #[cfg(debug_assertions)]
-        let config = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../limiar.local.json");
-        #[cfg(not(debug_assertions))]
-        let config = env::current_exe().ok()?.with_file_name("limiar.local.json");
-        if !config.exists() {
-            return Self::new(&env::var(KEY_NAME).ok()?, KEY_NAME).ok();
-        }
-        let local: LocalConfig = serde_json::from_slice(&fs::read(config).ok()?).ok()?;
-        if !local.key_file.is_absolute() || local.key_file.file_name()? != ".env" {
-            return None;
-        }
-        let file = BufReader::new(fs::File::open(local.key_file).ok()?);
-        file.lines()
-            .map_while(Result::ok)
-            .find_map(|line| Self::new(extract_key(&line)?, ".env").ok())
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -173,6 +100,122 @@ pub(crate) fn parse_go_usage(body: &Value) -> ApiResult<GoUsage> {
     })
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum LimitReset {
+    Daily,
+    Weekly,
+    Monthly,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct OpenRouterUsage {
+    pub usage: f64,
+    pub limit: Option<f64>,
+    pub limit_remaining: Option<f64>,
+    pub limit_reset: Option<LimitReset>,
+    pub usage_daily: Option<f64>,
+    pub usage_weekly: Option<f64>,
+    pub usage_monthly: Option<f64>,
+    pub is_free_tier: bool,
+    pub budget_resets_at: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(tag = "provider", rename_all = "lowercase")]
+pub(crate) enum KeyStatus {
+    Go {
+        #[serde(flatten)]
+        meters: GoUsage,
+    },
+    OpenRouter {
+        #[serde(flatten)]
+        usage: OpenRouterUsage,
+    },
+}
+
+fn openrouter_usage_error() -> String {
+    tr(
+        "O OpenRouter retornou um formato de uso inesperado.",
+        "OpenRouter returned an unexpected usage format.",
+    )
+    .to_owned()
+}
+
+fn parse_non_negative_number(value: &Value) -> Option<f64> {
+    value
+        .as_f64()
+        .filter(|value| value.is_finite() && *value >= 0.0)
+        .map(|value| if value == 0.0 { 0.0 } else { value })
+}
+
+fn required_openrouter_number(data: &Map<String, Value>, key: &str) -> ApiResult<f64> {
+    data.get(key)
+        .and_then(parse_non_negative_number)
+        .ok_or_else(openrouter_usage_error)
+}
+
+fn optional_openrouter_number(data: &Map<String, Value>, key: &str) -> ApiResult<Option<f64>> {
+    match data.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => parse_non_negative_number(value)
+            .map(Some)
+            .ok_or_else(openrouter_usage_error),
+    }
+}
+
+pub(crate) fn parse_openrouter_usage(body: &Value) -> ApiResult<OpenRouterUsage> {
+    let data = body
+        .get("data")
+        .and_then(Value::as_object)
+        .ok_or_else(openrouter_usage_error)?;
+    let usage = required_openrouter_number(data, "usage")?;
+    let limit = optional_openrouter_number(data, "limit")?;
+    let limit_remaining = optional_openrouter_number(data, "limit_remaining")?;
+    let usage_daily = optional_openrouter_number(data, "usage_daily")?;
+    let usage_weekly = optional_openrouter_number(data, "usage_weekly")?;
+    let usage_monthly = optional_openrouter_number(data, "usage_monthly")?;
+    let limit_reset = match data.get("limit_reset") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(value)) => Some(match value.as_str() {
+            "daily" => LimitReset::Daily,
+            "weekly" => LimitReset::Weekly,
+            "monthly" => LimitReset::Monthly,
+            _ => return Err(openrouter_usage_error()),
+        }),
+        Some(_) => return Err(openrouter_usage_error()),
+    };
+    let is_free_tier = match data.get("is_free_tier") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => return Err(openrouter_usage_error()),
+    };
+    let budget_resets_at = match data.get("effective_budget") {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(budget)) => match budget.get("resets_at") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(value)) => {
+                let trimmed = value.trim();
+                (!trimmed.is_empty()).then(|| trimmed.to_owned())
+            }
+            Some(_) => return Err(openrouter_usage_error()),
+        },
+        Some(_) => return Err(openrouter_usage_error()),
+    };
+    Ok(OpenRouterUsage {
+        usage,
+        limit,
+        limit_remaining,
+        limit_reset,
+        usage_daily,
+        usage_weekly,
+        usage_monthly,
+        is_free_tier,
+        budget_resets_at,
+    })
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Execution {
@@ -180,67 +223,165 @@ pub(crate) struct Execution {
     pub duration_ms: u64,
 }
 
-fn network_error(e: reqwest::Error) -> String {
-    if e.is_timeout() {
-        tr(
-            "O OpenCode Go demorou para responder. Confira a conexão antes de repetir.",
-            "OpenCode Go took too long to respond. Check your connection before trying again.",
-        )
-    } else {
-        tr(
-            "Não foi possível completar a conexão com o OpenCode Go. Verifique sua rede e tente novamente.",
-            "Could not complete the connection to OpenCode Go. Check your network and try again.",
-        )
-    }
-    .to_owned()
-}
-
-pub(crate) async fn read_json(mut response: Response) -> ApiResult<Value> {
-    let status = response.status();
-    if !status.is_success() {
-        // O corpo de um erro pode repetir dados fornecidos pelo usuário.
-        let message = match status.as_u16() {
-            400 | 422 => tr(
+pub(crate) fn status_error_message(
+    provider: Provider,
+    status: u16,
+    locale: Locale,
+) -> &'static str {
+    match provider {
+        Provider::Go => match status {
+            400 | 422 => tr_for(
+                locale,
                 "O Go rejeitou a requisição. Confira a entrada e tente novamente.",
                 "Go rejected the request. Check the input and try again.",
             ),
-            401 => tr(
+            401 => tr_for(
+                locale,
                 "Chave inválida ou expirada. Atualize a chave do OpenCode Go.",
                 "Invalid or expired key. Update your OpenCode Go key.",
             ),
-            402 => tr(
+            402 => tr_for(
+                locale,
                 "O Go informou saldo ou cota insuficiente. Confira seu plano.",
                 "Go reported insufficient balance or quota. Check your plan.",
             ),
-            403 => tr(
+            403 => tr_for(
+                locale,
                 "Acesso negado. Confira sua assinatura Go e as permissões da chave.",
                 "Access denied. Check your Go subscription and key permissions.",
             ),
-            404 => tr(
+            404 => tr_for(
+                locale,
                 "O endpoint ou modelo não está disponível no OpenCode Go.",
                 "The endpoint or model is not available on OpenCode Go.",
             ),
-            413 => tr(
+            408 => tr_for(
+                locale,
+                "O OpenCode Go demorou para responder. Confira a conexão antes de repetir.",
+                "OpenCode Go took too long to respond. Check your connection before trying again.",
+            ),
+            413 => tr_for(
+                locale,
                 "Entrada muito grande. Reduza o texto ou os anexos.",
                 "Input too large. Reduce the text or attachments.",
             ),
-            429 => tr(
+            429 => tr_for(
+                locale,
                 "Limite do OpenCode Go atingido. Aguarde antes de executar novamente.",
                 "OpenCode Go rate limit reached. Wait before running again.",
             ),
-            500..=599 => tr(
+            500..=599 => tr_for(
+                locale,
                 "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
                 "The service is temporarily unavailable. Try again later.",
             ),
-            _ => tr(
+            _ => tr_for(
+                locale,
                 "O OpenCode Go não aceitou a requisição.",
                 "OpenCode Go did not accept the request.",
             ),
-        };
+        },
+        Provider::OpenRouter => match status {
+            400 | 422 => tr_for(
+                locale,
+                "O OpenRouter rejeitou a requisição. Confira a entrada, o modelo e os anexos e tente novamente.",
+                "OpenRouter rejected the request. Check the input, model, and attachments and try again.",
+            ),
+            401 => tr_for(
+                locale,
+                "Chave inválida ou expirada. Atualize a chave do OpenRouter.",
+                "Invalid or expired key. Update your OpenRouter key.",
+            ),
+            402 => tr_for(
+                locale,
+                "O OpenRouter informou créditos insuficientes ou limite da chave atingido. Confira seus créditos e o limite da chave no OpenRouter.",
+                "OpenRouter reported insufficient credits or key limit reached. Check your OpenRouter credits and key limit.",
+            ),
+            403 => tr_for(
+                locale,
+                "Acesso negado. Confira as permissões da chave e a disponibilidade do modelo.",
+                "Access denied. Check your key permissions and model availability.",
+            ),
+            404 => tr_for(
+                locale,
+                "O endpoint ou modelo não está disponível no OpenRouter.",
+                "The endpoint or model is not available on OpenRouter.",
+            ),
+            408 => tr_for(
+                locale,
+                "O OpenRouter demorou para responder. Confira a conexão antes de repetir.",
+                "OpenRouter took too long to respond. Check your connection before trying again.",
+            ),
+            413 => tr_for(
+                locale,
+                "Entrada muito grande. Reduza o texto ou os anexos.",
+                "Input too large. Reduce the text or attachments.",
+            ),
+            429 => tr_for(
+                locale,
+                "Limite do OpenRouter atingido. Aguarde ou confira o limite da chave.",
+                "OpenRouter rate limit reached. Wait or check your key limit.",
+            ),
+            500..=599 => tr_for(
+                locale,
+                "O serviço está temporariamente indisponível. Tente novamente mais tarde.",
+                "The service is temporarily unavailable. Try again later.",
+            ),
+            _ => tr_for(
+                locale,
+                "O OpenRouter não aceitou a requisição.",
+                "OpenRouter did not accept the request.",
+            ),
+        },
+    }
+}
+
+fn network_error(provider: Provider, e: reqwest::Error) -> String {
+    match provider {
+        Provider::Go => {
+            if e.is_timeout() {
+                tr(
+                    "O OpenCode Go demorou para responder. Confira a conexão antes de repetir.",
+                    "OpenCode Go took too long to respond. Check your connection before trying again.",
+                )
+            } else {
+                tr(
+                    "Não foi possível completar a conexão com o OpenCode Go. Verifique sua rede e tente novamente.",
+                    "Could not complete the connection to OpenCode Go. Check your network and try again.",
+                )
+            }
+            .to_owned()
+        }
+        Provider::OpenRouter => {
+            if e.is_timeout() {
+                tr(
+                    "O OpenRouter demorou para responder. Confira a conexão antes de repetir.",
+                    "OpenRouter took too long to respond. Check your connection before trying again.",
+                )
+            } else {
+                tr(
+                    "Não foi possível completar a conexão com o OpenRouter. Verifique sua rede e tente novamente.",
+                    "Could not complete the connection to OpenRouter. Check your network and try again.",
+                )
+            }
+            .to_owned()
+        }
+    }
+}
+
+pub(crate) async fn read_json(provider: Provider, mut response: Response) -> ApiResult<Value> {
+    let status = response.status();
+    if !status.is_success() {
+        // O corpo de um erro pode repetir dados fornecidos pelo usuário.
+        let message = status_error_message(provider, status.as_u16(), current());
         return Err(format!("HTTP {} · {message}", status.as_u16()));
     }
     let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(network_error)? {
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|error| network_error(provider, error))?
+    {
         if bytes.len() + chunk.len() > MAX_BYTES {
             return Err(tr(
                 "A resposta excedeu o limite local de 16 MiB.",
@@ -251,37 +392,38 @@ pub(crate) async fn read_json(mut response: Response) -> ApiResult<Value> {
         bytes.extend_from_slice(&chunk);
     }
     serde_json::from_slice(&bytes).map_err(|_| {
-        tr(
-            "O Go retornou uma resposta que não é JSON.",
-            "Go returned a response that is not JSON.",
-        )
+        match provider {
+            Provider::Go => tr(
+                "O Go retornou uma resposta que não é JSON.",
+                "Go returned a response that is not JSON.",
+            ),
+            Provider::OpenRouter => tr(
+                "O OpenRouter retornou uma resposta inesperada.",
+                "OpenRouter returned an unexpected response.",
+            ),
+        }
         .to_owned()
     })
 }
 
 impl Service {
-    pub(crate) fn new(http: Client, credential: Option<Credential>) -> Self {
+    pub(crate) fn new(http: Client, auth: ProviderAuth) -> Self {
         Self {
             http,
-            auth: Mutex::new(credential),
+            auth: Mutex::new(auth),
             running: Mutex::new(None),
             chat_catalog: Mutex::new(None),
         }
     }
 
-    async fn header(&self) -> ApiResult<HeaderValue> {
-        self.auth
+    async fn header(&self, provider: Provider) -> ApiResult<HeaderValue> {
+        let header = self
+            .auth
             .lock()
             .await
-            .as_ref()
-            .map(|key| key.header.clone())
-            .ok_or_else(|| {
-                tr(
-                    "Configure a chave do OpenCode Go para continuar.",
-                    "Configure your OpenCode Go key to continue.",
-                )
-                .to_owned()
-            })
+            .get(provider)
+            .map(|key| key.header.clone());
+        header.ok_or_else(|| missing_key_error(provider))
     }
 
     pub(crate) async fn post_json(
@@ -290,7 +432,8 @@ impl Service {
         body: &impl Serialize,
         session: Option<&str>,
     ) -> ApiResult<Execution> {
-        self.post_json_ext(url, body, session, false).await
+        self.post_json_for(Provider::Go, url, body, session, false)
+            .await
     }
 
     pub(crate) async fn post_json_ext(
@@ -300,7 +443,19 @@ impl Service {
         session: Option<&str>,
         anthropic: bool,
     ) -> ApiResult<Execution> {
-        let header = self.header().await?;
+        self.post_json_for(Provider::Go, url, body, session, anthropic)
+            .await
+    }
+
+    pub(crate) async fn post_json_for(
+        &self,
+        provider: Provider,
+        url: &str,
+        body: &impl Serialize,
+        session: Option<&str>,
+        anthropic: bool,
+    ) -> ApiResult<Execution> {
+        let header = self.header(provider).await?;
         let mut request = self.http.post(url).header(AUTHORIZATION, header);
         if anthropic {
             request = request.header("anthropic-version", "2023-06-01");
@@ -326,7 +481,14 @@ impl Service {
             .into());
         }
         let start = Instant::now();
-        let response = read_json(self.http.execute(request).await.map_err(network_error)?).await?;
+        let response = read_json(
+            provider,
+            self.http
+                .execute(request)
+                .await
+                .map_err(|error| network_error(provider, error))?,
+        )
+        .await?;
         let duration_ms = start.elapsed().as_millis() as u64;
         Ok(Execution {
             response,
@@ -403,8 +565,8 @@ impl Service {
             .timeout(Duration::from_secs(10))
             .send()
             .await
-            .map_err(network_error)?;
-        crate::chat::parse_chat_catalog(&read_json(response).await?)
+            .map_err(|error| network_error(Provider::Go, error))?;
+        crate::chat::parse_chat_catalog(&read_json(Provider::Go, response).await?)
     }
 
     pub(crate) async fn load_chat_catalog(&self) -> crate::chat::ChatCatalogResponse {
@@ -453,12 +615,29 @@ impl Service {
         let response = self
             .http
             .get(url)
-            .header(AUTHORIZATION, self.header().await?)
+            .header(AUTHORIZATION, self.header(Provider::Go).await?)
             .timeout(Duration::from_secs(12))
             .send()
             .await
-            .map_err(network_error)?;
-        parse_go_usage(&read_json(response).await?)
+            .map_err(|error| network_error(Provider::Go, error))?;
+        parse_go_usage(&read_json(Provider::Go, response).await?)
+    }
+
+    pub(crate) async fn fetch_openrouter_usage(&self) -> ApiResult<OpenRouterUsage> {
+        self.fetch_openrouter_usage_at(Provider::OpenRouter.key_status_endpoint())
+            .await
+    }
+
+    pub(crate) async fn fetch_openrouter_usage_at(&self, url: &str) -> ApiResult<OpenRouterUsage> {
+        let response = self
+            .http
+            .get(url)
+            .header(AUTHORIZATION, self.header(Provider::OpenRouter).await?)
+            .timeout(Duration::from_secs(12))
+            .send()
+            .await
+            .map_err(|error| network_error(Provider::OpenRouter, error))?;
+        parse_openrouter_usage(&read_json(Provider::OpenRouter, response).await?)
     }
 
     pub(crate) async fn cancel(&self, id: &str) {
@@ -473,37 +652,78 @@ impl Service {
     }
 }
 
-#[tauri::command]
-async fn credential_status(service: State<'_, Service>) -> Result<Option<&'static str>, ()> {
-    Ok(service.auth.lock().await.as_ref().map(|key| key.origin))
+fn missing_key_error(provider: Provider) -> String {
+    match provider {
+        Provider::Go => tr(
+            "Configure a chave do OpenCode Go para continuar.",
+            "Configure your OpenCode Go key to continue.",
+        ),
+        Provider::OpenRouter => tr(
+            "Configure a chave do OpenRouter para continuar.",
+            "Configure your OpenRouter key to continue.",
+        ),
+    }
+    .to_owned()
+}
+
+fn missing_local_key_error(provider: Provider) -> String {
+    match provider {
+        Provider::Go => tr(
+            "A chave OPENCODE_GO_KEY não foi encontrada. Confira a configuração local.",
+            "The OPENCODE_GO_KEY key was not found. Check the local configuration.",
+        ),
+        Provider::OpenRouter => tr(
+            "A chave OPENROUTER_API_KEY não foi encontrada. Confira a configuração local.",
+            "The OPENROUTER_API_KEY key was not found. Check the local configuration.",
+        ),
+    }
+    .to_owned()
 }
 
 #[tauri::command]
-async fn set_key(key: Option<String>, service: State<'_, Service>) -> ApiResult<()> {
+async fn credential_status(service: State<'_, Service>) -> Result<ProviderOrigins, ()> {
+    Ok(service.auth.lock().await.origins())
+}
+
+#[tauri::command]
+async fn set_key(
+    provider: Provider,
+    key: Option<String>,
+    service: State<'_, Service>,
+) -> ApiResult<()> {
     let value = key
         .as_deref()
         .map(|s| Credential::new(s, "session"))
         .transpose()?;
-    *service.auth.lock().await = value;
+    let mut auth = service.auth.lock().await;
+    match provider {
+        Provider::Go => auth.go = value,
+        Provider::OpenRouter => auth.openrouter = value,
+    }
     Ok(())
 }
 
 #[tauri::command]
-async fn reload_key(service: State<'_, Service>) -> ApiResult<()> {
-    let auth = Credential::local().ok_or_else(|| {
-        tr(
-            "A chave OPENCODE_GO_KEY não foi encontrada. Confira a configuração local.",
-            "The OPENCODE_GO_KEY key was not found. Check the local configuration.",
-        )
-        .to_owned()
-    })?;
-    *service.auth.lock().await = Some(auth);
+async fn reload_key(provider: Provider, service: State<'_, Service>) -> ApiResult<()> {
+    let auth = Credential::local(provider).ok_or_else(|| missing_local_key_error(provider))?;
+    let mut current = service.auth.lock().await;
+    match provider {
+        Provider::Go => current.go = Some(auth),
+        Provider::OpenRouter => current.openrouter = Some(auth),
+    }
     Ok(())
 }
 
 #[tauri::command]
-async fn check_key(service: State<'_, Service>) -> ApiResult<GoUsage> {
-    service.fetch_usage(GO_USAGE).await
+async fn check_key(provider: Provider, service: State<'_, Service>) -> ApiResult<KeyStatus> {
+    match provider {
+        Provider::Go => Ok(KeyStatus::Go {
+            meters: service.fetch_usage(provider.key_status_endpoint()).await?,
+        }),
+        Provider::OpenRouter => Ok(KeyStatus::OpenRouter {
+            usage: service.fetch_openrouter_usage().await?,
+        }),
+    }
 }
 
 #[tauri::command]
@@ -556,9 +776,13 @@ pub(crate) fn go_client() -> Client {
 }
 
 pub fn run() {
+    let auth = ProviderAuth {
+        go: Credential::local(Provider::Go),
+        openrouter: Credential::local(Provider::OpenRouter),
+    };
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(Service::new(go_client(), Credential::local()))
+        .manage(Service::new(go_client(), auth))
         .invoke_handler(tauri::generate_handler![
             credential_status,
             set_key,

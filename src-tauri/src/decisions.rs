@@ -9,7 +9,10 @@ use reqwest::{
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
-use std::time::{Duration, Instant};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
+};
 use tauri::{Manager, State};
 use tokio::sync::{Mutex, oneshot};
 
@@ -22,6 +25,10 @@ pub(crate) struct Service {
     auth: Mutex<ProviderAuth>,
     running: Mutex<Option<(String, oneshot::Sender<()>)>>,
     chat_catalog: Mutex<Option<(Instant, Vec<crate::chat::ChatModelInfo>)>>,
+    pub(crate) decision_catalog:
+        Mutex<Option<(Instant, BTreeMap<String, crate::catalog::LiveModelEntry>)>>,
+    pub(crate) embedding_catalog:
+        Mutex<Option<(Instant, BTreeMap<String, crate::catalog::LiveModelEntry>)>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -413,6 +420,8 @@ impl Service {
             auth: Mutex::new(auth),
             running: Mutex::new(None),
             chat_catalog: Mutex::new(None),
+            decision_catalog: Mutex::new(None),
+            embedding_catalog: Mutex::new(None),
         }
     }
 
@@ -582,6 +591,22 @@ impl Service {
         };
         self.running.lock().await.take();
         result
+    }
+
+    pub(crate) async fn fetch_public_json(
+        &self,
+        provider: Provider,
+        url: &str,
+    ) -> ApiResult<Value> {
+        // Endpoints públicos: nunca enviam credenciais nem gastam cota.
+        let response = self
+            .http
+            .get(url)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+            .map_err(|error| network_error(provider, error))?;
+        read_json(provider, response).await
     }
 
     pub(crate) async fn fetch_chat_catalog(
@@ -828,6 +853,7 @@ pub fn run() {
             preview_decision,
             decide,
             cancel_decision,
+            crate::catalog::model_catalog,
             crate::chat::chat_models,
             crate::chat::generate_text,
             crate::embeddings::generate_embeddings,

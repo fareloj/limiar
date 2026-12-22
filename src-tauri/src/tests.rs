@@ -1,3 +1,4 @@
+use crate::catalog;
 use crate::chat;
 use crate::credentials::{Credential, ProviderAuth, extract_key};
 use crate::decisions::{self, Service, go_client};
@@ -11,8 +12,12 @@ use std::{
     collections::HashSet,
     io::{BufRead, BufReader, Read, Write},
     net::TcpListener,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 fn sample() -> Value {
@@ -2965,4 +2970,358 @@ async fn cancel_is_scoped_and_does_not_lock_the_next_call() {
         .await
         .unwrap();
     server.join().unwrap();
+}
+
+#[test]
+fn catalog_merge_maps_curated_models_and_fallback_prices() {
+    let decision_specs: Vec<_> = providers::catalog()
+        .decisions
+        .iter()
+        .filter(|spec| spec.provider == Provider::OpenRouter)
+        .collect();
+    assert_eq!(decision_specs.len(), 8);
+    let decision_body = json!({
+        "data": [
+            {
+                "id": decision_specs[0].remote_id.as_str(),
+                "canonical_slug": "provider/first-20261215",
+                "context_length": 262144,
+                "architecture": { "input_modalities": ["text", "image", "audio"] },
+                "pricing": { "prompt": "0.0000001" },
+                "benchmarks": { "artificial_analysis": { "decision_index": 79.5 } }
+            },
+            {
+                "id": decision_specs[1].remote_id.as_str(),
+                "context_length": 32768,
+                "architecture": { "input_modalities": ["text"] },
+                "pricing": { "prompt": 0.000002 },
+                "benchmarks": { "artificial_analysis": { "decision_index": 66 } }
+            },
+            {
+                "id": decision_specs[2].remote_id.as_str(),
+                "pricing": { "prompt": "-1" }
+            },
+            {
+                "id": decision_specs[3].remote_id.as_str(),
+                "pricing": { "prompt": "not-a-number" }
+            },
+            {
+                "id": "unknown/not-curated",
+                "pricing": { "prompt": "0.000001" }
+            }
+        ]
+    });
+    let parsed = catalog::parse_openrouter_catalog(&decision_body, ModelKind::Decision).unwrap();
+    assert_eq!(parsed.len(), 5);
+    let merged = catalog::merge_catalog(ModelKind::Decision, &parsed);
+    assert_eq!(merged.len(), 8);
+    assert!(merged.keys().all(|key| key.starts_with("openrouter:")));
+    assert!(!merged.contains_key("gemini-decision-2"));
+
+    let first = merged.get(&decision_specs[0].key).unwrap();
+    assert_eq!(first.key, decision_specs[0].key);
+    assert!(first.available);
+    assert_eq!(
+        first.canonical_slug.as_deref(),
+        Some("provider/first-20261215")
+    );
+    assert_eq!(first.context_length, Some(262144));
+    assert_eq!(
+        first.input_modalities,
+        Some(vec![
+            "text".to_owned(),
+            "image".to_owned(),
+            "audio".to_owned()
+        ])
+    );
+    assert!((first.input_price_per_million.unwrap() - 0.1).abs() < 1e-12);
+    assert_eq!(first.decision_index, Some(79.5));
+
+    let second = merged.get(&decision_specs[1].key).unwrap();
+    assert!(second.available);
+    assert_eq!(second.input_price_per_million, Some(2.0));
+    assert_eq!(second.decision_index, Some(66.0));
+    assert_eq!(second.canonical_slug, None);
+
+    let negative = merged.get(&decision_specs[2].key).unwrap();
+    assert!(negative.available);
+    assert_eq!(negative.input_price_per_million, None);
+
+    let invalid = merged.get(&decision_specs[3].key).unwrap();
+    assert!(invalid.available);
+    assert_eq!(invalid.input_price_per_million, None);
+
+    let missing = merged.get(&decision_specs[4].key).unwrap();
+    assert!(!missing.available);
+    assert_eq!(missing.key, decision_specs[4].key);
+    assert_eq!(missing.canonical_slug, None);
+    assert_eq!(missing.context_length, None);
+    assert_eq!(missing.input_modalities, None);
+    assert_eq!(missing.input_price_per_million, None);
+    assert_eq!(missing.decision_index, None);
+
+    let embedding_specs: Vec<_> = providers::catalog()
+        .embeddings
+        .iter()
+        .filter(|spec| spec.provider == Provider::OpenRouter)
+        .collect();
+    assert_eq!(embedding_specs.len(), 4);
+    let embedding_body = json!({
+        "data": [
+            {
+                "id": embedding_specs[0].remote_id.as_str(),
+                "canonical_slug": "provider/embed-20261201",
+                "context_length": 8192,
+                "architecture": { "input_modalities": ["text"] },
+                "pricing": { "prompt": "0.0000002" },
+                "benchmarks": { "artificial_analysis": { "decision_index": 99 } }
+            },
+            {
+                "id": embedding_specs[1].remote_id.as_str(),
+                "pricing": { "prompt": -1 }
+            },
+            {
+                "id": embedding_specs[2].remote_id.as_str(),
+                "pricing": { "prompt": "bad" }
+            }
+        ]
+    });
+    let parsed = catalog::parse_openrouter_catalog(&embedding_body, ModelKind::Embedding).unwrap();
+    assert_eq!(parsed.len(), 3);
+    let merged = catalog::merge_catalog(ModelKind::Embedding, &parsed);
+    assert_eq!(merged.len(), 4);
+    let first = merged.get(&embedding_specs[0].key).unwrap();
+    assert!(first.available);
+    assert_eq!(
+        first.canonical_slug.as_deref(),
+        Some("provider/embed-20261201")
+    );
+    assert_eq!(first.context_length, Some(8192));
+    assert_eq!(first.input_modalities, Some(vec!["text".to_owned()]));
+    assert!((first.input_price_per_million.unwrap() - 0.2).abs() < 1e-12);
+    assert_eq!(first.decision_index, None);
+    assert_eq!(
+        merged
+            .get(&embedding_specs[1].key)
+            .unwrap()
+            .input_price_per_million,
+        None
+    );
+    assert_eq!(
+        merged
+            .get(&embedding_specs[2].key)
+            .unwrap()
+            .input_price_per_million,
+        None
+    );
+    assert!(!merged.get(&embedding_specs[3].key).unwrap().available);
+
+    let section = catalog::ModelCatalogSection {
+        source: catalog::CatalogSource::Live,
+        entries: merged,
+    };
+    let value = serde_json::to_value(&section).unwrap();
+    assert_eq!(value["source"], "live");
+    let entry = &value["entries"][embedding_specs[0].key.as_str()];
+    assert_eq!(entry["key"], embedding_specs[0].key);
+    assert_eq!(entry["available"], true);
+    assert_eq!(entry["canonicalSlug"], "provider/embed-20261201");
+    assert_eq!(entry["contextLength"], 8192);
+    assert_eq!(entry["inputModalities"], json!(["text"]));
+    assert_eq!(entry["inputPricePerMillion"], 0.2);
+    assert!(entry.get("decisionIndex").is_none());
+
+    assert!(catalog::parse_openrouter_catalog(&json!({}), ModelKind::Decision).is_err());
+    assert!(
+        catalog::parse_openrouter_catalog(&json!({"data": "bad"}), ModelKind::Decision).is_err()
+    );
+}
+
+fn catalog_mock(
+    path: &'static str,
+    status: u16,
+    body: Value,
+    expected_hits: usize,
+) -> (String, Arc<AtomicUsize>, thread::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let hits = Arc::new(AtomicUsize::new(0));
+    let counted = hits.clone();
+    let handle = thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(6);
+        let mut handled = 0;
+        while handled < expected_hits {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    handled += 1;
+                    counted.fetch_add(1, Ordering::SeqCst);
+                    // No Windows, o soquete aceito herda o modo não bloqueante do listener.
+                    stream.set_nonblocking(false).unwrap();
+                    stream
+                        .set_read_timeout(Some(Duration::from_secs(4)))
+                        .unwrap();
+                    let mut reader = BufReader::new(&mut stream);
+                    let mut headers = String::new();
+                    loop {
+                        let mut line = String::new();
+                        assert!(reader.read_line(&mut line).unwrap() > 0);
+                        if line == "\r\n" {
+                            break;
+                        }
+                        headers.push_str(&line.to_lowercase());
+                    }
+                    assert!(
+                        headers.starts_with(&format!("get {} ", path.to_lowercase())),
+                        "{headers}"
+                    );
+                    assert!(!headers.contains("authorization:"), "{headers}");
+                    let out = body.to_string();
+                    write!(
+                        stream,
+                        "HTTP/1.1 {status} Test\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{out}",
+                        out.len()
+                    )
+                    .unwrap();
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    if Instant::now() >= deadline {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => panic!("mock server failed: {error}"),
+            }
+        }
+    });
+    (base, hits, handle)
+}
+
+#[tokio::test]
+async fn catalog_cache_and_fallback_are_reported() {
+    let decision_specs: Vec<_> = providers::catalog()
+        .decisions
+        .iter()
+        .filter(|spec| spec.provider == Provider::OpenRouter)
+        .collect();
+    let embedding_specs: Vec<_> = providers::catalog()
+        .embeddings
+        .iter()
+        .filter(|spec| spec.provider == Provider::OpenRouter)
+        .collect();
+    let decision_body = json!({
+        "data": [{
+            "id": decision_specs[0].remote_id.as_str(),
+            "canonical_slug": "provider/first-20261215",
+            "context_length": 262144,
+            "architecture": { "input_modalities": ["text", "image"] },
+            "pricing": { "prompt": "0.0000001" },
+            "benchmarks": { "artificial_analysis": { "decision_index": 79 } }
+        }]
+    });
+    let embedding_body = json!({
+        "data": [{
+            "id": embedding_specs[0].remote_id.as_str(),
+            "canonical_slug": "provider/embed-20261201",
+            "context_length": 8192,
+            "architecture": { "input_modalities": ["text"] },
+            "pricing": { "prompt": "0.0000002" }
+        }]
+    });
+
+    let (decision_base, decision_hits, decision_server) =
+        catalog_mock("/models?output_modalities=decisions", 200, decision_body, 1);
+    let (embedding_base, embedding_hits, embedding_server) =
+        catalog_mock("/embeddings/models", 200, embedding_body, 1);
+    let decision_url = format!("{decision_base}/models?output_modalities=decisions");
+    let embedding_url = format!("{embedding_base}/embeddings/models");
+    let service = openrouter_client("local-test-only");
+
+    let live = service
+        .load_model_catalog_at(&decision_url, &embedding_url)
+        .await;
+    decision_server.join().unwrap();
+    embedding_server.join().unwrap();
+    assert_eq!(decision_hits.load(Ordering::SeqCst), 1);
+    assert_eq!(embedding_hits.load(Ordering::SeqCst), 1);
+    assert_eq!(live.decisions.source, catalog::CatalogSource::Live);
+    assert_eq!(live.embeddings.source, catalog::CatalogSource::Live);
+    let decision_entry = live.decisions.entries.get(&decision_specs[0].key).unwrap();
+    assert!(decision_entry.available);
+    assert_eq!(decision_entry.input_price_per_million, Some(0.1));
+    assert_eq!(decision_entry.decision_index, Some(79.0));
+    let embedding_entry = live
+        .embeddings
+        .entries
+        .get(&embedding_specs[0].key)
+        .unwrap();
+    assert!(embedding_entry.available);
+    assert_eq!(embedding_entry.input_price_per_million, Some(0.2));
+
+    let cached = service
+        .load_model_catalog_at(&decision_url, &embedding_url)
+        .await;
+    assert_eq!(cached.decisions.source, catalog::CatalogSource::Cache);
+    assert_eq!(cached.embeddings.source, catalog::CatalogSource::Cache);
+    assert_eq!(cached.decisions.entries, live.decisions.entries);
+    assert_eq!(cached.embeddings.entries, live.embeddings.entries);
+    assert_eq!(decision_hits.load(Ordering::SeqCst), 1);
+    assert_eq!(embedding_hits.load(Ordering::SeqCst), 1);
+
+    let (failure_base, failure_hits, failure_server) = catalog_mock(
+        "/models?output_modalities=decisions",
+        500,
+        json!({"error": "SECRET_RAW_ERROR_BODY"}),
+        1,
+    );
+    let (failure_embed_base, failure_embed_hits, failure_embed_server) = catalog_mock(
+        "/embeddings/models",
+        500,
+        json!({"error": "SECRET_RAW_ERROR_BODY"}),
+        1,
+    );
+    let failing = openrouter_client("local-test-only");
+    let fallback = failing
+        .load_model_catalog_at(
+            &format!("{failure_base}/models?output_modalities=decisions"),
+            &format!("{failure_embed_base}/embeddings/models"),
+        )
+        .await;
+    failure_server.join().unwrap();
+    failure_embed_server.join().unwrap();
+    assert_eq!(failure_hits.load(Ordering::SeqCst), 1);
+    assert_eq!(failure_embed_hits.load(Ordering::SeqCst), 1);
+    assert_eq!(fallback.decisions.source, catalog::CatalogSource::Fallback);
+    assert!(fallback.decisions.entries.is_empty());
+    assert_eq!(fallback.embeddings.source, catalog::CatalogSource::Fallback);
+    assert!(fallback.embeddings.entries.is_empty());
+    let serialized = serde_json::to_string(&fallback).unwrap();
+    assert!(serialized.contains("\"source\":\"fallback\""));
+    assert!(!serialized.contains("SECRET_RAW_ERROR_BODY"));
+
+    // Sections fail independently, parse failures fall back, and fallback is not cached.
+    let (mixed_base, mixed_hits, mixed_server) = catalog_mock(
+        "/models?output_modalities=decisions",
+        200,
+        json!({ "data": [{ "id": decision_specs[0].remote_id.as_str() }] }),
+        1,
+    );
+    let (bad_base, bad_hits, bad_server) =
+        catalog_mock("/embeddings/models", 200, json!({ "unexpected": true }), 2);
+    let mixed_url = format!("{mixed_base}/models?output_modalities=decisions");
+    let bad_url = format!("{bad_base}/embeddings/models");
+    let mixed = openrouter_client("local-test-only");
+    let first = mixed.load_model_catalog_at(&mixed_url, &bad_url).await;
+    assert_eq!(first.decisions.source, catalog::CatalogSource::Live);
+    assert!(first.decisions.entries[&decision_specs[0].key].available);
+    assert_eq!(first.embeddings.source, catalog::CatalogSource::Fallback);
+    assert!(first.embeddings.entries.is_empty());
+    let second = mixed.load_model_catalog_at(&mixed_url, &bad_url).await;
+    mixed_server.join().unwrap();
+    bad_server.join().unwrap();
+    assert_eq!(mixed_hits.load(Ordering::SeqCst), 1);
+    assert_eq!(bad_hits.load(Ordering::SeqCst), 2);
+    assert_eq!(second.decisions.source, catalog::CatalogSource::Cache);
+    assert_eq!(second.embeddings.source, catalog::CatalogSource::Fallback);
+    assert!(second.embeddings.entries.is_empty());
 }

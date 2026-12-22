@@ -486,10 +486,10 @@ export const ptBR = {
 
   // Docs page and model documentation data
   'docs.region': 'Documentação de modelos',
-  'docs.eyebrow': 'Referência do laboratório',
+  'docs.eyebrow': 'Referência do OpenCode Go',
   'docs.title': 'Modelos do Limiar',
   'docs.intro':
-    'Cards de todos os modelos disponíveis via OpenCode Go. Use esta página para comparar os LLMs da Conversa, os modelos de embedding e os modelos de decisão antes de escolher.',
+    'Referência do OpenCode Go: cards dos modelos disponíveis via OpenCode Go. As ordens de qualidade e as amostras de latência de embeddings e decisão desta página valem apenas para esses modelos do OpenCode Go; modelos do OpenRouter ficam disponíveis no seletor de modelos.',
   'docs.updatedAt': 'Atualizado em {date}',
   'docs.llmsHint':
     'Modelos de texto da Conversa LLM ordenados pelo índice de inteligência do Artificial Analysis; maior é melhor. A variante avaliada pelo AA aparece em cada card.',
@@ -520,13 +520,15 @@ export const ptBR = {
   'docs.methodSummary': 'Como a latência foi medida',
   'docs.samples': 'amostras {samples} ms · mediana {median} ms',
   'docs.bottomNote':
-    'A ordem de qualidade dos modelos de decisão é uma recomendação do Limiar baseada em capacidades e contexto; o OpenCode Go não publica benchmark de qualidade para eles. Para embeddings, a ordem também é qualitativa.',
+    'No OpenCode Go, a ordem de qualidade dos modelos de decisão é uma recomendação do Limiar baseada em capacidades e contexto; o OpenCode Go não publica benchmark de qualidade para eles. Para embeddings do OpenCode Go, a ordem também é qualitativa.',
+  'docs.openRouterNote':
+    'Modelos curados de decisão e embedding do OpenRouter estão disponíveis no seletor de modelos, com preços, disponibilidade e Decision Index do catálogo ao vivo quando presentes. Eles não fazem parte dos rankings nem das amostras de latência do OpenCode Go desta página.',
   'docs.million': ' mi',
   'docs.thousand': ' mil',
   'modelDocs.embeddingNote':
-    'Ordem qualitativa recomendada pelo Limiar (melhor → pior). O OpenCode Go não publica um benchmark único de embeddings.',
+    'Ordem qualitativa recomendada pelo Limiar para os embeddings de referência do OpenCode Go (melhor → pior). O OpenCode Go não publica um benchmark único de embeddings; esta não é uma classificação dos modelos do OpenRouter.',
   'modelDocs.decisionNote':
-    'Ordem qualitativa do Limiar por capacidades, contexto e geração (melhor → pior). O OpenCode Go não publica benchmark de qualidade para modelos de decisão.',
+    'Ordem qualitativa do Limiar para os modelos de decisão de referência do OpenCode Go por capacidades, contexto e geração (melhor → pior). O OpenCode Go não publica benchmark de qualidade para modelos de decisão; modelos do OpenRouter não estão incluídos.',
   'modelDocs.decisionMethod':
     'Aquecimento + mediana de 3 chamadas locais via OpenCode Go, com uma pergunta curta de sim ou não. É uma amostra, não um SLA oficial.',
   'modelDocs.embedding.gemini.dimensions':

@@ -128,6 +128,7 @@
       <span class="docs-source">{t('docs.bestToWorst')}</span>
     </div>
     <p class="hint">{embeddingQualityNote()}</p>
+    <p class="docs-note">{t('docs.openRouterNote')}</p>
     <div class="docs-cards">
       {#each orderedEmbeddings as item (item.model)}
         <article class="model-card docs-card" data-model={item.model}>
@@ -167,6 +168,7 @@
       <Clock3 size={14} /> {t('docs.latencyLead')}
       {decisionLatency.measuredAt} {t('docs.latencyNotSla')} {decisionLatency.method}
     </p>
+    <p class="docs-note">{t('docs.openRouterNote')}</p>
     <div class="docs-cards">
       {#each orderedDecisions as item (item.model)}
         {@const rank =

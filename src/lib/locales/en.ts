@@ -468,10 +468,10 @@ export const en = {
 
   // Docs page and model documentation data
   'docs.region': 'Model documentation',
-  'docs.eyebrow': 'Lab reference',
+  'docs.eyebrow': 'OpenCode Go reference',
   'docs.title': 'Limiar models',
   'docs.intro':
-    'Cards for every model available through OpenCode Go. Use this page to compare Chat LLMs, embedding models, and decision models before choosing.',
+    'OpenCode Go reference: cards for models available through OpenCode Go. Embedding and decision quality orders and latency samples on this page refer only to these OpenCode Go models; OpenRouter models are available in the model picker.',
   'docs.updatedAt': 'Updated {date}',
   'docs.llmsHint':
     'Chat LLM text models ranked by the Artificial Analysis Intelligence Index; higher is better. The variant evaluated by AA appears on each card.',
@@ -500,13 +500,15 @@ export const en = {
   'docs.methodSummary': 'How latency was measured',
   'docs.samples': 'samples {samples} ms · median {median} ms',
   'docs.bottomNote':
-    'The decision model quality order is a Limiar recommendation based on capabilities and context; OpenCode Go does not publish a quality benchmark for them. The embedding order is also qualitative.',
+    'For OpenCode Go, the decision model quality order is a Limiar recommendation based on capabilities and context; OpenCode Go does not publish a quality benchmark for them. The OpenCode Go embedding order is also qualitative.',
+  'docs.openRouterNote':
+    'Curated OpenRouter decision and embedding models are available in the model picker with live catalog pricing, availability, and Decision Index when present. They are not part of the OpenCode Go rankings or latency samples on this page.',
   'docs.million': 'M',
   'docs.thousand': 'K',
   'modelDocs.embeddingNote':
-    'Qualitative order recommended by Limiar (best → worst). OpenCode Go does not publish a single embedding benchmark.',
+    'Qualitative order recommended by Limiar for the OpenCode Go reference embeddings (best → worst). OpenCode Go does not publish a single embedding benchmark; this is not a ranking of OpenRouter models.',
   'modelDocs.decisionNote':
-    'Limiar qualitative order by capabilities, context, and generation (best → worst). OpenCode Go does not publish a quality benchmark for decision models.',
+    'Limiar qualitative order for the OpenCode Go reference decision models by capabilities, context, and generation (best → worst). OpenCode Go does not publish a quality benchmark for decision models; OpenRouter models are not included.',
   'modelDocs.decisionMethod':
     'Warm-up + median of 3 local calls via OpenCode Go, with a short yes/no question. This is a sample, not an official SLA.',
   'modelDocs.embedding.gemini.dimensions': '768, 1,536, or 3,072 dimensions',

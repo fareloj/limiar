@@ -9,7 +9,12 @@
     embeddingModels,
     exampleEmbedding,
   } from '../lib/embedding'
-  import { embeddingEndpoint, providerOfEmbeddingModel } from '../lib/providers'
+  import {
+    embeddingEndpoint,
+    providerLabel,
+    providerOfEmbeddingModel,
+    remoteModelId,
+  } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
   import JsonBlock from './JsonBlock.svelte'
   import Select from './Select.svelte'
@@ -19,7 +24,9 @@
   const run = $derived(studio.embeddingRun)
   const billing = $derived(run ? billingSummary(run.usage) : undefined)
   const dimensionOptions = $derived(embeddingDimensionOptions(draft.model))
-  const endpoint = $derived(embeddingEndpoint(providerOfEmbeddingModel(draft.model)))
+  const displayModel = $derived(run?.model ?? draft.model)
+  const displayProvider = $derived(providerOfEmbeddingModel(displayModel))
+  const endpoint = $derived(embeddingEndpoint(displayProvider))
   const ranked = $derived(
     run?.vectors
       .slice(1)
@@ -42,7 +49,7 @@
   )
   const requestPreview = $derived(
     run && {
-      model: run.model,
+      model: remoteModelId(run.model),
       input: run.input,
       ...(run.requestedDimensions !== null && { dimensions: run.requestedDimensions }),
       encoding_format: 'float',
@@ -241,9 +248,9 @@
     {/if}
     <div class="embedding-endpoint-row">
       <code class="embedding-endpoint" title={t('embeddings.endpointTitle')}
-        >{run?.model ?? draft.model}</code
+        >{remoteModelId(displayModel)}</code
       >
-      <span class="hint">{endpoint}</span>
+      <span class="hint">{providerLabel(displayProvider)} · {endpoint}</span>
     </div>
   </section>
 </div>

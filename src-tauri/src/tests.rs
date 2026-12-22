@@ -3,7 +3,7 @@ use crate::credentials::{Credential, ProviderAuth, extract_key};
 use crate::decisions::{self, Service, go_client};
 use crate::embeddings::{self, EmbeddingModel};
 use crate::i18n::{Locale, current, tr};
-use crate::protocol::{Decision, GO_ENDPOINT, GO_USAGE, GoBody, MODEL, valid_response};
+use crate::protocol::{Decision, DecisionBody, GO_ENDPOINT, GO_USAGE, MODEL, valid_response};
 use crate::providers::{self, ModelKind, Provider};
 use reqwest::{Client, redirect::Policy};
 use serde_json::{Value, json};
@@ -964,7 +964,10 @@ async fn live_multimodal_cases() {
             input.push(json!({"type":kind,"mime_type":mime,"data":BASE64_STANDARD.encode(bytes)}));
         }
         let request = body(json!({"model":MODEL,"input":input,"questions":case["questions"]}));
-        let output = match service.execute(id.to_owned(), request, GO_ENDPOINT).await {
+        let output = match service
+            .execute_decision(id.to_owned(), providers::decision(MODEL).unwrap(), request)
+            .await
+        {
             Ok(output) => output,
             Err(err) => {
                 println!("{id}: {err}");
@@ -1081,7 +1084,11 @@ async fn live_go() {
     let key = Credential::local(Provider::Go).expect("Configure OPENCODE_GO_KEY para este teste.");
     let service = Service::new(go_client(), ProviderAuth::from_go(Some(key)));
     let output = service
-        .execute("live".into(), body(sample()), GO_ENDPOINT)
+        .execute_decision(
+            "live".into(),
+            providers::decision(MODEL).unwrap(),
+            body(sample()),
+        )
         .await
         .unwrap();
     let response = &output.response;
@@ -1117,7 +1124,11 @@ async fn live_image() {
         "questions":{"icone":{"type":"noul","instructions":"A imagem contém formas geométricas?"}}
     });
     let output = Service::new(go_client(), ProviderAuth::from_go(Some(key)))
-        .execute("image".into(), body(request), GO_ENDPOINT)
+        .execute_decision(
+            "image".into(),
+            providers::decision(MODEL).unwrap(),
+            body(request),
+        )
         .await
         .unwrap();
     assert_eq!(output.response["model"], MODEL);
@@ -1126,7 +1137,7 @@ async fn live_image() {
     println!("PNG aceito pelo Go em {} ms.", output.duration_ms);
 }
 
-fn body(v: Value) -> GoBody {
+fn body(v: Value) -> DecisionBody {
     serde_json::from_value::<Decision>(v)
         .unwrap()
         .for_go()
@@ -1229,7 +1240,7 @@ fn validation_rejects_invalid_requests_before_io() {
     }
 }
 
-fn decision_request(model: &str, input: Value) -> Result<GoBody, &'static str> {
+fn decision_request(model: &str, input: Value) -> Result<DecisionBody, &'static str> {
     let value = json!({
         "model": model,
         "input": input,
@@ -1312,31 +1323,360 @@ fn decision_models_and_media_capabilities() {
 #[test]
 fn validates_response_model_and_refusal_message() {
     let body = decision_request("gemini-decision-1", json!("Entrada")).unwrap();
+    let spec = providers::decision("gemini-decision-1").unwrap();
     let mut answer = answer();
-    assert!(valid_response(&body, &answer));
+    assert!(valid_response(&body, &answer, spec));
     answer["model"] = json!("gemini-decision-2");
-    assert!(!valid_response(&body, &answer));
+    assert!(!valid_response(&body, &answer, spec));
     answer["model"] = json!("gemini-decision-1");
-    assert!(valid_response(&body, &answer));
+    assert!(valid_response(&body, &answer, spec));
     answer["answers"]["urgente"] = json!({"type":"refusal","message":42});
-    assert!(!valid_response(&body, &answer));
+    assert!(!valid_response(&body, &answer, spec));
     answer["answers"]["urgente"] = json!({"type":"refusal"});
-    assert!(valid_response(&body, &answer));
+    assert!(valid_response(&body, &answer, spec));
 }
 
 #[test]
 fn accepts_full_decision_2_probability_range_and_refusals() {
     let b = body(sample());
+    let spec = providers::decision(MODEL).unwrap();
     let mut a = answer();
     for p in [0.0, 0.004, 0.5, 0.997, 1.0] {
         a["answers"]["urgente"]["noul"] = json!(p);
-        assert!(valid_response(&b, &a));
+        assert!(valid_response(&b, &a, spec));
     }
     a["answers"]["urgente"] = json!({"type":"refusal","message":"Sem resultado."});
-    assert!(valid_response(&b, &a));
+    assert!(valid_response(&b, &a, spec));
     a["answers"]["impacto"]["probabilities"]["9"] = json!(0.45);
-    assert!(!valid_response(&b, &a));
-    assert!(!valid_response(&b, &json!({"answers":{}})));
+    assert!(!valid_response(&b, &a, spec));
+    assert!(!valid_response(&b, &json!({"answers":{}}), spec));
+}
+
+fn openrouter_scenario(model: &str, input: Value) -> Value {
+    json!({
+        "model": model,
+        "input": input,
+        "questions": {
+            "urgente": {
+                "type": "noul",
+                "instructions": "É urgente?",
+                "criteria": {
+                    "true_description": "Há risco imediato.",
+                    "false_description": "Não há risco."
+                }
+            },
+            "equipe": {
+                "type": "choice",
+                "instructions": "Qual equipe atende?",
+                "criteria": {"Cobranças":"", "Técnica":""}
+            },
+            "impacto": {
+                "type": "score",
+                "instructions": "Qual o impacto?",
+                "criteria": ["Baixo", "Médio", "Alto"]
+            }
+        }
+    })
+}
+
+fn decision_from(value: Value) -> Decision {
+    serde_json::from_value::<Decision>(value).unwrap()
+}
+
+fn openrouter_answer(model: &str) -> Value {
+    json!({
+        "id": "gen-123",
+        "provider": "Google",
+        "model": model,
+        "answers": {
+            "urgente": {"type":"refusal"},
+            "equipe": {"type":"choice","choice":"Cobranças","probabilities":{"Técnica":0.1,"Cobranças":0.9},"confidence":0.9},
+            "impacto": {"type":"score","score":1.1,"probabilities":{"0":0.1,"1":0.7,"2":0.2},"confidence":0.64}
+        },
+        "usage": {"cost": 0.0012, "total_tokens": 42},
+        "annotations": [{"type":"url_citation"}],
+        "cost_details": {"upstream_inference_cost": 0.0005},
+        "is_byok": false
+    })
+}
+
+#[test]
+fn openrouter_decision_adapts_state_media_and_noul_criteria() {
+    let spec = providers::decision("openrouter:google/gemini-decision-2").unwrap();
+    let model = "openrouter:google/gemini-decision-2";
+    let body = decision_from(openrouter_scenario(model, json!("Texto apenas")))
+        .for_model(spec)
+        .unwrap();
+    assert_eq!(body.model, "google/gemini-decision-2");
+    assert_eq!(body.state, json!("Texto apenas"));
+    assert_eq!(
+        serde_json::to_value(&body.questions).unwrap(),
+        json!({
+            "urgente": {
+                "type": "noul",
+                "instructions": "É urgente?",
+                "criteria": {"true": "Há risco imediato.", "false": "Não há risco."}
+            },
+            "equipe": {
+                "type": "choice",
+                "instructions": "Qual equipe atende?",
+                "criteria": {"Cobranças": "", "Técnica": ""}
+            },
+            "impacto": {
+                "type": "score",
+                "instructions": "Qual o impacto?",
+                "criteria": ["Baixo", "Médio", "Alto"]
+            }
+        })
+    );
+
+    let mut partial = openrouter_scenario(model, json!("Texto"));
+    partial["questions"] = json!({
+        "urgente": {
+            "type": "noul",
+            "instructions": "É urgente?",
+            "criteria": {"true_description": "Só verdadeiro."}
+        }
+    });
+    let body = decision_from(partial).for_model(spec).unwrap();
+    assert_eq!(
+        serde_json::to_value(&body.questions).unwrap(),
+        json!({
+            "urgente": {
+                "type": "noul",
+                "instructions": "É urgente?",
+                "criteria": {"true": "Só verdadeiro."}
+            }
+        })
+    );
+
+    let media = json!([
+        {"type":"text","text":"Mensagem"},
+        {"type":"image","mime_type":"image/png","data":"eA=="},
+        {"type":"audio","mime_type":"audio/wav","data":"eA=="},
+        {"type":"document","mime_type":"application/pdf","data":"eA=="},
+        {"type":"video","mime_type":"video/mp4","data":"eA=="}
+    ]);
+    let body = decision_from(openrouter_scenario(model, media))
+        .for_model(spec)
+        .unwrap();
+    assert_eq!(
+        body.state,
+        json!([
+            "Mensagem",
+            {"type":"image_url","image_url":{"url":"data:image/png;base64,eA=="}},
+            {"type":"input_audio","input_audio":{"data":"eA==","format":"wav"}},
+            {"type":"file","file":{"file_data":"data:application/pdf;base64,eA=="}},
+            {"type":"video_url","video_url":{"url":"data:video/mp4;base64,eA=="}}
+        ])
+    );
+
+    let single_attachment = json!({"type":"audio","mime_type":"audio/wav","data":"eA=="});
+    let body = decision_from(openrouter_scenario(model, single_attachment))
+        .for_model(spec)
+        .unwrap();
+    assert_eq!(
+        body.state,
+        json!([{"type":"input_audio","input_audio":{"data":"eA==","format":"wav"}}])
+    );
+
+    let media_request = |model: &str, kind: &str, mime: &str| {
+        let mut value = openrouter_scenario(model, json!("Entrada"));
+        value["input"] = json!([{"type":kind,"mime_type":mime,"data":"eA=="}]);
+        decision_from(value)
+    };
+    let gpt = providers::decision("openrouter:openai/gpt-6-luna-decisions").unwrap();
+    assert!(
+        media_request(
+            "openrouter:openai/gpt-6-luna-decisions",
+            "image",
+            "image/webp"
+        )
+        .for_model(gpt)
+        .is_ok()
+    );
+    assert!(
+        media_request(
+            "openrouter:openai/gpt-6-luna-decisions",
+            "image",
+            "image/gif"
+        )
+        .for_model(gpt)
+        .is_err()
+    );
+    assert!(
+        media_request("openrouter:google/gemini-decision-2", "audio", "audio/wav")
+            .for_model(spec)
+            .is_ok()
+    );
+    for mime in ["audio/l16", "audio/alaw", "audio/mulaw"] {
+        assert!(
+            media_request("openrouter:google/gemini-decision-2", "audio", mime)
+                .for_model(spec)
+                .is_err(),
+            "{mime}"
+        );
+    }
+    let jev = providers::decision("openrouter:typesafe/jev-1.16").unwrap();
+    assert!(
+        media_request("openrouter:typesafe/jev-1.16", "image", "image/png")
+            .for_model(jev)
+            .is_ok()
+    );
+    assert!(
+        media_request("openrouter:typesafe/jev-1.16", "image", "image/webp")
+            .for_model(jev)
+            .is_err()
+    );
+}
+
+#[test]
+fn preview_decision_returns_provider_endpoint_and_body() {
+    let go_payload = decision_from(sample());
+    let go = decisions::preview_decision(go_payload).unwrap();
+    assert_eq!(go.provider, Provider::Go);
+    assert_eq!(go.endpoint, GO_ENDPOINT);
+    assert_eq!(go.body.model, "gemini-decision-2");
+    assert_eq!(go.body.state, sample()["input"]);
+    let serialized = serde_json::to_value(&go).unwrap();
+    assert_eq!(serialized["provider"], json!("go"));
+    assert_eq!(serialized["endpoint"], json!(GO_ENDPOINT));
+    assert_eq!(serialized["body"]["model"], json!("gemini-decision-2"));
+
+    let or_model = "openrouter:google/gemini-decision-2";
+    let or_payload = openrouter_scenario(or_model, json!("Entrada"));
+    assert!(decision_from(or_payload.clone()).for_go().is_err());
+    let or_preview = decisions::preview_decision(decision_from(or_payload)).unwrap();
+    assert_eq!(or_preview.provider, Provider::OpenRouter);
+    assert_eq!(
+        or_preview.endpoint,
+        Provider::OpenRouter.decision_endpoint()
+    );
+    assert_eq!(
+        or_preview.endpoint,
+        "https://openrouter.ai/api/v1/decisions"
+    );
+    assert_eq!(or_preview.body.model, "google/gemini-decision-2");
+    assert_eq!(or_preview.body.state, json!("Entrada"));
+    assert_eq!(
+        or_preview.body.questions["urgente"]["criteria"],
+        json!({"true": "Há risco imediato.", "false": "Não há risco."})
+    );
+    let serialized = serde_json::to_value(&or_preview).unwrap();
+    assert_eq!(serialized["provider"], json!("openrouter"));
+    assert_eq!(
+        serialized["endpoint"],
+        json!("https://openrouter.ai/api/v1/decisions")
+    );
+    assert_eq!(
+        serialized["body"]["model"],
+        json!("google/gemini-decision-2")
+    );
+}
+
+#[test]
+fn openrouter_validation_requires_full_probabilities_and_allows_refusal_without_message() {
+    let model = "openrouter:google/gemini-decision-2";
+    let spec = providers::decision(model).unwrap();
+    let body = decision_from(openrouter_scenario(model, json!("Entrada")))
+        .for_model(spec)
+        .unwrap();
+    let valid = openrouter_answer("google/gemini-decision-2");
+    assert!(valid_response(&body, &valid, spec));
+
+    let mut refusal_with_message = valid.clone();
+    refusal_with_message["answers"]["urgente"] = json!({"type":"refusal","message":"Sem dados."});
+    assert!(valid_response(&body, &refusal_with_message, spec));
+    refusal_with_message["answers"]["urgente"] = json!({"type":"refusal","message":42});
+    assert!(!valid_response(&body, &refusal_with_message, spec));
+
+    let mut missing_model = valid.clone();
+    missing_model.as_object_mut().unwrap().remove("model");
+    assert!(!valid_response(&body, &missing_model, spec));
+
+    for bad in [
+        json!({"type":"choice","choice":"Cobranças"}),
+        json!({"type":"choice","choice":"Cobranças","probabilities":{"Cobranças":0.9}}),
+        json!({"type":"choice","choice":"Cobranças","probabilities":{"Cobranças":0.5,"Técnica":0.5,"Outra":0.0}}),
+        json!({"type":"choice","choice":"Cobranças","probabilities":{"Cobranças":1.1,"Técnica":-0.1}}),
+        json!({"type":"choice","choice":"Outra","probabilities":{"Cobranças":0.5,"Técnica":0.5}}),
+        json!({"type":"choice","choice":"Cobranças","probabilities":{}}),
+    ] {
+        let mut response = valid.clone();
+        response["answers"]["equipe"] = bad;
+        assert!(!valid_response(&body, &response, spec));
+    }
+
+    for bad in [
+        json!({"type":"score","score":1.0}),
+        json!({"type":"score","score":1.0,"probabilities":{"0":0.2,"2":0.8}}),
+        json!({"type":"score","score":1.0,"probabilities":{"0":0.1,"1":0.7,"2":0.2,"3":0.0}}),
+        json!({"type":"score","score":1.0,"probabilities":{"0":0.1,"1":1.2,"2":-0.3}}),
+        json!({"type":"score","score":3.0,"probabilities":{"0":0.1,"1":0.7,"2":0.2}}),
+        json!({"type":"score","score":-0.1,"probabilities":{"0":0.1,"1":0.7,"2":0.2}}),
+        json!({"type":"score","score":"1","probabilities":{"0":0.1,"1":0.7,"2":0.2}}),
+    ] {
+        let mut response = valid.clone();
+        response["answers"]["impacto"] = bad;
+        assert!(!valid_response(&body, &response, spec));
+    }
+
+    let mut bad_noul = valid.clone();
+    bad_noul["answers"]["urgente"] = json!({"type":"noul","noul":1.2});
+    assert!(!valid_response(&body, &bad_noul, spec));
+    bad_noul["answers"]["urgente"] = json!({"type":"noul","noul":0.5,"confidence":1.1});
+    assert!(!valid_response(&body, &bad_noul, spec));
+    bad_noul["answers"]["urgente"] = json!({"type":"choice","choice":"Cobranças","probabilities":{"Cobranças":0.5,"Técnica":0.5}});
+    assert!(!valid_response(&body, &bad_noul, spec));
+
+    let mut missing_answer = valid.clone();
+    missing_answer["answers"]
+        .as_object_mut()
+        .unwrap()
+        .remove("impacto");
+    assert!(!valid_response(&body, &missing_answer, spec));
+    let mut extra_answer = valid.clone();
+    extra_answer["answers"]["extra"] = json!({"type":"refusal"});
+    assert!(!valid_response(&body, &extra_answer, spec));
+}
+
+#[test]
+fn openrouter_validation_accepts_dated_canonical_models_without_catalog() {
+    let model = "openrouter:google/gemini-decision-2";
+    let spec = providers::decision(model).unwrap();
+    let body = decision_from(openrouter_scenario(model, json!("Entrada")))
+        .for_model(spec)
+        .unwrap();
+    let dated = "google/gemini-decision-2-20261215";
+    assert!(valid_response(&body, &openrouter_answer(dated), spec));
+    assert!(valid_response(
+        &body,
+        &openrouter_answer("google/gemini-decision-2"),
+        spec
+    ));
+    for wrong in [
+        "google/gemini-decision-1",
+        "google/gemini-decision-2-2026121",
+        "google/gemini-decision-2-202612155",
+        "openai/gpt-6-luna-decisions",
+    ] {
+        assert!(
+            !valid_response(&body, &openrouter_answer(wrong), spec),
+            "{wrong}"
+        );
+    }
+    let canonical = providers::decision("openrouter:google/gemini-decision-1").unwrap();
+    let canonical_body = decision_from(openrouter_scenario(
+        "openrouter:google/gemini-decision-1",
+        json!("Entrada"),
+    ))
+    .for_model(canonical)
+    .unwrap();
+    assert!(valid_response(
+        &canonical_body,
+        &openrouter_answer("google/gemini-decision-1-20261111"),
+        canonical
+    ));
 }
 
 fn client() -> Service {
@@ -1353,8 +1693,24 @@ fn client() -> Service {
 
 // Um provedor HTTP descartável, restrito ao loopback, para inspecionar o que o cliente envia.
 fn endpoint(status: u16, reply: Value) -> (String, thread::JoinHandle<()>) {
+    endpoint_for(
+        status,
+        reply,
+        "/systemone",
+        serde_json::to_value(body(sample())).unwrap(),
+        "local-test-only",
+    )
+}
+
+fn endpoint_for(
+    status: u16,
+    reply: Value,
+    path: &'static str,
+    expected_body: Value,
+    token: &'static str,
+) -> (String, thread::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/systemone", listener.local_addr().unwrap());
+    let url = format!("http://{}{}", listener.local_addr().unwrap(), path);
     let handle = thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
         stream
@@ -1370,8 +1726,11 @@ fn endpoint(status: u16, reply: Value) -> (String, thread::JoinHandle<()>) {
             }
             headers.push_str(&line.to_lowercase());
         }
-        assert!(headers.starts_with("post /systemone "));
-        assert!(headers.contains("authorization: bearer local-test-only\r\n"));
+        assert!(headers.starts_with(&format!("post {path} ")), "{headers}");
+        assert!(
+            headers.contains(&format!("authorization: bearer {token}\r\n")),
+            "{headers}"
+        );
         assert!(headers.contains("content-type: application/json\r\n"));
         let len: usize = headers
             .lines()
@@ -1382,7 +1741,7 @@ fn endpoint(status: u16, reply: Value) -> (String, thread::JoinHandle<()>) {
         let mut bytes = vec![0; len];
         reader.read_exact(&mut bytes).unwrap();
         let sent = serde_json::from_slice::<Value>(&bytes).unwrap();
-        assert_eq!(sent, serde_json::to_value(body(sample())).unwrap());
+        assert_eq!(sent, expected_body);
         let out = reply.to_string();
         write!(
             stream,
@@ -1398,11 +1757,111 @@ fn endpoint(status: u16, reply: Value) -> (String, thread::JoinHandle<()>) {
 async fn http_sends_authenticated_request_and_preserves_response() {
     let (url, server) = endpoint(200, answer());
     let result = client()
-        .execute("test".into(), body(sample()), &url)
+        .execute_at(
+            "test".into(),
+            providers::decision(MODEL).unwrap(),
+            body(sample()),
+            &url,
+        )
         .await
         .unwrap();
     server.join().unwrap();
     assert_eq!(result.response, answer());
+}
+
+fn openrouter_client(token: &'static str) -> Service {
+    Service::new(
+        Client::builder()
+            .no_proxy()
+            .redirect(Policy::none())
+            .timeout(Duration::from_secs(4))
+            .build()
+            .unwrap(),
+        ProviderAuth {
+            go: None,
+            openrouter: Some(Credential::new(token, "session").unwrap()),
+        },
+    )
+}
+
+#[tokio::test]
+async fn openrouter_service_preserves_raw_response_and_reports_provider_errors() {
+    let model = "openrouter:google/gemini-decision-2";
+    let spec = providers::decision(model).unwrap();
+    let request = || {
+        decision_from(openrouter_scenario(model, json!("Entrada")))
+            .for_model(spec)
+            .unwrap()
+    };
+    let expected = serde_json::to_value(request()).unwrap();
+    let reply = json!({
+        "id": "gen-123",
+        "provider": "Google",
+        "model": "google/gemini-decision-2-20261215",
+        "answers": answer()["answers"].clone(),
+        "usage": {"cost": 0.0012, "total_tokens": 42},
+        "annotations": [{"type": "url_citation"}],
+        "cost_details": {"upstream_inference_cost": 0.0005},
+        "is_byok": false,
+        "prompt_feedback": {"block_reason": "não deve ser recusado no OpenRouter"}
+    });
+    let service = openrouter_client("local-test-only");
+    let (url, server) = endpoint_for(
+        200,
+        reply.clone(),
+        "/decisions",
+        expected.clone(),
+        "local-test-only",
+    );
+    let output = service
+        .execute_at("test".into(), spec, request(), &url)
+        .await
+        .unwrap();
+    server.join().unwrap();
+    assert_eq!(output.response, reply);
+
+    let invalid = json!({"model": "google/gemini-decision-2", "answers": {}});
+    let (url, server) = endpoint_for(200, invalid, "/decisions", expected, "local-test-only");
+    let error = service
+        .execute_at("bad".into(), spec, request(), &url)
+        .await
+        .unwrap_err();
+    server.join().unwrap();
+    assert_eq!(
+        error,
+        tr(
+            "O OpenRouter não retornou uma decisão válida para cada pergunta.",
+            "OpenRouter did not return a valid decision for every question."
+        )
+    );
+    assert!(!error.contains("não deve ser recusado"));
+}
+
+#[tokio::test]
+async fn go_prompt_feedback_block_reason_still_rejects() {
+    let reply = json!({
+        "model": MODEL,
+        "answers": answer()["answers"].clone(),
+        "prompt_feedback": {"block_reason": "conteúdo bloqueado"}
+    });
+    let (url, server) = endpoint(200, reply);
+    let error = client()
+        .execute_at(
+            "test".into(),
+            providers::decision(MODEL).unwrap(),
+            body(sample()),
+            &url,
+        )
+        .await
+        .unwrap_err();
+    server.join().unwrap();
+    assert_eq!(
+        error,
+        tr(
+            "O provedor bloqueou a entrada. Revise o conteúdo antes de repetir.",
+            "The provider blocked the input. Review the content before trying again."
+        )
+    );
 }
 
 fn get_endpoint(status: u16, reply: Value) -> (String, thread::JoinHandle<()>) {
@@ -2184,7 +2643,11 @@ async fn live_all_new_endpoints_and_decisions() {
             .for_go()
             .unwrap();
         match service
-            .execute(format!("dec-{model}"), parsed, GO_ENDPOINT)
+            .execute_decision(
+                format!("dec-{model}"),
+                providers::decision(model).unwrap(),
+                parsed,
+            )
             .await
         {
             Ok(out) => println!(
@@ -2216,7 +2679,12 @@ async fn errors_and_invalid_keys_do_not_leak_data() {
     for code in [401, 403, 429, 503] {
         let (url, server) = endpoint(code, json!({"error":{"message":"local-test-only"}}));
         let error = service
-            .execute("test".into(), body(sample()), &url)
+            .execute_at(
+                "test".into(),
+                providers::decision(MODEL).unwrap(),
+                body(sample()),
+                &url,
+            )
             .await
             .unwrap_err();
         server.join().unwrap();
@@ -2230,10 +2698,13 @@ async fn cancel_is_scoped_and_does_not_lock_the_next_call() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let service = client();
-    let work = service.execute("first".into(), body(sample()), &url);
+    let spec = providers::decision(MODEL).unwrap();
+    let work = service.execute_at("first".into(), spec, body(sample()), &url);
     let interrupt = async {
         service.cancel("unrelated").await;
-        let second = service.execute("second".into(), body(sample()), &url).await;
+        let second = service
+            .execute_at("second".into(), spec, body(sample()), &url)
+            .await;
         assert!(second.unwrap_err().contains("andamento"));
         service.cancel("first").await;
     };
@@ -2241,7 +2712,7 @@ async fn cancel_is_scoped_and_does_not_lock_the_next_call() {
     assert!(result.unwrap_err().contains("interrompida"));
     let (url, server) = endpoint(200, answer());
     service
-        .execute("new".into(), body(sample()), &url)
+        .execute_at("new".into(), spec, body(sample()), &url)
         .await
         .unwrap();
     server.join().unwrap();

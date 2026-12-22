@@ -1,7 +1,7 @@
 use crate::credentials::{Credential, ProviderAuth, ProviderOrigins};
 use crate::i18n::{Locale, current, tr, tr_for};
-use crate::protocol::{Decision, GO_ENDPOINT, GoBody, MAX_BYTES, valid_response};
-use crate::providers::Provider;
+use crate::protocol::{Decision, DecisionBody, DecisionPreview, MAX_BYTES, valid_response};
+use crate::providers::{DecisionSpec, Provider};
 use reqwest::{
     Client, Response,
     header::{AUTHORIZATION, HeaderValue},
@@ -496,12 +496,21 @@ impl Service {
         })
     }
 
-    async fn post_decision(&self, url: &str, body: GoBody) -> ApiResult<Execution> {
-        let output = self.post_json(url, &body, None).await?;
+    async fn post_decision(
+        &self,
+        url: &str,
+        spec: &'static DecisionSpec,
+        body: DecisionBody,
+    ) -> ApiResult<Execution> {
+        let provider = spec.provider;
+        let output = self
+            .post_json_for(provider, url, &body, None, false)
+            .await?;
         let response = &output.response;
-        if response
-            .pointer("/prompt_feedback/block_reason")
-            .is_some_and(|v| !v.is_null())
+        if provider == Provider::Go
+            && response
+                .pointer("/prompt_feedback/block_reason")
+                .is_some_and(|v| !v.is_null())
         {
             return Err(tr(
                 "O provedor bloqueou a entrada. Revise o conteúdo antes de repetir.",
@@ -509,23 +518,43 @@ impl Service {
             )
             .into());
         }
-        if !valid_response(&body, response) {
-            return Err(tr(
-                "O Go não retornou uma decisão válida para cada pergunta.",
-                "Go did not return a valid decision for every question.",
-            )
-            .into());
+        if !valid_response(&body, response, spec) {
+            return Err(match provider {
+                Provider::Go => tr(
+                    "O Go não retornou uma decisão válida para cada pergunta.",
+                    "Go did not return a valid decision for every question.",
+                ),
+                Provider::OpenRouter => tr(
+                    "O OpenRouter não retornou uma decisão válida para cada pergunta.",
+                    "OpenRouter did not return a valid decision for every question.",
+                ),
+            }
+            .to_owned());
         }
         Ok(output)
     }
 
-    pub(crate) async fn execute(
+    pub(crate) async fn execute_decision(
         &self,
         id: String,
-        body: GoBody,
+        spec: &'static DecisionSpec,
+        body: DecisionBody,
+    ) -> ApiResult<Execution> {
+        let url = spec.provider.decision_endpoint();
+        self.with_slot(id, self.post_decision(url, spec, body))
+            .await
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn execute_at(
+        &self,
+        id: String,
+        spec: &'static DecisionSpec,
+        body: DecisionBody,
         url: &str,
     ) -> ApiResult<Execution> {
-        self.with_slot(id, self.post_decision(url, body)).await
+        self.with_slot(id, self.post_decision(url, spec, body))
+            .await
     }
 
     pub(crate) async fn with_slot<T>(
@@ -735,8 +764,14 @@ fn set_locale(locale: String) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn preview_go(payload: Decision) -> ApiResult<GoBody> {
-    payload.for_go().map_err(str::to_owned)
+pub(crate) fn preview_decision(payload: Decision) -> ApiResult<DecisionPreview> {
+    let spec = payload.spec().map_err(str::to_owned)?;
+    let body = payload.for_model(spec).map_err(str::to_owned)?;
+    Ok(DecisionPreview {
+        provider: spec.provider,
+        endpoint: spec.provider.decision_endpoint(),
+        body,
+    })
 }
 
 #[tauri::command]
@@ -745,9 +780,9 @@ async fn decide(
     payload: Decision,
     service: State<'_, Service>,
 ) -> Result<Execution, String> {
-    service
-        .execute(request_id, payload.for_go()?, GO_ENDPOINT)
-        .await
+    let spec = payload.spec().map_err(str::to_owned)?;
+    let body = payload.for_model(spec).map_err(str::to_owned)?;
+    service.execute_decision(request_id, spec, body).await
 }
 
 #[tauri::command]
@@ -789,7 +824,7 @@ pub fn run() {
             reload_key,
             check_key,
             set_locale,
-            preview_go,
+            preview_decision,
             decide,
             cancel_decision,
             crate::chat::chat_models,

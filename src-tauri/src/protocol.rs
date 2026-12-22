@@ -1,10 +1,12 @@
-//! Fronteira entre a estrutura do Google e o transporte System One do Go.
+//! Fronteira entre a estrutura do Google e o transporte nativo de cada provedor.
 use crate::i18n::tr;
+use crate::providers::{self, DecisionSpec, Provider};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 #[cfg(test)]
 pub const MODEL: &str = "gemini-decision-2";
+#[cfg_attr(not(test), allow(dead_code))]
 pub const GO_ENDPOINT: &str = "https://opencode.ai/inference/go/systemone/v1/systemone";
 #[cfg_attr(not(test), allow(dead_code))]
 pub const GO_USAGE: &str = "https://opencode.ai/inference/go/v1/usage";
@@ -20,110 +22,47 @@ pub struct Decision {
     questions: Map<String, Value>,
 }
 
-#[derive(Debug, Serialize)]
-pub struct GoBody {
-    pub model: &'static str,
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct DecisionBody {
+    pub model: String,
     pub state: Value,
     pub questions: Map<String, Value>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DecisionModel {
-    GeminiDecision2,
-    GeminiDecision1,
-    Gpt6LunaDecision,
-    Jev116,
-    Jev114,
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DecisionPreview {
+    pub provider: Provider,
+    pub endpoint: &'static str,
+    pub body: DecisionBody,
 }
 
-impl DecisionModel {
-    fn parse(id: &str) -> Option<Self> {
-        match id {
-            "gemini-decision-2" => Some(Self::GeminiDecision2),
-            "gemini-decision-1" => Some(Self::GeminiDecision1),
-            "gpt-6-luna-decision" => Some(Self::Gpt6LunaDecision),
-            "jev-1.16" => Some(Self::Jev116),
-            "jev-1.14" => Some(Self::Jev114),
-            _ => None,
-        }
-    }
-
-    fn id(self) -> &'static str {
-        match self {
-            Self::GeminiDecision2 => "gemini-decision-2",
-            Self::GeminiDecision1 => "gemini-decision-1",
-            Self::Gpt6LunaDecision => "gpt-6-luna-decision",
-            Self::Jev116 => "jev-1.16",
-            Self::Jev114 => "jev-1.14",
-        }
-    }
-
-    fn accepts(self, kind: &str, mime: &str) -> bool {
-        match self {
-            Self::GeminiDecision2 | Self::GeminiDecision1 => match kind {
-                "image" => matches!(
-                    mime,
-                    "image/png"
-                        | "image/jpeg"
-                        | "image/webp"
-                        | "image/gif"
-                        | "image/heic"
-                        | "image/heif"
-                        | "image/bmp"
-                        | "image/tiff"
-                ),
-                "audio" => matches!(
-                    mime,
-                    "audio/wav"
-                        | "audio/mp3"
-                        | "audio/mpeg"
-                        | "audio/aiff"
-                        | "audio/aac"
-                        | "audio/ogg"
-                        | "audio/flac"
-                        | "audio/m4a"
-                        | "audio/opus"
-                        | "audio/webm"
-                        | "audio/l16"
-                        | "audio/alaw"
-                        | "audio/mulaw"
-                ),
-                "video" => matches!(
-                    mime,
-                    "video/mp4"
-                        | "video/mpeg"
-                        | "video/mov"
-                        | "video/avi"
-                        | "video/webm"
-                        | "video/wmv"
-                        | "video/x-flv"
-                        | "video/3gpp"
-                ),
-                "document" => mime == "application/pdf",
-                _ => false,
-            },
-            Self::Gpt6LunaDecision => {
-                kind == "image"
-                    && matches!(
-                        mime,
-                        "image/png" | "image/jpeg" | "image/webp" | "image/gif"
-                    )
-            }
-            Self::Jev116 | Self::Jev114 => {
-                kind == "image" && matches!(mime, "image/png" | "image/jpeg")
-            }
-        }
-    }
+fn unavailable_model() -> &'static str {
+    tr(
+        "Modelo de decisão não disponível no Limiar.",
+        "Decision model not available in Limiar.",
+    )
 }
 
 impl Decision {
-    pub fn for_go(self) -> Result<GoBody, &'static str> {
-        let model = DecisionModel::parse(&self.model).ok_or_else(|| {
-            tr(
-                "Modelo de decisão não disponível no Limiar.",
-                "Decision model not available in Limiar.",
-            )
-        })?;
+    pub fn spec(&self) -> Result<&'static DecisionSpec, &'static str> {
+        providers::decision(&self.model).ok_or_else(unavailable_model)
+    }
+
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn for_go(self) -> Result<DecisionBody, &'static str> {
+        let spec = self
+            .spec()
+            .ok()
+            .filter(|spec| spec.provider == Provider::Go)
+            .ok_or_else(unavailable_model)?;
+        self.for_model(spec)
+    }
+
+    pub fn for_model(self, spec: &'static DecisionSpec) -> Result<DecisionBody, &'static str> {
+        if self.model != spec.key {
+            return Err(unavailable_model());
+        }
         if !(1..=1000).contains(&self.questions.len()) {
             return Err(tr(
                 "Envie de 1 a 1.000 perguntas.",
@@ -142,42 +81,79 @@ impl Decision {
                 ));
             }
             validate_question(question)?;
-        }
-        let mut attachment_bytes = 0;
-        let state = match self.input {
-            Value::String(s) if !s.trim().is_empty() => Value::String(s),
-            Value::Array(parts) if !parts.is_empty() => {
-                let mut items = parts
-                    .into_iter()
-                    .map(|part| go_part(part, &mut attachment_bytes, model))
-                    .collect::<Result<Vec<_>, _>>()?;
-                if items.len() == 1 && items[0].is_string() {
-                    items.remove(0)
-                } else {
-                    Value::Array(items)
-                }
-            }
-            Value::Object(_) => {
-                let item = go_part(self.input, &mut attachment_bytes, model)?;
-                if item.is_string() {
-                    item
-                } else {
-                    Value::Array(vec![item])
-                }
-            }
-            _ => {
+            let kind = question["type"].as_str().unwrap_or("");
+            if !spec.questions.iter().any(|accepted| accepted == kind) {
                 return Err(tr(
-                    "Informe o texto ou anexe um arquivo para avaliação.",
-                    "Provide text or attach a file for evaluation.",
+                    "O modelo escolhido não aceita este tipo de pergunta.",
+                    "The selected model does not accept this question type.",
                 ));
             }
+        }
+        let mut attachment_bytes = 0;
+        let state = build_state(self.input, spec, &mut attachment_bytes)?;
+        let questions = match spec.provider {
+            Provider::Go => self.questions,
+            Provider::OpenRouter => self
+                .questions
+                .into_iter()
+                .map(|(id, question)| (id, openrouter_question(question)))
+                .collect(),
         };
-        Ok(GoBody {
-            model: model.id(),
+        Ok(DecisionBody {
+            model: spec.remote_id.clone(),
             state,
-            questions: self.questions,
+            questions,
         })
     }
+}
+
+fn build_state(
+    input: Value,
+    spec: &'static DecisionSpec,
+    attachment_bytes: &mut usize,
+) -> Result<Value, &'static str> {
+    match input {
+        Value::String(s) if !s.trim().is_empty() => Ok(Value::String(s)),
+        Value::Array(parts) if !parts.is_empty() => {
+            let mut items = parts
+                .into_iter()
+                .map(|part| decision_part(part, attachment_bytes, spec))
+                .collect::<Result<Vec<_>, _>>()?;
+            if items.len() == 1 && items[0].is_string() {
+                Ok(items.remove(0))
+            } else {
+                Ok(Value::Array(items))
+            }
+        }
+        Value::Object(_) => {
+            let item = decision_part(input, attachment_bytes, spec)?;
+            if item.is_string() {
+                Ok(item)
+            } else {
+                Ok(Value::Array(vec![item]))
+            }
+        }
+        _ => Err(tr(
+            "Informe o texto ou anexe um arquivo para avaliação.",
+            "Provide text or attach a file for evaluation.",
+        )),
+    }
+}
+
+fn openrouter_question(mut question: Value) -> Value {
+    if question["type"] == "noul"
+        && let Some(criteria) = question.get_mut("criteria").and_then(Value::as_object_mut)
+    {
+        let mut translated = Map::new();
+        if let Some(description) = criteria.get("true_description") {
+            translated.insert("true".into(), description.clone());
+        }
+        if let Some(description) = criteria.get("false_description") {
+            translated.insert("false".into(), description.clone());
+        }
+        *criteria = translated;
+    }
+    question
 }
 
 fn nonempty(value: &Value) -> bool {
@@ -270,10 +246,10 @@ fn only_part_keys(part: &Value, allowed: &[&str]) -> Result<(), &'static str> {
     Ok(())
 }
 
-fn go_part(
+fn decision_part(
     mut part: Value,
     bytes: &mut usize,
-    model: DecisionModel,
+    spec: &'static DecisionSpec,
 ) -> Result<Value, &'static str> {
     if part["type"] == "text" {
         only_part_keys(&part, &["type", "text"])?;
@@ -314,19 +290,20 @@ fn go_part(
             "Use at most 8 MiB of attachments per scenario.",
         ));
     }
-    if !model.accepts(part["type"].as_str().unwrap_or(""), mime) {
+    if !spec.accepts_media(part["type"].as_str().unwrap_or(""), mime) {
         return Err(tr(
             "O modelo escolhido não aceita este tipo ou formato de arquivo.",
             "The selected model does not accept this file type or format.",
         ));
     }
     let url = || format!("data:{mime};base64,{data}");
-    // As partes de mídia seguem a compatibilidade media_input=state do catálogo do Go.
+    // As partes de mídia seguem a compatibilidade media_input=state dos provedores.
     Ok(match part["type"].as_str() {
         Some("image") => json!({"type":"image_url","image_url":{"url":url()}}),
         Some("video") => json!({"type":"video_url","video_url":{"url":url()}}),
         Some("audio") => {
-            json!({"type":"input_audio","input_audio":{"data":data,"format":&mime[6..]}})
+            let format = mime.split_once('/').map_or(mime, |(_, subtype)| subtype);
+            json!({"type":"input_audio","input_audio":{"data":data,"format":format}})
         }
         _ => json!({"type":"file","file":{"file_data":url()}}),
     })
@@ -337,11 +314,24 @@ fn probability(v: &Value) -> bool {
 }
 
 // Preserva a resposta original (inclusive campos adicionais de uso) para o inspetor.
-pub fn valid_response(body: &GoBody, response: &Value) -> bool {
-    if let Some(model) = response.get("model")
-        && model.as_str() != Some(body.model)
-    {
-        return false;
+pub fn valid_response(body: &DecisionBody, response: &Value, spec: &DecisionSpec) -> bool {
+    match spec.provider {
+        Provider::Go => {
+            if let Some(model) = response.get("model")
+                && model.as_str() != Some(body.model.as_str())
+            {
+                return false;
+            }
+        }
+        Provider::OpenRouter => {
+            if !response
+                .get("model")
+                .and_then(Value::as_str)
+                .is_some_and(|model| spec.matches_response_model(model))
+            {
+                return false;
+            }
+        }
     }
     let Some(answers) = response["answers"].as_object() else {
         return false;
@@ -368,20 +358,56 @@ pub fn valid_response(body: &GoBody, response: &Value) -> bool {
         if !probs.values().all(probability) || probs.is_empty() {
             return false;
         }
-        if let Some(options) = q["criteria"].as_object() {
-            return a["choice"]
-                .as_str()
-                .is_some_and(|key| options.contains_key(key) && probs.contains_key(key))
-                && probs.keys().all(|key| options.contains_key(key));
+        match q["type"].as_str() {
+            Some("choice") => {
+                let Some(options) = q["criteria"].as_object() else {
+                    return false;
+                };
+                let Some(choice) = a["choice"].as_str() else {
+                    return false;
+                };
+                if !options.contains_key(choice) {
+                    return false;
+                }
+                match spec.provider {
+                    Provider::Go => {
+                        probs.contains_key(choice)
+                            && probs.keys().all(|key| options.contains_key(key))
+                    }
+                    Provider::OpenRouter => {
+                        probs.len() == options.len()
+                            && probs.keys().all(|key| options.contains_key(key))
+                            && options.keys().all(|key| probs.contains_key(key))
+                    }
+                }
+            }
+            Some("score") => {
+                let Some(levels) = q["criteria"].as_array() else {
+                    return false;
+                };
+                if levels.is_empty() {
+                    return false;
+                }
+                let score_in_range = a["score"]
+                    .as_f64()
+                    .is_some_and(|s| (0.0..=(levels.len() - 1) as f64).contains(&s));
+                if !score_in_range {
+                    return false;
+                }
+                match spec.provider {
+                    Provider::Go => probs
+                        .keys()
+                        .all(|k| k.parse::<usize>().is_ok_and(|level| level < levels.len())),
+                    Provider::OpenRouter => {
+                        probs.len() == levels.len()
+                            && (0..levels.len()).all(|level| probs.contains_key(&level.to_string()))
+                            && probs
+                                .keys()
+                                .all(|k| k.parse::<usize>().is_ok_and(|level| level < levels.len()))
+                    }
+                }
+            }
+            _ => false,
         }
-        let Some(levels) = q["criteria"].as_array() else {
-            return false;
-        };
-        a["score"]
-            .as_f64()
-            .is_some_and(|s| (0.0..=(levels.len() - 1) as f64).contains(&s))
-            && probs
-                .keys()
-                .all(|k| k.parse::<usize>().is_ok_and(|n| n < levels.len()))
     })
 }

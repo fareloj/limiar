@@ -30,7 +30,7 @@ Each decision model accepts a subset of media:
 | --- | --- |
 | **Lab** | Edit the input, question IDs, instructions, and criteria. Click the scenario name to create, rename, duplicate, delete, or switch scenarios. In each question's menu, move, duplicate, or remove it. Under **Games**, play against the decision model selected for the scenario. |
 | **Compare** | Use the arrow next to **Run** to run 2, 3, or 5 sequential calls, or pick **Model A** and **Model B** and run **Compare A vs B** (validates media compatibility for both models before calling Go, saves A even if B is stopped or fails). Each call is billed separately by Go. |
-| **Chat** | In **Decisions**, reuse a scenario question or write a new one. In **LLM**, open **Chat models** to browse the dynamic OpenCode Go chat catalog with search, sort, prices, AA v5.1 index, output speed, and protocol (`chat-completions`, `messages`, `responses`, `interactions` / `generate-content`). Switch to **Compare models** to send the same prompt sequentially to **Model A** and **Model B**. **Enter** sends and **Shift+Enter** inserts a line break. |
+| **Chat** | In **Decisions**, reuse a scenario question or write a new one. In **LLM**, open **Chat models** to browse the dynamic OpenCode Go chat catalog with search, sort, prices, AA v5.1 index, output speed, and protocol (`chat-completions`, `messages`, `responses`, `interactions`, and `generate-content`). Switch to **Compare models** to send the same prompt sequentially to **Model A** and **Model B** and read the replies side by side (mixed protocols supported; A is preserved if B fails or is stopped). **New text chat** also clears comparison results. **Enter** sends and **Shift+Enter** inserts a line break. |
 | **Embeddings** | Compare one query with up to eight texts using Gemini Embedding 2, Qwen3 Embedding 8B, or text-embedding-3-small. Pick the model from the top model button, choose supported dimensions, rank by cosine similarity, and inspect the full vector of any input. |
 | **Bench** | Build a text suite, define expected answers, choose the decision model, and compare a run against a baseline of the same suite. |
 | **Docs** | Browse model cards with rankings: LLMs by the Artificial Analysis Intelligence Index v5.1, embeddings from best to worst, and decision models by quality and latency (sampled through OpenCode Go). |
@@ -72,7 +72,7 @@ Before running, Limiar shows the model and the number of calls. **Stop Bench** k
 
 In **Decisions**, each turn sends one question with the current context. When history is enabled, previous questions and decisions are included as text. Context attachments go with every turn. To change the context, start a new decision conversation.
 
-In **LLM**, the app uses the same key through Go and routes each model to its catalog protocol (`chat-completions`, `messages`, `responses`, `interactions`, or `generate-content`). Rust fetches the public catalog without credentials, caches it in memory for the session, and falls back to the embedded snapshot when offline. Artificial Analysis Intelligence Index v5.1 and `tok/s` metrics come from a dated public snapshot (`2026-12-19`, `https://artificialanalysis.ai/leaderboards/models`); models without a verified value show `—` and sort last. Models offering both `generate-content` and `interactions` (such as `gemini-4-argon`) prefer `generate-content`. Each scenario keeps its own text history and session ID in single chat, while **Compare models** runs Model A and Model B sequentially with dedicated session IDs and preserves A if B fails or is stopped. **AI help** remains locked to its configured model. [OpenCode Go requirements](https://opencode.ai/docs/console/go/#where-can-i-use-it).
+In **LLM**, the app uses the same key through Go and routes each model to its catalog protocol (`chat-completions`, `messages`, `responses`, `interactions`, or `generate-content`). Rust fetches the public catalog without credentials, caches it in memory for the session, and falls back to the embedded snapshot when offline. Artificial Analysis Intelligence Index v5.1 and `tok/s` metrics come from a dated public snapshot (`2026-12-19`, `https://artificialanalysis.ai/leaderboards/models`); models without a verified value show `—` and sort last. Models offering both `generate-content` and `interactions` (such as `gemini-4-argon`) prefer `generate-content`. LLM replies render Markdown safely (headings, lists, quotes, inline code, and fenced code blocks with horizontal scroll); raw HTML stays literal, and allowlisted http/https/mailto/fragment links do not navigate the desktop window. Each scenario keeps its own text history and session ID in single chat, while **Compare models** runs Model A and Model B sequentially with dedicated session IDs and preserves A if B fails or is stopped. **AI help** remains locked to its configured model. [OpenCode Go requirements](https://opencode.ai/docs/console/go/#where-can-i-use-it).
 
 ### Lab games
 
@@ -95,7 +95,7 @@ Cosine similarity ranges from −1 to 1. It describes how close vectors are and 
 
 ### Docs and rankings
 
-The **Docs** tab shows cards for every supported model. LLMs are sorted by the **Artificial Analysis Intelligence Index v5.1**; models without a score on the consulted leaderboard are grouped separately. Embeddings are listed from best to worst in a qualitative order recommended by Limiar. Decision models can be sorted by quality (Limiar's qualitative order) or by latency (fastest to slowest). Latency is a local sample: one warm-up plus the median of 3 calls through OpenCode Go on 2026-12-18; it is not an official SLA. OpenCode Go does not publish quality benchmarks for embeddings or decision models. Dates, numbers, and prices on this page use the active locale.
+The **Docs** tab shows cards for every model in the embedded catalog: 30 chat LLMs (scored and unscored groups in the current snapshot), 3 embedding models, and 5 decision models. LLMs are sorted by the **Artificial Analysis Intelligence Index v5.1**; models without a score on the consulted leaderboard are grouped separately. Embeddings are listed from best to worst in a qualitative order recommended by Limiar. Decision models can be sorted by quality (Limiar's qualitative order) or by latency (fastest to slowest). Latency is a local sample: one warm-up plus the median of 3 calls through OpenCode Go on 2026-12-18; it is not an official SLA. OpenCode Go does not publish quality benchmarks for embeddings or decision models. Dates, numbers, and prices on this page use the active locale.
 
 ### Multimodal tests
 
@@ -254,13 +254,16 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked live_multimodal_cases -
 | `src/lib/models.ts` | Catalog of the 5 decision models, accepted inputs, and media validation |
 | `src/lib/embedding.ts` | Catalog of the 3 embedding models, dimensions, and draft validation |
 | `src/lib/model-docs.ts` | Docs page data: AA Index v5.1 scores, rankings, and latency sample |
+| `src/lib/chat-catalog.ts` | Chat catalog protocols, featured defaults, search, filtering, and sorting |
+| `src/lib/markdown.ts` and `src/components/MarkdownText.svelte` | Safe Markdown parser and renderer for LLM replies |
+| `src/lib/usage.ts` | OpenCode Go usage meters, provider billing parsing, and summaries |
 | `src/lib/studio.svelte.ts` | Scenarios, history, conversations, embeddings, cancellation, repeats, and pristine sample relocalization |
 | `src/lib/api.ts` | Commands sent to Tauri |
 | `src/components/Select.svelte` | Accessible select control used instead of native `<select>` elements |
 | `src/components/Docs.svelte` | Docs page with model cards and rankings |
 | `src-tauri/src/protocol.rs` | Google format adapter to Go plus per-model response and media validation |
 | `src-tauri/src/decisions.rs` | Credential, HTTPS client, and native commands |
-| `src-tauri/src/chat.rs` | Text chat with LLMs through OpenCode Go (Chat Completions and Messages) |
+| `src-tauri/src/chat.rs` | Text chat with LLMs through OpenCode Go across Chat Completions, Messages, Responses, Interactions, and Generate Content |
 | `src-tauri/src/embeddings.rs` | Vector generation and validation for the 3 embedding models |
 | `src-tauri/src/i18n.rs` | Backend locale state and `tr(pt, en)` error translation |
 | `src/lib/games.ts` | Board rules and contracts for moves made by the selected model |

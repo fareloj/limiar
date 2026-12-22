@@ -26,15 +26,12 @@ _Screenshots show the English interface; the language menu switches the UI to Po
 | **Embeddings** | **Docs** |
 | ![Embedding comparison](docs/screenshots/embeddings.png) | ![Model docs and rankings](docs/screenshots/docs.png) |
 
-## What's new in 0.3.0
+## What's new in 0.4.0
 
-- **OpenRouter decisions & embeddings** — run 8 curated OpenRouter decision models and 4 embedding models alongside OpenCode Go, with separate provider keys and a provider tab in **API key**. Pickers group cards by provider with official marks and live catalog pricing/context/Decision Index (offline snapshot fallback); provider labels distinguish models in Compare, Bench, Games, Conversation → Decisions, and the Inspector. Embeddings show provider endpoint, remote model ID, and cost. Chat LLMs, AI help, and Multimodal stay OpenCode Go only.
-- **OpenCode Go usage meters & billing** — view your 5-hour, weekly, and monthly limits with reset times inside **API key**, plus provider-reported Go allowance, list cost, and direct balance/BYOK cost across Lab, Compare, Chat, Embeddings, and Bench.
-- **Dynamic LLM chat catalog** — loads all OpenCode Go `type: "chat"` models (30 in the embedded offline snapshot) with search, sorting (**Defaults**, **Intelligence (AA v5.1)**, **Speed (tok/s)**, **Price (output)**), four featured defaults (plus the active model when different), prices, protocol badges, and a 5-result cap. The router supports Chat Completions, Messages, Responses, Interactions, and Generate Content; models exposing both Interactions and Generate Content use Generate Content (`gemini-4-argon` routes to `generate-content`).
-- **Compare A vs B (Decisions & LLMs)** — run two different decision models (validating media compatibility upfront) or two different LLMs (including mixed protocols) sequentially, preserving **A** if **B** fails or is stopped.
-- **Safe Markdown replies & rebuilt chat view** — LLM replies in individual and Compare models render Markdown (bold/italic, headings, lists, quotes, inline code, and fenced code with horizontal scroll) without a Markdown dependency or raw HTML; links use an http/https/mailto/fragment allowlist and stay inert in the desktop window. The A/B bar and reply cards are flat sheet rows, desktop cards scroll independently with aligned headers, narrow layouts stack with page scroll, the chat model picker uses one scroll area with a visible footer at 720×540 and balanced titles, and **New text chat** also clears comparison results.
-- **Hardened routing & reliability** — strict Go URL/model validation, catalog cache TTL, cancellation inside the single active slot, prototype-safe lookups, and billing/workspace validation fixes.
-- **Bilingual header fit** — the Portuguese header no longer overflows horizontally across 851–1360 px desktop widths.
+- **OpenRouter decisions & embeddings** — run 8 curated OpenRouter decision models and 4 embedding models alongside OpenCode Go, with separate provider keys and a provider tab in **API key**. Pickers group cards by provider with official marks and live catalog pricing, context, and Decision Index (offline snapshot fallback); provider labels distinguish models in Compare, Bench, Games, Conversation → Decisions, Embeddings, and the Inspector. Embeddings show the provider endpoint, remote model ID, and cost. Chat LLMs, AI help, and Multimodal stay OpenCode Go only.
+- **Provider-aware catalog & validation** — OpenRouter requests use `true`/`false` binary criteria, strict full-probability response validation, canonical/dated model matching, and provider-specific media rules; the public OpenRouter catalog refreshes metadata with a bundled offline snapshot.
+- **Separate usage & billing panels** — OpenCode Go keeps its 5-hour, weekly, and monthly meters; OpenRouter shows per-key total usage, optional windowed spending caps with reset/remaining information, and daily/weekly/monthly breakdowns. Results display provider-reported costs per call.
+- **Bilingual docs & tests** — updated English and Portuguese README and reference documentation, unit/Rust/E2E coverage, and opt-in live OpenRouter verification tests.
 
 ## Models
 

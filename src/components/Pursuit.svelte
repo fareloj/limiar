@@ -13,7 +13,7 @@
   import { onMount, tick } from 'svelte'
   import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
-  import { providerOfDecisionModel } from '../lib/providers'
+  import { modelLabel, providerOfDecisionModel } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
   import {
     arena,
@@ -34,7 +34,7 @@
   import MoveReport from './MoveReport.svelte'
 
   let { studio }: { studio: Studio } = $props()
-  const modelName = $derived(decisionModels[studio.book.decisionModel].name)
+  const modelName = $derived(modelLabel(decisionModels[studio.book.decisionModel]))
   const limit = 12
   const keys: Record<string, Direction> = {
     w: 'up',

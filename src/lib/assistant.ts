@@ -20,6 +20,7 @@ import {
 } from './embedding'
 import { formatNumber, t } from './i18n'
 import { decisionModels, isDecisionModel, type DecisionModel } from './models'
+import { modelLabel, providerLabel } from './providers'
 import { textModels } from './api'
 
 export const ASSISTANT_MODEL = 'glm-5.3-flash'
@@ -28,7 +29,10 @@ export type { EmbeddingDraft } from './embedding'
 
 function decisionCatalog() {
   return Object.entries(decisionModels)
-    .map(([id, model]) => id + ' (' + model.name + '; ' + model.input + ')')
+    .map(
+      ([id, model]) =>
+        id + ' (' + model.name + '; ' + providerLabel(model.provider) + '; ' + model.input + ')',
+    )
     .join('; ')
 }
 
@@ -39,6 +43,8 @@ function embeddingCatalog() {
         id +
         ' (' +
         model.name +
+        '; ' +
+        providerLabel(model.provider) +
         '; ' +
         (model.dimensions.length
           ? t('assistantLib.catalogEmbeddingDimensions', {
@@ -261,7 +267,7 @@ export function decisionOutput(run: Run) {
   return {
     title: t('assistantLib.decisionTitle', {
       seq: run.seq,
-      model: decisionModels[run.payload.model].name,
+      model: modelLabel(decisionModels[run.payload.model]),
     }),
     detail:
       tokenCount !== undefined
@@ -292,12 +298,14 @@ export function benchOutput(run: BenchRun, baseline?: BenchRun) {
       t('assistantLib.benchBaseline', {
         matches: base.matches,
         checks: base.checks,
-        model: decisionModels[baseline.model].name,
+        model: modelLabel(decisionModels[baseline.model]),
       }),
     )
   }
   return {
-    title: t('assistantLib.benchTitle', { model: decisionModels[run.model].name }),
+    title: t('assistantLib.benchTitle', {
+      model: modelLabel(decisionModels[run.model]),
+    }),
     detail: t('assistantLib.benchDetail', {
       recorded: run.results.length,
       total: run.suite.cases.length,
@@ -309,7 +317,7 @@ export function benchOutput(run: BenchRun, baseline?: BenchRun) {
 
 export function embeddingsOutput(run: EmbeddingRun) {
   return {
-    title: embeddingModels[run.model].name,
+    title: modelLabel(embeddingModels[run.model]),
     detail: t('assistantLib.embeddingsDetail', {
       vectors: run.vectors.length,
       dimensions: formatNumber(run.dimensions),

@@ -5,6 +5,7 @@
   import { billingSummary } from '../lib/usage'
   import type { Studio } from '../lib/studio.svelte'
   import { decisionModels } from '../lib/models'
+  import { modelLabel } from '../lib/providers'
   import AnswerGraphic from './AnswerGraphic.svelte'
   import Inspector from './Inspector.svelte'
   import Menu from './Menu.svelte'
@@ -85,7 +86,7 @@
           </Menu>
         {/if}
         <div class="end row metrics">
-          {#if !run.sample}<span>{decisionModels[run.payload.model].name}</span><span class="separator">
+          {#if !run.sample}<span>{modelLabel(decisionModels[run.payload.model])}</span><span class="separator">
               ·
             </span>{/if}
           <Clock3 size={15} />{duration(run.durationMs)}

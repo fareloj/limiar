@@ -2,13 +2,13 @@
   import { RotateCcw, Square } from '@lucide/svelte'
   import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
-  import { providerOfDecisionModel } from '../lib/providers'
+  import { modelLabel, providerOfDecisionModel } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
   import { gameRequest, gridChoices, readMove, winningLine, type GameMove, type Mark } from '../lib/games'
   import MoveReport from './MoveReport.svelte'
 
   let { studio }: { studio: Studio } = $props()
-  const modelName = $derived(decisionModels[studio.book.decisionModel].name)
+  const modelName = $derived(modelLabel(decisionModels[studio.book.decisionModel]))
   let board = $state.raw<(Mark | null)[]>(Array(9).fill(null))
   let latest = $state.raw<GameMove | undefined>()
   let waitingForModel = $state(false)

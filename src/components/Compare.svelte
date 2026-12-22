@@ -16,6 +16,7 @@
   import { billingSummary } from '../lib/usage'
   import type { Studio } from '../lib/studio.svelte'
   import { decisionModels } from '../lib/models'
+  import { modelLabel } from '../lib/providers'
   import AnswerGraphic from './AnswerGraphic.svelte'
   import Select from './Select.svelte'
 
@@ -86,7 +87,7 @@
       />
     </div>
     <div class="row compare-meta">
-      <strong>{decisionModels[r.payload.model].name}</strong><span>·</span>
+      <strong>{modelLabel(decisionModels[r.payload.model])}</strong><span>·</span>
       <span>{duration(r.durationMs)}</span>
       {#if tokens(r) !== undefined}<span>·</span><span>
           {formatNumber(tokens(r)!)} tokens
@@ -116,20 +117,24 @@
       type="button"
       class="button"
       disabled={studio.busy}
-      title={t('compareModels.pickA', { model: decisionModels[studio.compareDecisionA].name })}
+      title={t('compareModels.pickA', {
+        model: modelLabel(decisionModels[studio.compareDecisionA]),
+      })}
       onclick={() => studio.openModelPicker('model', 'decision-a')}
     >
-      <span class="slot-badge">A</span>{decisionModels[studio.compareDecisionA].name}
+      <span class="slot-badge">A</span>{modelLabel(decisionModels[studio.compareDecisionA])}
     </button>
     <span class="hint vs-label">vs</span>
     <button
       type="button"
       class="button"
       disabled={studio.busy}
-      title={t('compareModels.pickB', { model: decisionModels[studio.compareDecisionB].name })}
+      title={t('compareModels.pickB', {
+        model: modelLabel(decisionModels[studio.compareDecisionB]),
+      })}
       onclick={() => studio.openModelPicker('model', 'decision-b')}
     >
-      <span class="slot-badge">B</span>{decisionModels[studio.compareDecisionB].name}
+      <span class="slot-badge">B</span>{modelLabel(decisionModels[studio.compareDecisionB])}
     </button>
     {#if studio.waiting}
       <button type="button" class="button end" onclick={() => studio.stop()}>

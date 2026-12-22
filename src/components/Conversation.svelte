@@ -13,6 +13,7 @@
   import { clone, duration, kinds, percent, type Prompt } from '../lib/decision'
   import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
+  import { modelLabel } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
   import QuestionKind from './QuestionKind.svelte'
   import Criteria from './Criteria.svelte'
@@ -108,7 +109,7 @@
           <MessagesSquare size={40} strokeWidth={1.4} />
           <h3>{t('chat.emptyTitle')}</h3>
           <p>
-            {t('chat.emptyBody', { model: decisionModels[book.decisionModel].name })}
+            {t('chat.emptyBody', { model: modelLabel(decisionModels[book.decisionModel]) })}
           </p>
         </div>
       {/if}

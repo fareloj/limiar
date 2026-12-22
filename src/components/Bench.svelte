@@ -13,6 +13,7 @@
   import { intlLocale, t } from '../lib/i18n'
   import { aggregateBillingSummary } from '../lib/usage'
   import { decisionModels, type DecisionModel } from '../lib/models'
+  import { modelLabel, providerLabel } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
   import Dialog from './Dialog.svelte'
   import Select from './Select.svelte'
@@ -22,6 +23,8 @@
   const suite = $derived(bench.suite)
   const run = $derived(bench.run)
   const baseline = $derived(bench.baseline)
+  const selectedModel = $derived(decisionModels[bench.model])
+  const selectedProvider = $derived(providerLabel(selectedModel.provider))
   const compare = $derived(
     run && baseline && run.status === 'complete' && sameSuite(run.suite, baseline.suite),
   )
@@ -102,7 +105,11 @@
   }
 
   function runLabel(entry: BenchRun) {
-    return decisionModels[entry.model].name + ' · ' + new Date(entry.startedAt).toLocaleString(intlLocale())
+    return (
+      modelLabel(decisionModels[entry.model]) +
+      ' · ' +
+      new Date(entry.startedAt).toLocaleString(intlLocale())
+    )
   }
 
   function resultLabel(check: ReturnType<typeof checkCase>[number]) {
@@ -147,7 +154,7 @@
           value={bench.model}
           options={Object.entries(decisionModels).map(([id, model]) => ({
             value: id,
-            label: model.name,
+            label: modelLabel(model),
           }))}
           onchange={(value) => (bench.model = value as DecisionModel)}
         />
@@ -193,8 +200,8 @@
       </button>
       <p class="hint">
         {suite.cases.length === 1
-          ? t('bench.callsOne', { count: suite.cases.length })
-          : t('bench.callsMany', { count: suite.cases.length })}
+          ? t('bench.callsOne', { count: suite.cases.length, provider: selectedProvider })
+          : t('bench.callsMany', { count: suite.cases.length, provider: selectedProvider })}
       </p>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -383,11 +390,13 @@
         ? suite.cases.length === 1
           ? t('bench.confirmRunOne', {
               count: suite.cases.length,
-              model: decisionModels[bench.model].name,
+              model: selectedModel.name,
+              provider: selectedProvider,
             })
           : t('bench.confirmRunMany', {
               count: suite.cases.length,
-              model: decisionModels[bench.model].name,
+              model: selectedModel.name,
+              provider: selectedProvider,
             })
         : t('bench.confirmBaselineBody')}
     </p>

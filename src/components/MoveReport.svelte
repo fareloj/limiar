@@ -4,6 +4,7 @@
   import { t } from '../lib/i18n'
   import type { GameMove } from '../lib/games'
   import { decisionModels } from '../lib/models'
+  import { modelLabel } from '../lib/providers'
   import JsonBlock from './JsonBlock.svelte'
   let { move }: { move: GameMove | undefined } = $props()
 </script>
@@ -11,7 +12,9 @@
 <section class="move-report" aria-label={t('moveReport.aria')}>
   <h3 class="row"><Sparkles size={17} />{t('moveReport.title')}</h3>
   {#if move}
-    <p class="hint">{t('moveReport.model', { model: decisionModels[move.request.model].name })}</p>
+    <p class="hint">
+      {t('moveReport.model', { model: modelLabel(decisionModels[move.request.model]) })}
+    </p>
     <div class="row move-summary">
       <strong>{move.choice.label}</strong>
       <span class="row end"><Clock3 size={14} />{duration(move.durationMs)}</span>

@@ -23,6 +23,7 @@
   import { t } from '../lib/i18n'
   import { embeddingModels, type EmbeddingRun } from '../lib/embedding'
   import { decisionModels, type DecisionModel } from '../lib/models'
+  import { providerLabel } from '../lib/providers'
   import type { Notebook, Studio } from '../lib/studio.svelte'
   import JsonBlock from './JsonBlock.svelte'
 
@@ -134,15 +135,17 @@
   const isDraft = $derived(plan?.action.kind.startsWith('draft_'))
   const fresh = $derived(!plan || stillFresh(plan))
   const calls = $derived(plan?.target === 'bench' ? plan.suite.cases.length : 1)
-  const proposedModel = $derived(
+  const proposed = $derived(
     plan?.target === 'lab'
-      ? decisionModels[plan.payload.model].name
+      ? decisionModels[plan.payload.model]
       : plan?.target === 'bench'
-        ? decisionModels[plan.model].name
+        ? decisionModels[plan.model]
         : plan?.target === 'embeddings'
-          ? embeddingModels[plan.draft.model].name
-          : '',
+          ? embeddingModels[plan.draft.model]
+          : undefined,
   )
+  const proposedModel = $derived(proposed?.name ?? '')
+  const proposedProvider = $derived(proposed ? providerLabel(proposed.provider) : '')
 
   function benchStamp() {
     return JSON.stringify([studio.bench.model, studio.bench.suite])
@@ -418,8 +421,16 @@
           </p>
           <p class="hint">
             {calls === 1
-              ? t('assistant.callsOne', { model: proposedModel, count: calls })
-              : t('assistant.callsMany', { model: proposedModel, count: calls })}
+              ? t('assistant.callsOne', {
+                  model: proposedModel,
+                  provider: proposedProvider,
+                  count: calls,
+                })
+              : t('assistant.callsMany', {
+                  model: proposedModel,
+                  provider: proposedProvider,
+                  count: calls,
+                })}
           </p>
           {#if isDraft && plan.target === 'bench'}<p class="hint">
               {t('assistant.benchDraftNote')}

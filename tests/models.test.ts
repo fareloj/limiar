@@ -210,7 +210,7 @@ describe('assistente e jogos com catálogo dinâmico', () => {
       durationMs: 100,
     }
     const output = embeddingsOutput(run)
-    expect(output.title).toBe('Qwen3 Embedding 8B')
+    expect(output.title).toBe('Qwen3 Embedding 8B · OpenCode Go')
     expect(output.detail).toContain('4.096 dimensões')
   })
 

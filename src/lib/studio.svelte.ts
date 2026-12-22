@@ -31,6 +31,7 @@ import {
 import type { MediaCase } from './multimodal'
 import { decisionMediaError, decisionModels, DEFAULT_DECISION, type DecisionModel } from './models'
 import {
+  modelLabel,
   providerOfDecisionModel,
   providerOfEmbeddingModel,
   type Provider,
@@ -598,7 +599,7 @@ export class Studio {
           slot: i === 0 ? 'A' : 'B',
           current: i + 1,
           total: 2,
-          model: decisionModels[model].name,
+          model: modelLabel(decisionModels[model]),
         })
         const output = await decide(this.currentId, payload)
         if (this.stopped) break
@@ -1025,7 +1026,7 @@ export class Studio {
 
   playDecision(payload: Payload) {
     return this.request(
-      t('studio.modelChoosing', { model: decisionModels[payload.model].name }),
+      t('studio.modelChoosing', { model: modelLabel(decisionModels[payload.model]) }),
       (id) => decide(id, payload),
       undefined,
       providerOfDecisionModel(payload.model),

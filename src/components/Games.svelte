@@ -2,11 +2,14 @@
   import { Crosshair, Grid3X3 } from '@lucide/svelte'
   import { t } from '../lib/i18n'
   import { decisionModels } from '../lib/models'
+  import { modelLabel, providerLabel } from '../lib/providers'
   import type { Studio } from '../lib/studio.svelte'
   import Pursuit from './Pursuit.svelte'
   import ThreeInRow from './ThreeInRow.svelte'
   let { studio }: { studio: Studio } = $props()
-  const modelName = $derived(decisionModels[studio.book.decisionModel].name)
+  const selected = $derived(decisionModels[studio.book.decisionModel])
+  const modelName = $derived(modelLabel(selected))
+  const providerName = $derived(providerLabel(selected.provider))
   let game = $state<'pursuit' | 'grid'>('pursuit')
   function select(next: 'pursuit' | 'grid') {
     if (next === game) return
@@ -22,7 +25,9 @@
       <p class="hint">
         {game === 'pursuit'
           ? t('games.hintPursuit', { model: modelName })
-          : t('games.hintGrid', { model: modelName })} {t('games.callNote')}
+          : t('games.hintGrid', { model: modelName })} {t('games.callNote', {
+          provider: providerName,
+        })}
       </p>
     </div>
     <div class="segmented" role="group" aria-label={t('games.chooseGroup')}>

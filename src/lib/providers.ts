@@ -71,6 +71,10 @@ export function providerLabel(provider: Provider): string {
   return t(provider === 'go' ? 'provider.go' : 'provider.openrouter')
 }
 
+export function modelLabel(model: { readonly name: string; readonly provider: Provider }): string {
+  return model.name + ' · ' + providerLabel(model.provider)
+}
+
 export function decisionEndpoint(provider: Provider): string {
   return providerEndpoints(provider).decision
 }

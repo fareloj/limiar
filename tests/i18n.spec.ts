@@ -252,7 +252,7 @@ test('cobre Multimodal, Jogos, Docs, Conversa, diálogos e ajuda em inglês', as
   await expect(page.getByRole('group', { name: 'Three in a row board' })).toBeVisible()
   await button(page, 'Square 7 · free').click()
   await expect(button(page, 'Square 1 · O')).toBeDisabled()
-  await expect(page.getByText('You play X. Gemini Decision 2 plays O.')).toBeVisible()
+  await expect(page.getByText('You play X. Gemini Decision 2 · OpenCode Go plays O.')).toBeVisible()
 
   await button(page, 'Docs').click()
   await expect(page.getByRole('heading', { name: 'Limiar models' })).toBeVisible()

@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config'
+import { fileURLToPath } from 'node:url'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
+
+const root = fileURLToPath(new URL('.', import.meta.url)).replace(/\\/g, '/').replace(/\/$/, '')
 
 export default defineConfig({
   plugins: [svelte()],
@@ -15,9 +18,9 @@ export default defineConfig({
         '.env.*',
         '**/limiar.local.json',
         '*.{crt,pem,exe}',
-        '**/.git/**',
-        '**/.local/**',
-        '**/src-tauri/**',
+        `**/.git/**`,
+        `${root}/.local/**`,
+        `${root}/src-tauri/**`,
       ],
     },
   },

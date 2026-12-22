@@ -31,6 +31,7 @@ test('Docs mostra todos os modelos com rankings e ordenação de decisão', asyn
   await expect(embeddings.locator('.docs-rank')).toHaveText(['#1', '#2', '#3'])
   await expect(embeddings).toContainText('768, 1.536 ou 3.072 dimensões')
   await expect(embeddings).toContainText('4.096 dimensões nativas')
+  await expect(embeddings).toContainText('Modelos curados de decisão e embedding do OpenRouter')
 
   const decisions = docs
     .locator('section')
@@ -60,6 +61,7 @@ test('Docs mostra todos os modelos com rankings e ordenação de decisão', asyn
   await expect(decisions.locator('.docs-card').first()).toContainText('239 ms')
   await expect(decisions.locator('.docs-card').last()).toContainText('405 ms')
   await expect(decisions).toContainText('não é um SLA oficial')
+  await expect(decisions).toContainText('Modelos curados de decisão e embedding do OpenRouter')
   await quality.click()
   await expect(order().first()).toHaveText('Gemini Decision 2')
 

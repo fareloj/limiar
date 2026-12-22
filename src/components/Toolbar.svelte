@@ -33,6 +33,8 @@
   const fixedGemini = $derived(studio.view === 'lab' && studio.labMode === 'media')
   const model = $derived(decisionModels[fixedGemini ? DEFAULT_DECISION : studio.book.decisionModel])
   const embeddingModel = $derived(embeddingModels[studio.embedding.model])
+  const keyProvider = $derived(studio.contextProvider())
+  const keyLoaded = $derived(studio.hasKey(keyProvider))
   const links: { id: View; labelKey: TranslationKey; icon: typeof FlaskConical }[] = [
     { id: 'lab', labelKey: 'toolbar.navLab', icon: FlaskConical },
     { id: 'compare', labelKey: 'toolbar.navCompare', icon: ChartColumn },
@@ -90,16 +92,13 @@
       <button
         class="button key"
         disabled={studio.busy || studio.checking}
-        title={studio.hasKey(studio.contextProvider())
-          ? t('toolbar.keyLoadedTitle')
-          : t('toolbar.keyUnloadedTitle')}
+        title={keyLoaded
+          ? t('toolbar.keyLoadedTitle', { provider: providerLabel(keyProvider) })
+          : t('toolbar.keyUnloadedTitle', { provider: providerLabel(keyProvider) })}
         onclick={() => studio.openKeyDialog()}
       >
         <KeyRound size={17} /><span>{t('toolbar.key')}</span>
-        {#if studio.hasKey(studio.contextProvider())}<span
-            class="dot"
-            aria-label={t('toolbar.keyLoaded')}
-          ></span>{/if}
+        {#if keyLoaded}<span class="dot" aria-label={t('toolbar.keyLoaded')}></span>{/if}
       </button>
     </div>
   </div>

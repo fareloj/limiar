@@ -34,10 +34,12 @@ test('escolhe entre os três modelos de embedding e respeita dimensões por mode
   await button(page, /Gemini Embedding 2 via OpenCode Go · Modelos de embedding/).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Modelos de embedding')
-  await expect(dialog.locator('.model-card')).toHaveCount(3)
+  const goCards = dialog.locator('.provider-group[data-provider="go"] .model-card')
+  await expect(goCards).toHaveCount(3)
+  await expect(dialog.locator('.provider-group[data-provider="openrouter"] .model-card')).toHaveCount(4)
   for (const name of ['Gemini Embedding 2', 'Qwen3 Embedding 8B', 'text-embedding-3-small'])
-    await expect(dialog.getByRole('button', { name: new RegExp(name) })).toBeVisible()
-  await dialog.getByRole('button', { name: /text-embedding-3-small/ }).click()
+    await expect(goCards.filter({ hasText: name }).first()).toBeVisible()
+  await dialog.locator('[data-model="text-embedding-3-small"]').click()
   await expect(
     button(page, /text-embedding-3-small via OpenCode Go · Modelos de embedding/),
   ).toBeVisible()
@@ -65,7 +67,7 @@ test('escolhe entre os três modelos de embedding e respeita dimensões por mode
   })
 
   await button(page, /text-embedding-3-small via OpenCode Go · Modelos de embedding/).click()
-  await page.getByRole('dialog').getByRole('button', { name: /Qwen3 Embedding 8B/ }).click()
+  await page.getByRole('dialog').locator('[data-model="qwen3-embedding-8b"]').click()
   await expect(button(page, /Qwen3 Embedding 8B via OpenCode Go · Modelos de embedding/)).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Dimensões', exact: true })).toHaveCount(0)
   await expect(page.getByText('Nativa do modelo')).toBeVisible()

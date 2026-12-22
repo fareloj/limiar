@@ -20,10 +20,12 @@ test('não há selects nativos e o controle customizado funciona por teclado', a
   await model.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('listbox', { name: 'Modelo da Bancada' })).toBeVisible()
-  await expect(page.getByRole('option', { name: 'Gemini Decision 2', exact: true })).toBeFocused()
+  await expect(
+    page.getByRole('option', { name: 'Gemini Decision 2 · OpenCode Go', exact: true }),
+  ).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
-  await expect(model).toContainText('Gemini Decision 1')
+  await expect(model).toContainText('Gemini Decision 1 · OpenCode Go')
   await expect(model).toBeFocused()
   await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')

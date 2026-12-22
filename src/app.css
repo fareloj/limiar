@@ -2364,6 +2364,12 @@ dialog .usage-hint {
   .run-meta {
     gap: 6px;
   }
+  .run-meta .metrics {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+    white-space: normal;
+  }
   .level,
   .level > strong {
     font-size: 0.74rem;
